@@ -6,12 +6,12 @@
   "fallbackNote": "Estamos terminando de habilitar las cuentas oficiales de donación. Mientras tanto, dejar una estrella en GitHub, reportar un bug o compartir Sonora ayuda muchísimo.",
   "channels": {
     "kofi": {
-      "enabled": false,
+      "enabled": true,
       "label": "Ko-fi (Internacional)",
       "description": "Donación global con PayPal o tarjeta y 0% comisión de plataforma.",
       "cta": "Invitar un café",
-      "username": "",
-      "url": ""
+      "username": "fbarberis",
+      "url": "https://ko-fi.com/fbarberis"
     },
     "cafecito": {
       "enabled": false,
