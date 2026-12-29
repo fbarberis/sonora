@@ -38,18 +38,18 @@
       "url": "https://github.com/sponsors/fbarberis"
     },
     "crypto": {
-      "enabled": false,
+      "enabled": true,
       "label": "Crypto (Directo)",
       "description": "Sin intermediarios para usuarios globales. Copiá la dirección pública según la red.",
       "cta": "Copiar dirección",
       "wallets": [
         {
           "network": "USDT (TRC20)",
-          "address": ""
+          "address": "THyzwAyxY6ZPCZ7VdzCiqTa4Rv2TQG1LVM"
         },
         {
           "network": "BTC",
-          "address": ""
+          "address": "bc1qk4l4f6mcdcknds5gzamjp824zx80xf0nxus0z8"
         },
         {
           "network": "ETH / USDT (ERC20)",
