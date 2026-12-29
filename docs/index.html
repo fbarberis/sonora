@@ -116,61 +116,66 @@
 
       <section class="section" id="onboarding">
         <div class="wrap">
-          <h2>Onboarding en 3 minutos</h2>
-          <p class="section-lead">Elegí tu plataforma. Al abrir Sonora por primera vez, el asistente de 5 pasos detecta tu música, prueba tu DAC y enlaza tu celular.</p>
+          <h2>Empezá en 3 minutos (paso a paso)</h2>
+          <p class="section-lead">No necesitás saber programar. En Windows, Mac y Android se instala como cualquier programa común: descargar, abrir y escuchar.</p>
           <div class="onboarding-box">
             <div class="tab-strip" role="tablist" aria-label="Plataforma de instalación">
-              <button class="tab-btn ob-btn" type="button" aria-pressed="true" data-target="win">Windows</button>
-              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="docker">Docker y NAS</button>
-              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="android">Android DAC</button>
-              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="bridge">Raspberry Pi</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="true" data-target="win">Windows (Sin comandos)</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="mac">Mac (macOS)</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="android">Android (Celular / Tablet)</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="bridge">Raspberry Pi / Linux (Opcional)</button>
             </div>
 
             <div class="ob-pane" id="pane-win">
-              <div class="code-block">
-                <button class="copy-btn" type="button" data-copy="git clone https://github.com/fbarberis/sonora.git && cd sonora&#10;npm install && npm run build&#10;.\start_sonora.bat">Copiar</button>
-                <pre>git clone https://github.com/fbarberis/sonora.git && cd sonora
-npm install && npm run build
-.\start_sonora.bat</pre>
-              </div>
+              <p style="margin: 0 0 16px;">
+                <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Descargar instalador para Windows (.exe)</a>
+              </p>
               <ol class="steps-list">
-                <li><strong>Paso 1:</strong> Elegí tema oscuro o claro en el asistente.</li>
-                <li><strong>Paso 2:</strong> Confirmá la carpeta auto-detectada y activá el enriquecimiento automático.</li>
-                <li><strong>Paso 3:</strong> Seleccioná tu DAC USB y tocá Probar sonido (440 Hz suave).</li>
+                <li><strong>1. Descargá el archivo:</strong> hacé clic en el botón azul de arriba y bajá el archivo que termina en <code>.exe</code> (ya trae todo incluido: no tenés que instalar nada aparte).</li>
+                <li><strong>2. Abrilo con doble clic:</strong> si aparece un cartel azul que dice <em>"Windows protegió su PC"</em>, es normal en programas gratuitos sin firma paga. Hacé clic en <strong>Más información</strong> y luego en <strong>Ejecutar de todas formas</strong>.</li>
+                <li><strong>3. Elegí tu carpeta de música:</strong> al abrir Sonora, el asistente encuentra tus discos y busca carátulas, créditos y letras automáticamente.</li>
+                <li><strong>4. Probá tu sonido:</strong> elegí tu equipo o DAC USB en la lista y apretá el botón <strong>Probar sonido</strong>. Si escuchás un tono suave, ya está listo.</li>
               </ol>
             </div>
 
-            <div class="ob-pane" id="pane-docker" hidden>
-              <div class="code-block">
-                <button class="copy-btn" type="button" data-copy="MUSIC_DIR=/ruta/a/tu/musica docker compose up -d --build">Copiar</button>
-                <pre>MUSIC_DIR=/ruta/a/tu/musica docker compose up -d --build</pre>
-              </div>
+            <div class="ob-pane" id="pane-mac" hidden>
+              <p style="margin: 0 0 16px;">
+                <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Descargar para Mac (.dmg)</a>
+              </p>
               <ol class="steps-list">
-                <li><strong>Acceso web:</strong> Abrí http://tu-servidor:4747 desde cualquier navegador.</li>
-                <li><strong>Persistencia:</strong> Metadatos y snapshots quedan seguros en ./data.</li>
+                <li><strong>1. Descargá y abrí el archivo:</strong> elegí <code>arm64</code> si tu Mac es moderno (M1, M2, M3, M4) o <code>x64</code> si es Intel. Arrastrá el ícono de Sonora a la carpeta <strong>Aplicaciones</strong>.</li>
+                <li><strong>2. Primera apertura:</strong> hacé <strong>clic derecho</strong> sobre Sonora en Aplicaciones y elegí <strong>Abrir</strong> (y confirmá <strong>Abrir</strong> si macOS pregunta).</li>
+                <li><strong>3. Solo si el audio no inicia:</strong> abrí la app <strong>Terminal</strong> (tocá la lupa arriba a la derecha, escribí <em>Terminal</em> y apretá <strong>Enter</strong>). Tocá el botón <strong>Copiar</strong> de abajo, pegá con <strong>Cmd + V</strong> en esa ventana y apretá <strong>Enter</strong>.</li>
               </ol>
+              <div class="code-block">
+                <button class="copy-btn" type="button" data-copy="brew install mpv ffmpeg">Copiar</button>
+                <pre>brew install mpv ffmpeg</pre>
+              </div>
             </div>
 
             <div class="ob-pane" id="pane-android" hidden>
-              <div class="code-block">
-                <button class="copy-btn" type="button" data-copy="http://tu-pc:4747/api/companion/download">Copiar</button>
-                <pre>http://tu-pc:4747/api/companion/download</pre>
-              </div>
+              <p style="margin: 0 0 16px;">
+                <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Descargar app Android (.apk)</a>
+              </p>
               <ol class="steps-list">
-                <li><strong>Descargá el APK</strong> directo desde tu Sonora Core sin cables ni ADB.</li>
-                <li><strong>Conectá tu DAC USB-C:</strong> la app se auto-selecciona como salida principal y activa Bit-Perfect en Android 14+.</li>
+                <li><strong>1. Descargá la app:</strong> tocá el botón azul desde tu celular o tablet Android (también podés bajarla directo desde tu PC en <code>http://ip-de-tu-pc:4747/api/companion/download</code>).</li>
+                <li><strong>2. Instalala:</strong> tocá el archivo descargado. Si el teléfono te pide permiso para instalar aplicaciones externas, aceptá <strong>Permitir desde esta fuente</strong> y tocá <strong>Instalar</strong>.</li>
+                <li><strong>3. Conectá y escuchá:</strong> conectá tu DAC USB-C (si usás uno). Sonora se elige solo como salida de audio y en Android 14+ activa el modo <strong>Bit-Perfect</strong> automáticamente, sin cables a la PC.</li>
               </ol>
             </div>
 
             <div class="ob-pane" id="pane-bridge" hidden>
+              <p class="section-lead" style="margin: 0 0 12px;">Este paso es <strong>opcional</strong>: sirve solo si querés usar una Raspberry Pi o PC con Linux conectada al equipo de música del living.</p>
+              <ol class="steps-list" style="margin-bottom: 16px;">
+                <li><strong>1. Abrí la ventana negra (Terminal):</strong> en tu Raspberry Pi tocá el ícono negro <code>&gt;_</code> en la barra superior.</li>
+                <li><strong>2. Copiá el texto de abajo:</strong> hacé clic en el botón <strong>Copiar</strong>.</li>
+                <li><strong>3. Pegalo y ejecutá:</strong> en la ventana negra hacé <strong>clic derecho → Pegar</strong>, reemplazá <code>192.168.1.50</code> por la dirección IP que te muestra Sonora en <em>Settings</em> de tu PC principal, y apretá la tecla <strong>Enter</strong>.</li>
+              </ol>
               <div class="code-block">
                 <button class="copy-btn" type="button" data-copy='bash bridge/install-rpi.sh ws://192.168.1.50:4747/ws/bridge "Living RPi DAC" auto'>Copiar</button>
                 <pre>bash bridge/install-rpi.sh ws://192.168.1.50:4747/ws/bridge "Living RPi DAC" auto</pre>
               </div>
-              <ol class="steps-list">
-                <li><strong>Sin dependencias pesadas:</strong> solo Node 22+ y mpv vía systemd.</li>
-                <li><strong>Aparece solo</strong> en el selector de zonas de Sonora Core.</li>
-              </ol>
+              <p class="section-lead" style="margin: 12px 0 0;">Cuando termine, el equipo del living aparecerá solo dentro de Sonora para elegirlo con un clic.</p>
             </div>
           </div>
         </div>
