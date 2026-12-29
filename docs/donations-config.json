@@ -21,13 +21,13 @@
       "url": "https://cafecito.app/sonoraaudio"
     },
     "mercadopago": {
-      "enabled": false,
+      "enabled": true,
       "label": "Mercado Pago (ARS)",
       "description": "Transferencia o aporte directo en pesos argentinos desde Mercado Pago o tu banco.",
       "cta": "Donar con Mercado Pago",
       "url": "",
-      "alias": "",
-      "cvu": ""
+      "alias": "franco.caminantes",
+      "cvu": "0000003100008389811776"
     },
     "github_sponsors": {
       "enabled": false,

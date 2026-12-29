@@ -91,6 +91,7 @@ Sonora no cobra suscripción ni bloquea funciones. Si te gusta y querés sostene
 <!-- DONATIONS:START -->
 - **Ko-fi (Internacional):** https://ko-fi.com/fbarberis
 - **Cafecito (Argentina):** https://cafecito.app/sonoraaudio
+- **Mercado Pago (ARS):** Transferencia directa (Alias: `franco.caminantes` · CVU: `0000003100008389811776`)
 <!-- DONATIONS:END -->
 
 ---
