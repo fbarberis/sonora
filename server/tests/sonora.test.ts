@@ -127,6 +127,25 @@ describe('Sonora Signal Path classification', () => {
     expect(hi.quality).toBe('high_quality');
     expect(lo.quality).toBe('low_quality');
   });
+
+  it('reports Channel Downmix and Cast sample-rate limit honestly in Signal Path', () => {
+    const sp = computeSignalPath(
+      { codec: 'FLAC', sample_rate: 88200, bit_depth: 24, channels: 5 },
+      DEFAULT_DSP_CONFIG,
+      { id: 'cast:test', name: 'Google home mini', type: 'cast' }
+    );
+    const downmix = sp.stages.find((s) => s.title === 'Channel Downmix');
+    expect(downmix).toBeDefined();
+    expect(downmix?.subtitle).toContain('5ch → 2ch Stereo');
+    expect(sp.stages.find((s) => s.kind === 'output')?.subtitle).toContain('2ch Stereo');
+
+    const sp192 = computeSignalPath(
+      { codec: 'FLAC', sample_rate: 192000, bit_depth: 24, channels: 2 },
+      DEFAULT_DSP_CONFIG,
+      { id: 'cast:test2', name: 'Oficina', type: 'cast' }
+    );
+    expect(sp192.stages.some((s) => s.title === 'Sample Rate Conversion (Cast Limit)')).toBe(true);
+  });
 });
 
 describe('Sonora SQLite FTS5, real H:\\Music scan & Radio', () => {

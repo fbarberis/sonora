@@ -242,10 +242,28 @@ export function computeSignalPath(
       });
     }
   } else if (zone.type === 'cast') {
+    const downmixed = (track.channels || 2) > 2;
+    const rateCapped = (track.sample_rate || 0) > 96000 || isDsd;
+    if (downmixed) {
+      stages.push({
+        kind: 'dsp',
+        title: 'Channel Downmix',
+        subtitle: `${track.channels}ch → 2ch Stereo (Google Cast)`,
+        quality: 'high_quality',
+      });
+    }
+    if (rateCapped) {
+      stages.push({
+        kind: 'dsp',
+        title: 'Sample Rate Conversion (Cast Limit)',
+        subtitle: `${formatSampleRate(track.sample_rate)} → 96 kHz (SoXR)`,
+        quality: 'high_quality',
+      });
+    }
     stages.push({
       kind: 'output',
       title: zone.name,
-      subtitle: 'Google Cast · HTTP FLAC Stream',
+      subtitle: downmixed ? 'Google Cast · HTTP FLAC Stream (2ch Stereo)' : 'Google Cast · HTTP FLAC Stream',
       quality: sourceQuality === 'low_quality' ? 'low_quality' : 'high_quality',
     });
   } else if (zone.type === 'dlna') {

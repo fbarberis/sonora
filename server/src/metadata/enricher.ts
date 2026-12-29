@@ -1,6 +1,16 @@
 import path from 'node:path';
 import fs from 'node:fs';
-import { ARTWORK_DIR, getDb } from '../db/index.js';
+import { ARTWORK_DIR, getDb, getSetting } from '../db/index.js';
+
+function getPreferredWikiLangs(): string[] {
+  const ui = (getSetting('ui_language', 'es') || 'es').toLowerCase().slice(0, 2);
+  return Array.from(new Set([ui, 'en', 'es'].filter(Boolean)));
+}
+
+function wikiAlbumSuffix(lang: string): string {
+  if (lang === 'es' || lang === 'pt') return 'álbum';
+  return 'album';
+}
 import type { CreditCategory } from '../library/scanner.js';
 import { getOrFetchLyrics } from './lyricsService.js';
 
@@ -254,8 +264,12 @@ export async function enrichArtist(artistId: number): Promise<any | null> {
 
   let currentImagePath: string | null = artist.image_path || null;
 
-  // 1. Wikipedia (ES first, fallback EN)
-  for (const lang of ['es', 'en']) {
+  // 1. Wikipedia (preferred UI language first, fallback EN/ES)
+  const wikiLangs = getPreferredWikiLangs();
+  const primaryLang = wikiLangs[0];
+  let gotPreferredBio = false;
+  for (const lang of wikiLangs) {
+    if (gotPreferredBio && lang !== 'es' && lang !== 'en') continue;
     try {
       const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
         artist.name
@@ -286,13 +300,23 @@ export async function enrichArtist(artistId: number): Promise<any | null> {
             wikiPage,
             artistId
           );
-        } else {
-          db.prepare('UPDATE artists SET bio_en = ?, bio_source = COALESCE(bio_source, ?), wikipedia_url = COALESCE(wikipedia_url, ?) WHERE id = ?').run(
+        } else if (lang === 'en') {
+          db.prepare('UPDATE artists SET bio_en = ?, bio_source = ?, wikipedia_url = COALESCE(wikipedia_url, ?) WHERE id = ?').run(
             sum.extract,
             wikiPage || 'Wikipedia EN',
             wikiPage,
             artistId
           );
+        } else {
+          db.prepare('UPDATE artists SET bio_es = ?, bio_source = ?, wikipedia_url = ? WHERE id = ?').run(
+            sum.extract,
+            wikiPage || `Wikipedia ${lang.toUpperCase()}`,
+            wikiPage,
+            artistId
+          );
+        }
+        if (lang === primaryLang) {
+          gotPreferredBio = true;
         }
       }
 
@@ -621,11 +645,16 @@ export async function enrichAlbum(albumId: number, force = false): Promise<any |
     }
   }
 
-  // 2. Wikipedia album summary fallback for editorial review (ES -> EN)
-  if (!album.review_es) {
-    for (const lang of ['es', 'en']) {
+  // 2. Wikipedia album summary (preferred UI language first; replace if existing review is from a different Wikipedia language)
+  const wikiLangs = getPreferredWikiLangs();
+  const primaryLang = wikiLangs[0];
+  const existingSource = String(album.review_source || '').toLowerCase();
+  const isManualOrAi = existingSource === 'manual' || existingSource.includes('ollama') || existingSource.includes('gemini') || existingSource.includes('gpt') || existingSource.includes('claude') || existingSource.includes('grok');
+  const alreadyMatchesLang = existingSource.includes(`${primaryLang}.wikipedia.org`) || existingSource.includes(`wikipedia ${primaryLang}`);
+  if (!album.review_es || (!isManualOrAi && !alreadyMatchesLang)) {
+    for (const lang of wikiLangs) {
       try {
-        const suffix = lang === 'es' ? 'álbum' : 'album';
+        const suffix = wikiAlbumSuffix(lang);
         const q = `${cleanTitle} ${album.album_artist || ''} ${suffix}`;
         const sRes = await fetch(
           `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=1&format=json`,

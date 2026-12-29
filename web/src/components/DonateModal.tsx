@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, Heart, ShieldCheck, Star, X } from 'lucide-react';
 import { apiGet } from '../api';
+import { useI18n } from '../i18n/useI18n';
 
 interface DonationWallet {
   network: string;
@@ -35,6 +36,7 @@ interface DonateModalProps {
 const CHANNEL_ORDER = ['kofi', 'cafecito', 'mercadopago', 'github_sponsors', 'crypto'];
 
 export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
+  const { t } = useI18n();
   const [config, setConfig] = useState<DonationsConfig | null>(null);
   const [loading, setLoading] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -84,7 +86,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Apoyar a Sonora"
+      aria-label={t('donate.title', 'Apoyar a Sonora')}
     >
       <div
         className="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-card border border-border rounded-2xl shadow-2xl p-5 sm:p-6 space-y-5"
@@ -103,7 +105,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
           <button
             type="button"
             onClick={onClose}
-            aria-label="Cerrar"
+            aria-label={t('common.close', 'Cerrar')}
             className="w-9 h-9 rounded-full bg-panel hover:bg-elevated border border-border flex items-center justify-center shrink-0"
           >
             <X className="w-4 h-4" />
@@ -114,7 +116,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
           <div className="text-xs text-secondary py-6 text-center">Cargando canales de donación...</div>
         ) : activeChannels.length === 0 ? (
           <div className="bg-panel border border-border/60 rounded-xl p-5 space-y-3">
-            <div className="text-sm font-semibold">Próximamente canales directos</div>
+            <div className="text-sm font-semibold">{t('donate.comingSoonTitle', 'Próximamente canales directos')}</div>
             <p className="text-xs text-secondary leading-relaxed">
               {config?.fallbackNote ||
                 'Estamos terminando de habilitar las cuentas oficiales de donación. Mientras tanto, dejar una estrella en GitHub, reportar un bug o compartir Sonora ayuda muchísimo.'}
@@ -270,7 +272,7 @@ export const DonateModal: React.FC<DonateModalProps> = ({ open, onClose }) => {
 
         <div className="bg-accent/10 border border-accent/30 rounded-xl p-4 space-y-1">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
-            <ShieldCheck className="w-4 h-4 text-accent" /> Garantía de Continuidad Perpetua (GPL-3.0)
+            <ShieldCheck className="w-4 h-4 text-accent" /> {t('donate.continuityHeading', 'Garantía de Continuidad Perpetua (GPL-3.0)')}
           </div>
           <p className="text-[11px] text-secondary leading-relaxed">{guarantee}</p>
         </div>

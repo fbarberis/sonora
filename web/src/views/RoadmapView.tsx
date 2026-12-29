@@ -121,7 +121,7 @@ export const RoadmapView: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border/30 pb-6">
         <div className="space-y-1.5 min-w-0">
           <div className="text-xs text-accent font-semibold flex items-center gap-1.5">
-            <Lightbulb className="w-4 h-4" /> Comunidad y hoja de ruta
+            <Lightbulb className="w-4 h-4" /> {t('roadmap.communityLabel', 'Comunidad y hoja de ruta')}
           </div>
           <h1 className="font-editorial text-4xl sm:text-5xl font-semibold leading-none">
             {t('roadmap.title', 'Roadmap y Feedback')}
@@ -136,7 +136,7 @@ export const RoadmapView: React.FC = () => {
           rel="noreferrer"
           className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-full bg-card hover:bg-elevated border border-border text-xs font-semibold"
         >
-          Ver Issues en GitHub <ExternalLink className="w-3.5 h-3.5" />
+          {t('roadmap.viewIssuesGithub', 'Ver Issues en GitHub')} <ExternalLink className="w-3.5 h-3.5" />
         </a>
       </div>
 
@@ -144,19 +144,19 @@ export const RoadmapView: React.FC = () => {
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <RoadmapColumn
           icon={<Wrench className="w-4 h-4 text-accent" />}
-          title="Trabajando ahora"
+          title={t('roadmap.workingOn', 'Trabajando ahora')}
           items={roadmap.workingOn}
           accentClass="border-accent/40"
         />
         <RoadmapColumn
           icon={<Rocket className="w-4 h-4 text-enhanced" />}
-          title="Próximamente"
+          title={t('roadmap.planned', 'Próximamente')}
           items={roadmap.planned}
           accentClass="border-border/50"
         />
         <RoadmapColumn
           icon={<CheckCircle2 className="w-4 h-4 text-highq" />}
-          title="Recién lanzado"
+          title={t('roadmap.shipped', 'Recién lanzado')}
           items={roadmap.shipped}
           accentClass="border-highq/30"
         />
@@ -165,9 +165,9 @@ export const RoadmapView: React.FC = () => {
       {/* Feedback & Feature Request form */}
       <section className="bg-panel border border-border/60 rounded-2xl p-5 sm:p-6 space-y-4">
         <div>
-          <h2 className="font-editorial text-2xl sm:text-3xl font-semibold">Enviar feedback o pedir una función</h2>
+          <h2 className="font-editorial text-2xl sm:text-3xl font-semibold">{t('roadmap.sendTitle', 'Enviar feedback o pedir una función')}</h2>
           <p className="text-xs text-secondary mt-0.5">
-            Se guarda localmente en tu Sonora Core y además podés abrirlo en GitHub Issues en un clic.
+            {t('roadmap.sendSub', 'Se guarda localmente en tu Sonora Core y además podés abrirlo en GitHub Issues en un clic.')}
           </p>
         </div>
 
@@ -175,9 +175,9 @@ export const RoadmapView: React.FC = () => {
           <div className="flex flex-wrap gap-2">
             {(
               [
-                { id: 'feature', label: 'Pedido de función', icon: Sparkles },
-                { id: 'bug', label: 'Reportar error', icon: Bug },
-                { id: 'idea', label: 'Idea / mejora', icon: Lightbulb },
+                { id: 'feature', label: t('roadmap.kindFeature', 'Pedido de función'), icon: Sparkles },
+                { id: 'bug', label: t('roadmap.kindBug', 'Reportar error'), icon: Bug },
+                { id: 'idea', label: t('roadmap.kindIdea', 'Idea / mejora'), icon: Lightbulb },
               ] as const
             ).map(({ id, label, icon: Icon }) => (
               <button
@@ -198,7 +198,7 @@ export const RoadmapView: React.FC = () => {
           <input
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Título corto (ej: Agregar soporte para Qobuz o ecualizador por dispositivo)"
+            placeholder={t('roadmap.titlePlaceholder', 'Título corto (ej: Agregar soporte para Qobuz o ecualizador por dispositivo)')}
             className="w-full bg-canvas border border-border rounded-xl px-3.5 py-2.5 min-h-[44px] text-xs text-primary outline-none focus:border-accent"
           />
 
@@ -206,7 +206,7 @@ export const RoadmapView: React.FC = () => {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
-            placeholder="Contanos los detalles o pasos para reproducir..."
+            placeholder={t('roadmap.descPlaceholder', 'Contanos los detalles o pasos para reproducir...')}
             className="w-full bg-canvas border border-border rounded-xl px-3.5 py-2.5 text-xs text-primary outline-none focus:border-accent"
           />
 
@@ -216,7 +216,7 @@ export const RoadmapView: React.FC = () => {
               disabled={submitting || !title.trim()}
               className="flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-full bg-accent hover:bg-accent-hover disabled:opacity-45 text-white text-xs font-semibold transition"
             >
-              <Send className="w-3.5 h-3.5" /> {submitting ? 'Enviando...' : 'Enviar feedback'}
+              <Send className="w-3.5 h-3.5" /> {submitting ? t('roadmap.sending', 'Enviando...') : t('roadmap.sendFeedback', 'Enviar feedback')}
             </button>
             <a
               href={buildDirectIssueUrl()}
@@ -224,7 +224,7 @@ export const RoadmapView: React.FC = () => {
               rel="noreferrer"
               className="flex items-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-full bg-card hover:bg-elevated border border-border text-xs font-medium"
             >
-              Publicar en GitHub <ExternalLink className="w-3.5 h-3.5" />
+              {t('roadmap.publishGithub', 'Publicar en GitHub')} <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
 
@@ -233,7 +233,7 @@ export const RoadmapView: React.FC = () => {
               <span>{notice}</span>
               {lastIssueUrl && (
                 <a href={lastIssueUrl} target="_blank" rel="noreferrer" className="underline text-accent">
-                  Abrir este mismo pedido en GitHub Issues
+                  {t('roadmap.openSameIssue', 'Abrir este mismo pedido en GitHub Issues')}
                 </a>
               )}
             </div>
@@ -243,10 +243,10 @@ export const RoadmapView: React.FC = () => {
 
       {/* Submitted Feedback List */}
       <section className="space-y-3">
-        <h2 className="font-editorial text-2xl sm:text-3xl font-semibold">Pedidos y reportes guardados ({feedback.length})</h2>
+        <h2 className="font-editorial text-2xl sm:text-3xl font-semibold">{t('roadmap.savedListTitle', 'Pedidos y reportes guardados')} ({feedback.length})</h2>
         {feedback.length === 0 ? (
           <div className="bg-panel/50 border border-dashed border-border/60 rounded-xl p-8 text-center text-xs text-secondary">
-            Todavía no hay pedidos guardados. Usá el formulario de arriba para sumar el primero.
+            {t('roadmap.emptyFeedback', 'Todavía no hay pedidos guardados. Usá el formulario de arriba para sumar el primero.')}
           </div>
         ) : (
           <div className="space-y-2.5">

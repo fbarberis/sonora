@@ -23,8 +23,10 @@ import { ZonePickerPopover } from './ZonePickerPopover';
 import { MuseDspModal } from './MuseDspModal';
 import { QueueDrawer } from './QueueDrawer';
 import { NowPlayingOverlay } from './NowPlayingOverlay';
+import { useI18n } from '../i18n/useI18n';
 
 export const TransportBar: React.FC = () => {
+  const { t } = useI18n();
   const {
     zones,
     activeZoneId,
@@ -263,9 +265,9 @@ export const TransportBar: React.FC = () => {
           <button
             onClick={() => track && setNowPlayingOpen(!nowPlayingOpen)}
             className="w-12 h-12 shrink-0 hover:opacity-90 transition relative group"
-            title="Vista Now Playing"
+            title={t('transport.nowPlayingView', 'Vista Now Playing')}
           >
-            <Artwork src={track?.cover_path} alt={track?.title || 'Sin reproducción'} />
+            <Artwork src={track?.cover_path} alt={track?.title || t('transport.noTrack', 'Sin reproducción')} />
             {track && (
               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 rounded-md flex items-center justify-center transition">
                 <Maximize2 className="w-4 h-4 text-white" />
@@ -292,7 +294,7 @@ export const TransportBar: React.FC = () => {
                 </div>
               </>
             ) : (
-              <div className="text-xs text-secondary">Listo para reproducir</div>
+              <div className="text-xs text-secondary">{t('transport.readyToPlay', 'Listo para reproducir')}</div>
             )}
           </div>
 
@@ -402,14 +404,14 @@ export const TransportBar: React.FC = () => {
             <>
               <button
                 onClick={() => setTrackDetailId(track.id)}
-                title="Metadata, créditos y recomendaciones del tema"
+                title={t('transport.trackMetaTooltip', 'Metadata, créditos y recomendaciones del tema')}
                 className="p-2 rounded-lg text-secondary hover:text-primary hover:bg-card transition"
               >
                 <Info className="w-4 h-4" />
               </button>
               <button
                 onClick={() => setNowPlayingOpen(!nowPlayingOpen)}
-                title="Letras sincronizadas / Now Playing"
+                title={t('transport.lyricsTooltip', 'Letras sincronizadas / Now Playing')}
                 className={`p-2 rounded-lg transition ${nowPlayingOpen ? 'text-accent bg-accent/10' : 'text-secondary hover:text-primary hover:bg-card'}`}
               >
                 <AlignLeft className="w-4 h-4" />
@@ -426,7 +428,7 @@ export const TransportBar: React.FC = () => {
 
           <button
             onClick={() => setQueueOpen(!queueOpen)}
-            title="Cola de reproducción"
+            title={t('transport.queueTooltip', 'Cola de reproducción')}
             className={`p-2 rounded-lg transition ${queueOpen ? 'text-accent bg-accent/10' : 'text-secondary hover:text-primary hover:bg-card'}`}
           >
             <ListMusic className="w-4 h-4" />
@@ -434,7 +436,7 @@ export const TransportBar: React.FC = () => {
 
           <button
             onClick={() => setZonesOpen(!zonesOpen)}
-            title="Zonas y dispositivos de audio"
+            title={t('transport.zonesTooltip', 'Zonas y dispositivos de audio')}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition max-w-[140px] ${
               zonesOpen ? 'border-accent bg-accent/10 text-primary' : 'border-border/70 bg-card text-secondary hover:text-primary'
             }`}

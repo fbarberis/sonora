@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.460
+Bienvenue dans Sonora. Configurons vos dossiers de musique et vérifions un Signal Path bit-perfect réel.
+
+00:00:07.560 --> 00:00:17.590
+Ouvrez Settings et ajoutez votre dossier musical. Sonora analyse FLAC, DSD, WAV, ALAC et MP3 sans toucher à vos fichiers.
+
+00:00:17.690 --> 00:00:25.820
+Utilisez la vue Dossiers pour parcourir l'arborescence réelle de votre disque — idéal pour les coffrets classiques ou livres audio.
+
+00:00:25.920 --> 00:00:34.680
+Cliquez sur l'indicateur Signal Path à tout moment pour voir la télémétrie réelle de mpv et WASAPI, avec lecture gapless bit-perfect.

@@ -4,9 +4,11 @@ import { apiGet, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { Artist } from '../types';
 import { Artwork, FormatBadge, resolveArtworkUrl } from '../components/Artwork';
+import { useI18n } from '../i18n/useI18n';
 
 export const ArtistsView: React.FC = () => {
   const { navigate, metadataVersion } = useSonoraStore();
+  const { t } = useI18n();
   const [artists, setArtists] = useState<Artist[]>([]);
   const [search, setSearch] = useState('');
 
@@ -18,11 +20,11 @@ export const ArtistsView: React.FC = () => {
   return (
     <div className="p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6 max-w-7xl mx-auto min-w-0 pb-10">
       <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
-        <h1 className="font-editorial text-3xl sm:text-4xl font-semibold">Artistas</h1>
+        <h1 className="font-editorial text-3xl sm:text-4xl font-semibold">{t('artists.title', 'Artistas')}</h1>
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Filtrar artistas..."
+          placeholder={t('artists.searchPlaceholder', 'Buscar artista...')}
           className="w-full sm:w-56 bg-card border border-border rounded-full px-4 py-2 text-xs text-primary outline-none focus:border-accent"
         />
       </div>
@@ -42,7 +44,7 @@ export const ArtistsView: React.FC = () => {
               )}
             </div>
             <div className="text-xs font-semibold group-hover:text-accent truncate max-w-full">{ar.name}</div>
-            <div className="text-[11px] text-secondary">{ar.album_count} álbumes</div>
+            <div className="text-[11px] text-secondary">{ar.album_count} {t('common.albums', 'álbumes')}</div>
           </button>
         ))}
       </div>
@@ -52,6 +54,7 @@ export const ArtistsView: React.FC = () => {
 
 export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
   const { navigate, goBack, setFocus, metadataVersion } = useSonoraStore();
+  const { t, lang } = useI18n();
   const [data, setData] = useState<any>(null);
   const [busy, setBusy] = useState(false);
 
@@ -63,7 +66,7 @@ export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
     load();
   }, [id, metadataVersion]);
 
-  if (!data) return <div className="p-8 text-sm text-secondary">Cargando artista...</div>;
+  if (!data) return <div className="p-8 text-sm text-secondary">{t('artist.loading', 'Cargando artista...')}</div>;
   const {
     artist,
     albums,
@@ -73,7 +76,7 @@ export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
     labels = [],
     keyCollaborators = [],
   } = data;
-  const bio = artist.bio_es || artist.bio_en;
+  const bio = lang === 'en' ? (artist.bio_en || artist.bio_es) : (artist.bio_es || artist.bio_en);
   let artistTags: string[] = [];
   try {
     const parsed = JSON.parse(artist.tags_json || '[]');
@@ -95,7 +98,7 @@ export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
   return (
     <div className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-8 max-w-6xl mx-auto pb-20 min-w-0">
       <button onClick={goBack} className="flex items-center gap-1 text-xs text-secondary hover:text-primary">
-        <ArrowLeft className="w-3.5 h-3.5" /> Volver
+        <ArrowLeft className="w-3.5 h-3.5" /> {t('common.back', 'Volver')}
       </button>
 
       <div className="flex flex-col md:flex-row gap-8 items-start">
@@ -109,7 +112,7 @@ export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
         <div className="space-y-3 flex-1">
           <h1 className="font-editorial text-5xl font-semibold">{artist.name}</h1>
           <div className="flex flex-wrap gap-3 text-xs text-secondary">
-            {artist.country && <span>País: {artist.country}</span>}
+            {artist.country && <span>{t('artist.country', 'País')}: {artist.country}</span>}
             {artist.born_or_formed && <span>· Origen / Inicio: {artist.born_or_formed}</span>}
           </div>
           {artistTags.length > 0 && (
@@ -130,7 +133,7 @@ export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
           )}
           {labels.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-secondary text-[11px]">Sellos:</span>
+              <span className="text-secondary text-[11px]">{t('artist.labels', 'Sellos')}:</span>
               {labels.map((lb: any) => (
                 <button
                   key={lb.label}
@@ -145,7 +148,7 @@ export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
           {bio ? (
             <p className="text-sm leading-7 text-primary/90 max-w-3xl">{bio}</p>
           ) : (
-            <div className="text-xs text-secondary">Sin biografía todavía.</div>
+            <div className="text-xs text-secondary">{t('artist.noBioYet', 'Sin biografía todavía.')}</div>
           )}
           <button
             onClick={enrich}
@@ -153,7 +156,7 @@ export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
             className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-card hover:bg-elevated border border-border text-xs font-medium"
           >
             <Sparkles className="w-3.5 h-3.5 text-lossless" />
-            {busy ? 'Consultando Wikipedia y MusicBrainz...' : 'Traer biografía, foto y relaciones'}
+            {busy ? t('artist.fetchingBio', 'Consultando Wikipedia y MusicBrainz...') : t('artist.fetchBioBtn', 'Traer biografía, foto y relaciones')}
           </button>
         </div>
       </div>
@@ -262,6 +265,7 @@ export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
 
 export const CreditPersonView: React.FC<{ name: string }> = ({ name }) => {
   const { navigate, goBack, metadataVersion } = useSonoraStore();
+  const { t, lang } = useI18n();
   const [data, setData] = useState<any>(null);
   const [catFilter, setCatFilter] = useState<string>('all');
 
@@ -278,12 +282,12 @@ export const CreditPersonView: React.FC<{ name: string }> = ({ name }) => {
   const labels: any[] = data?.labels || [];
   const byCategory: Array<{ category: string; count: number }> = data?.rolesSummary?.byCategory || [];
   const filtered = catFilter === 'all' ? rows : rows.filter((r) => r.role_category === catFilter);
-  const bio = linkedArtist?.bio_es || linkedArtist?.bio_en;
+  const bio = lang === 'en' ? (linkedArtist?.bio_en || linkedArtist?.bio_es) : (linkedArtist?.bio_es || linkedArtist?.bio_en);
 
   return (
     <div className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-7 max-w-6xl mx-auto pb-20 min-w-0">
       <button onClick={goBack} className="flex items-center gap-1 text-xs text-secondary hover:text-primary">
-        <ArrowLeft className="w-3.5 h-3.5" /> Volver
+        <ArrowLeft className="w-3.5 h-3.5" /> {t('common.back', 'Volver')}
       </button>
 
       <div className="flex flex-col sm:flex-row gap-6 items-start">
@@ -293,10 +297,10 @@ export const CreditPersonView: React.FC<{ name: string }> = ({ name }) => {
           </div>
         )}
         <div className="space-y-2 flex-1">
-          <div className="text-xs uppercase tracking-wider text-accent font-semibold">Créditos en biblioteca</div>
+          <div className="text-xs uppercase tracking-wider text-accent font-semibold">{t('credit.inLibrary', 'Créditos en biblioteca')}</div>
           <h1 className="font-editorial text-4xl font-semibold">{name}</h1>
           <div className="text-xs text-secondary flex flex-wrap gap-3">
-            <span>{rows.length} participaciones encontradas</span>
+            <span>{rows.length} {t('credit.appearancesFound', 'participaciones encontradas')}</span>
             {linkedArtist?.country && <span>· {linkedArtist.country}</span>}
             {linkedArtist?.born_or_formed && <span>· {linkedArtist.born_or_formed}</span>}
           </div>
@@ -306,7 +310,7 @@ export const CreditPersonView: React.FC<{ name: string }> = ({ name }) => {
               onClick={() => navigate({ view: 'artist', id: linkedArtist.id })}
               className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-accent/15 text-accent hover:bg-accent/25 text-xs font-semibold"
             >
-              <User className="w-3.5 h-3.5" /> Ver ficha de artista
+              <User className="w-3.5 h-3.5" /> {t('credit.viewArtistPage', 'Ver ficha de artista')}
             </button>
           )}
         </div>
@@ -321,7 +325,7 @@ export const CreditPersonView: React.FC<{ name: string }> = ({ name }) => {
               catFilter === 'all' ? 'bg-accent text-white border-accent' : 'bg-panel text-secondary border-border hover:text-primary'
             }`}
           >
-            Todos ({rows.length})
+            {t('common.all', 'Todos')} ({rows.length})
           </button>
           {byCategory.map((c) => (
             <button
@@ -371,7 +375,7 @@ export const CreditPersonView: React.FC<{ name: string }> = ({ name }) => {
       {/* Collaborators */}
       {collaborators.length > 0 && (
         <section className="space-y-3">
-          <h2 className="font-editorial text-2xl font-semibold">Colaboradores frecuentes</h2>
+          <h2 className="font-editorial text-2xl font-semibold">{t('credit.frequentCollaborators', 'Colaboradores frecuentes')}</h2>
           <div className="flex flex-wrap gap-2">
             {collaborators.map((c) => (
               <button

@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.460
+Bem-vindo ao Sonora. Vamos configurar suas pastas de música e verificar um Signal Path bit-perfect real.
+
+00:00:07.560 --> 00:00:17.590
+Abra Settings e adicione a pasta onde está sua música. O Sonora lê FLAC, DSD, WAV, ALAC e MP3 sem alterar seus arquivos.
+
+00:00:17.690 --> 00:00:25.820
+Use a vista Pastas para navegar sua estrutura real no disco — ideal para box sets clássicos, audiolivros ou arquivos sem tags.
+
+00:00:25.920 --> 00:00:34.680
+Clique no indicador Signal Path a qualquer momento para ver telemetria real do mpv e WASAPI, com reprodução gapless bit-perfect.

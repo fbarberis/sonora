@@ -11,6 +11,7 @@ import {
 import { useSonoraStore } from '../store';
 import { formatTime } from '../types';
 import { Artwork, FormatBadge } from '../components/Artwork';
+import { useI18n } from '../i18n/useI18n';
 
 function fmtSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
@@ -30,6 +31,7 @@ function parseLrc(lrc: string): Array<{ time: number; text: string }> {
 
 export const DownloadsView: React.FC = () => {
   const { mobileQuality, setMobileQuality } = useSonoraStore();
+  const { t } = useI18n();
   const [items, setItems] = useState<DownloadedTrackRecord[]>([]);
   const [playingId, setPlayingId] = useState<number | null>(null);
   const [isPaused, setIsPaused] = useState(false);

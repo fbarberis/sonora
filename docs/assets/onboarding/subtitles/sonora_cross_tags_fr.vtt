@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.750
+Chaque album dans Sonora se connecte à un graphe vivant de métadonnées, transformant vos fichiers en encyclopédie éditoriale.
+
+00:00:07.850 --> 00:00:16.630
+Ouvrez le détail d'un album et cliquez sur un compositeur, producteur, ingénieur ou musicien pour voir tous ses autres disques.
+
+00:00:16.730 --> 00:00:25.440
+Utilisez la section Crédits et Labels pour parcourir votre collection par label, studio d'enregistrement, chef d'orchestre ou ensemble.
+
+00:00:25.540 --> 00:00:33.750
+Tous les crédits restent stockés localement dans SQLite avec snapshots JSON automatiques, synchronisés en direct sur tous vos appareils.

@@ -4,6 +4,7 @@ import { ZoneState, formatTime } from '../types';
 import { apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { Artwork } from './Artwork';
+import { useI18n } from '../i18n/useI18n';
 
 export const QueueDrawer: React.FC<{
   zone: ZoneState;
@@ -13,6 +14,7 @@ export const QueueDrawer: React.FC<{
   onClose: () => void;
 }> = ({ zone, onJump, onToggleRadio, onClear, onClose }) => {
   const { navigate } = useSonoraStore();
+  const { t } = useI18n();
   const feedback = (trackId: number, liked: boolean) => {
     apiPost('/api/radio/feedback', { trackId, liked }).catch(() => {});
   };
@@ -21,8 +23,8 @@ export const QueueDrawer: React.FC<{
     <div className="fixed top-0 right-0 bottom-20 w-96 max-w-[92vw] z-40 bg-panel border-l border-border shadow-2xl flex flex-col">
       <div className="flex items-center justify-between px-4 py-3.5 border-b border-border">
         <div>
-          <div className="text-sm font-semibold">Cola de reproducción</div>
-          <div className="text-[11px] text-secondary">{zone.queue.length} temas · {zone.name}</div>
+          <div className="text-sm font-semibold">{t('queue.drawerTitle', 'Cola de reproducción')}</div>
+          <div className="text-[11px] text-secondary">{zone.queue.length} {t('common.tracks', 'tracks')} · {zone.name}</div>
         </div>
         <div className="flex items-center gap-1">
           <button
@@ -30,12 +32,12 @@ export const QueueDrawer: React.FC<{
               navigate({ view: 'queue' });
               onClose();
             }}
-            title="Ver Cola / Now Playing completa"
+            title={t('queue.openFullQueue', 'Ver Cola / Now Playing completa')}
             className="p-1.5 text-secondary hover:text-primary"
           >
             <Maximize2 className="w-4 h-4" />
           </button>
-          <button onClick={onClear} title="Limpiar cola" className="p-1.5 text-secondary hover:text-primary">
+          <button onClick={onClear} title={t('queue.clearQueue', 'Limpiar cola')} className="p-1.5 text-secondary hover:text-primary">
             <Trash2 className="w-4 h-4" />
           </button>
           <button onClick={onClose} className="p-1.5 text-secondary hover:text-primary">
@@ -50,7 +52,7 @@ export const QueueDrawer: React.FC<{
           <Radio className={`w-4 h-4 ${zone.radioEnabled ? 'text-accent' : 'text-secondary'}`} />
           <div>
             <div className="text-xs font-semibold">Sonora Radio</div>
-            <div className="text-[10px] text-secondary">Selección automática similar al terminar</div>
+            <div className="text-[10px] text-secondary">{t('queue.radioAutoHint', 'Selección automática similar al terminar')}</div>
           </div>
         </div>
         <button
@@ -103,7 +105,7 @@ export const QueueDrawer: React.FC<{
           );
         })}
         {zone.queue.length === 0 && (
-          <div className="text-center text-xs text-secondary py-12">Tu cola está vacía.</div>
+          <div className="text-center text-xs text-secondary py-12">{t('queue.emptyDrawer', 'Tu cola está vacía.')}</div>
         )}
       </div>
     </div>

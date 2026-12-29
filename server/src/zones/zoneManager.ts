@@ -14,6 +14,7 @@ export interface ZoneState {
   type: 'wasapi' | 'web' | 'cast' | 'dlna' | 'bridge';
   deviceId?: string;
   host?: string;
+  port?: number;
   location?: string;
   exclusive: boolean;
   audioBufferSec: number;
@@ -37,22 +38,35 @@ export interface ZoneState {
   syncDelayMs?: number;
 }
 
-function getLanIp(): string {
+function getLanIp(targetHost?: string): string {
   const nets = os.networkInterfaces();
+  const candidates: Array<{ name: string; addr: string }> = [];
   for (const name of Object.keys(nets)) {
     for (const net of nets[name] || []) {
-      if (net.family === 'IPv4' && !net.internal && !net.address.startsWith('100.')) {
-        return net.address;
+      if (net.family === 'IPv4' && !net.internal) {
+        candidates.push({ name, addr: net.address });
       }
     }
   }
-  return '127.0.0.1';
+  if (targetHost && /^\d+\.\d+\.\d+\.\d+$/.test(targetHost)) {
+    const prefix = targetHost.split('.').slice(0, 3).join('.') + '.';
+    const sameSubnet = candidates.find((c) => c.addr.startsWith(prefix));
+    if (sameSubnet) return sameSubnet.addr;
+  }
+  const virtualRe = /vEthernet|WSL|Hyper-V|Docker|VMware|VirtualBox|Tailscale/i;
+  const physical = candidates.filter((c) => !virtualRe.test(c.name) && !c.addr.startsWith('100.'));
+  const lan192 = physical.find((c) => c.addr.startsWith('192.168.'));
+  if (lan192) return lan192.addr;
+  const lan10 = physical.find((c) => c.addr.startsWith('10.'));
+  if (lan10) return lan10.addr;
+  return physical[0]?.addr || candidates[0]?.addr || '127.0.0.1';
 }
 
 export class ZoneManager extends EventEmitter {
   private zones = new Map<string, ZoneState>();
   private mpvPlayers = new Map<string, MpvZonePlayer>();
   private bridgeSockets = new Map<string, any>();
+  private castSessions = new Map<string, { client: any; player: any; timer?: NodeJS.Timeout; seekOffsetSec: number }>();
   private liveTelemetry = new Map<string, LiveAudioTelemetry>();
   private discovery = new NetworkDeviceDiscovery();
   private serverPort = 4747;
@@ -149,6 +163,7 @@ export class ZoneManager extends EventEmitter {
         name: saved?.name || dev.name,
         type: dev.type,
         host: dev.host,
+        port: dev.port,
         location: dev.location,
         exclusive: false,
         audioBufferSec: 0.5,
@@ -700,7 +715,7 @@ export class ZoneManager extends EventEmitter {
             startAtMs: startAtMs + (member.syncDelayMs || 0),
           });
         } else if (member.type === 'cast' && member.host) {
-          this.playOnCast(member, track).catch(() => {});
+          this.playOnCast(member, track, startSec).catch(() => {});
         } else if (member.type === 'dlna' && member.location) {
           this.playOnDlna(member, track).catch(() => {});
         }
@@ -720,7 +735,7 @@ export class ZoneManager extends EventEmitter {
       const url = `http://${ip}:${this.serverPort}/api/stream/${track.id}?zone=${encodeURIComponent(zone.id)}&dsp=${zone.dsp.enabled ? 1 : 0}`;
       this.sendBridgeCmd(zone.id, { type: 'play', url, startSec, volume: zone.volume });
     } else if (zone.type === 'cast' && zone.host) {
-      this.playOnCast(zone, track).catch(() => {});
+      this.playOnCast(zone, track, startSec).catch(() => {});
     } else if (zone.type === 'dlna' && zone.location) {
       this.playOnDlna(zone, track).catch(() => {});
     }
@@ -728,35 +743,153 @@ export class ZoneManager extends EventEmitter {
     this.broadcastState(true);
   }
 
-  private async playOnCast(zone: ZoneState, track: any): Promise<void> {
+  private clearCastSession(zoneId: string, closeClient = true): void {
+    const prev = this.castSessions.get(zoneId);
+    if (!prev) return;
+    if (prev.timer) {
+      clearInterval(prev.timer);
+      prev.timer = undefined;
+    }
+    if (closeClient) {
+      try {
+        prev.client?.close?.();
+      } catch {
+        // ignore close errors
+      }
+      this.castSessions.delete(zoneId);
+    }
+  }
+
+  private buildCastMedia(zone: ZoneState, track: any, startSec = 0) {
+    const ip = getLanIp(zone.host);
+    const startParam = startSec > 0 ? `&start=${startSec.toFixed(2)}` : '';
+    const url = `http://${ip}:${this.serverPort}/api/stream/${track.id}?zone=${encodeURIComponent(zone.id)}&dsp=${zone.dsp.enabled ? 1 : 0}&cast=1${startParam}`;
+    const codec = String(track.codec || '').toLowerCase();
+    const contentType =
+      startSec > 0 ||
+      track.is_lossless ||
+      track.is_dsd ||
+      (track.sample_rate || 0) > 96000 ||
+      (track.channels || 2) > 2 ||
+      /alac|ape|wv|flac/.test(codec)
+        ? 'audio/flac'
+        : /mp3|mpeg/.test(codec)
+        ? 'audio/mpeg'
+        : /aac|m4a|mp4/.test(codec)
+        ? 'audio/mp4'
+        : /ogg|opus/.test(codec)
+        ? 'audio/ogg'
+        : /wav|pcm/.test(codec)
+        ? 'audio/wav'
+        : 'audio/mpeg';
+    return {
+      url,
+      media: {
+        contentId: url,
+        contentType,
+        streamType: 'BUFFERED',
+        metadata: {
+          type: 0,
+          metadataType: 3,
+          title: track.title,
+          artist: track.artist_name || '',
+          albumName: track.album_title || '',
+          images: track.cover_path ? [{ url: `http://${ip}:${this.serverPort}${track.cover_path}` }] : [],
+        },
+      },
+    };
+  }
+
+  private startCastTicker(zone: ZoneState, player: any): void {
+    const session = this.castSessions.get(zone.id);
+    if (!session) return;
+    if (session.timer) clearInterval(session.timer);
+    let ticks = 0;
+    session.timer = setInterval(() => {
+      ticks++;
+      if (zone.isPlaying && !zone.isPaused) {
+        const nextPos = (zone.positionSec || 0) + 1;
+        zone.positionSec = zone.durationSec > 0 ? Math.min(zone.durationSec, nextPos) : nextPos;
+        this.broadcastState(true);
+      }
+      if (ticks % 10 === 0 && typeof player.getStatus === 'function') {
+        try {
+          player.getStatus((stErr: any, st: any) => {
+            if (stErr || !st) return;
+            const cur = this.castSessions.get(zone.id);
+            if (typeof st.currentTime === 'number' && st.currentTime >= 0) {
+              zone.positionSec = (cur?.seekOffsetSec || 0) + st.currentTime;
+            }
+            if (typeof st.media?.duration === 'number' && st.media.duration > 0 && !(cur?.seekOffsetSec)) {
+              zone.durationSec = st.media.duration;
+            }
+            this.broadcastState(true);
+            if (st.playerState === 'IDLE' && st.idleReason === 'FINISHED') {
+              if (!zone.groupLeaderId || zone.groupLeaderId === zone.id) {
+                this.handleTrackEnd(zone.id).catch(() => {});
+              }
+            }
+          });
+        } catch {
+          // ignore status poll errors
+        }
+      }
+    }, 1000);
+  }
+
+  private async playOnCast(zone: ZoneState, track: any, startSec = 0): Promise<void> {
     try {
+      this.clearCastSession(zone.id);
+
       const castv2: any = await import('castv2-client');
       const Client = castv2.Client || castv2.default?.Client;
       const DefaultMediaReceiver = castv2.DefaultMediaReceiver || castv2.default?.DefaultMediaReceiver;
-      const ip = getLanIp();
-      const url = `http://${ip}:${this.serverPort}/api/stream/${track.id}?zone=${encodeURIComponent(zone.id)}&dsp=${zone.dsp.enabled ? 1 : 0}`;
+      const { media } = this.buildCastMedia(zone, track, startSec);
+
       const client = new Client();
-      client.connect(zone.host, () => {
+      client.on('error', (err: any) => {
+        console.warn('[Cast]', zone.name, err?.message || err);
+        this.clearCastSession(zone.id);
+      });
+
+      const target: any = { host: zone.host, port: zone.port || 8009 };
+      client.connect(target, () => {
         client.launch(DefaultMediaReceiver, (err: any, player: any) => {
-          if (err) return;
-          const media = {
-            contentId: url,
-            contentType: track.is_lossless ? 'audio/flac' : 'audio/mpeg',
-            streamType: 'BUFFERED',
-            metadata: {
-              type: 0,
-              metadataType: 3,
-              title: track.title,
-              artist: track.artist_name || '',
-              albumName: track.album_title || '',
-              images: track.cover_path ? [{ url: `http://${ip}:${this.serverPort}${track.cover_path}` }] : [],
-            },
-          };
-          player.load(media, { autoplay: true }, () => {});
+          if (err || !player) {
+            console.warn('[Cast] launch failed:', zone.name, err?.message || err);
+            try {
+              client.close?.();
+            } catch {
+              // ignore
+            }
+            return;
+          }
+          const seekOffsetSec = startSec > 0 ? startSec : 0;
+          this.castSessions.set(zone.id, { client, player, seekOffsetSec });
+          client.setVolume({ level: Math.max(0, Math.min(1, zone.volume / 100)) }, () => {});
+          player.on('status', (st: any) => {
+            const cur = this.castSessions.get(zone.id);
+            if (typeof st?.currentTime === 'number') {
+              zone.positionSec = (cur?.seekOffsetSec || 0) + st.currentTime;
+              this.broadcastState(false);
+            }
+            if (st?.playerState === 'IDLE' && st?.idleReason === 'FINISHED') {
+              if (!zone.groupLeaderId || zone.groupLeaderId === zone.id) {
+                this.handleTrackEnd(zone.id).catch(() => {});
+              }
+            }
+          });
+          player.load(media, { autoplay: true, currentTime: 0 }, (loadErr: any) => {
+            if (loadErr) {
+              console.warn('[Cast] load failed:', zone.name, loadErr?.message || loadErr);
+              return;
+            }
+            this.startCastTicker(zone, player);
+          });
         });
       });
-    } catch {
-      // cast unavailable
+    } catch (err: any) {
+      console.warn('[Cast] unavailable:', zone.name, err?.message || err);
     }
   }
 
@@ -874,6 +1007,8 @@ export class ZoneManager extends EventEmitter {
           await this.getOrCreateMpv(zone).setPaused(false);
         } else if (zone.type === 'bridge' && zone.currentTrack) {
           this.sendBridgeCmd(zone.id, { type: 'resume' });
+        } else if (zone.type === 'cast' && zone.currentTrack) {
+          this.castSessions.get(zone.id)?.player?.play(() => {});
         }
         zone.isPaused = false;
         zone.isPlaying = zone.currentTrack !== null;
@@ -882,6 +1017,7 @@ export class ZoneManager extends EventEmitter {
         for (const m of groupMembers) {
           if (m.type === 'wasapi') await this.mpvPlayers.get(m.id)?.setPaused(true);
           else if (m.type === 'bridge') this.sendBridgeCmd(m.id, { type: 'pause' });
+          else if (m.type === 'cast') this.castSessions.get(m.id)?.player?.pause(() => {});
           m.isPaused = true;
           m.isPlaying = false;
         }
@@ -897,6 +1033,10 @@ export class ZoneManager extends EventEmitter {
         for (const m of groupMembers) {
           if (m.type === 'wasapi') await this.mpvPlayers.get(m.id)?.stop();
           else if (m.type === 'bridge') this.sendBridgeCmd(m.id, { type: 'stop' });
+          else if (m.type === 'cast') {
+            this.castSessions.get(m.id)?.player?.stop(() => {});
+            this.clearCastSession(m.id, false);
+          }
           m.isPlaying = false;
           m.isPaused = false;
           m.positionSec = 0;
@@ -921,6 +1061,27 @@ export class ZoneManager extends EventEmitter {
           m.positionSec = pos;
           if (m.type === 'wasapi') await this.mpvPlayers.get(m.id)?.seek(pos);
           else if (m.type === 'bridge') this.sendBridgeCmd(m.id, { type: 'seek', positionSec: pos });
+          else if (m.type === 'cast') {
+            const session = this.castSessions.get(m.id);
+            if (m.currentTrack && session?.player) {
+              session.seekOffsetSec = pos;
+              m.positionSec = pos;
+              if (session.timer) {
+                clearInterval(session.timer);
+                session.timer = undefined;
+              }
+              const { media } = this.buildCastMedia(m, m.currentTrack, pos);
+              session.player.load(media, { autoplay: true, currentTime: 0 }, (loadErr: any) => {
+                if (loadErr) {
+                  console.warn('[Cast] seek reload failed:', m.name, loadErr?.message || loadErr);
+                  return;
+                }
+                this.startCastTicker(m, session.player);
+              });
+            } else if (m.currentTrack) {
+              this.playOnCast(m, m.currentTrack, pos).catch(() => {});
+            }
+          }
         }
         break;
       }
@@ -930,6 +1091,7 @@ export class ZoneManager extends EventEmitter {
         this.refreshSignalPath(zone);
         if (zone.type === 'wasapi') await this.mpvPlayers.get(zone.id)?.setVolume(vol);
         else if (zone.type === 'bridge') this.sendBridgeCmd(zone.id, { type: 'volume', volume: vol });
+        else if (zone.type === 'cast') this.castSessions.get(zone.id)?.client?.setVolume({ level: vol / 100 }, () => {});
         this.persistZone(zone);
         break;
       }
@@ -1189,5 +1351,8 @@ export class ZoneManager extends EventEmitter {
       p.destroy();
     }
     this.mpvPlayers.clear();
+    for (const id of Array.from(this.castSessions.keys())) {
+      this.clearCastSession(id);
+    }
   }
 }

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { useI18n } from '../i18n/useI18n';
 
 export interface PromptOptions {
   title: string;
@@ -26,6 +27,7 @@ export function requestPrompt(opts: PromptOptions): Promise<string | null> {
 }
 
 export const PromptModalHost: React.FC = () => {
+  const { t } = useI18n();
   const [req, setReq] = useState<PromptRequest | null>(null);
   const [value, setValue] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -116,14 +118,14 @@ export const PromptModalHost: React.FC = () => {
             onClick={cancel}
             className="px-4 py-2 min-h-[40px] rounded-full border border-border text-xs font-medium text-secondary hover:text-primary"
           >
-            Cancelar
+            {t('common.cancel', 'Cancelar')}
           </button>
           <button
             type="submit"
             disabled={!value.trim()}
             className="px-5 py-2 min-h-[40px] rounded-full bg-accent hover:bg-accent-hover disabled:opacity-45 text-white text-xs font-semibold transition"
           >
-            {req.opts.confirmLabel || 'Aceptar'}
+            {req.opts.confirmLabel || t('common.accept', 'Aceptar')}
           </button>
         </div>
       </form>

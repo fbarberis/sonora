@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.750
+Cada álbum no Sonora se conecta a um grafo vivo de metadados, transformando arquivos simples em uma enciclopédia editorial.
+
+00:00:07.850 --> 00:00:16.630
+Abra os detalhes de qualquer álbum e clique em um compositor, produtor, engenheiro ou músico para ver todos os outros discos dele.
+
+00:00:16.730 --> 00:00:25.440
+Use a seção Créditos e Selos para navegar por gravadora, estúdio, regente ou conjunto em toda a sua coleção.
+
+00:00:25.540 --> 00:00:33.750
+Todos os créditos e vínculos ficam localmente no SQLite com snapshot JSON automático, sincronizados em tempo real em todos os clientes.

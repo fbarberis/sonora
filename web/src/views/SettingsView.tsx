@@ -84,7 +84,7 @@ export const SettingsView: React.FC = () => {
             onClick={() => setOnboardingOpen(true)}
             className="flex items-center gap-1.5 px-4 min-h-[40px] rounded-full bg-card hover:bg-elevated border border-border text-xs font-medium"
           >
-            <Compass className="w-3.5 h-3.5 text-accent" /> Asistente de inicio rápido
+            <Compass className="w-3.5 h-3.5 text-accent" /> {t('settings.quickWizard', 'Asistente de inicio rápido')}
           </button>
         </div>
       </div>
@@ -307,7 +307,7 @@ export const SettingsView: React.FC = () => {
       <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <div className="text-sm font-semibold">Carpetas de música vigiladas</div>
+            <div className="text-sm font-semibold">{t('settings.watchedFolders', 'Carpetas de música vigiladas')}</div>
             <div className="text-xs text-secondary">FLAC, MP3, WAV, ALAC, DSD (.dsf/.dff) y playlists .m3u</div>
           </div>
           <div className="flex gap-2">
@@ -322,7 +322,7 @@ export const SettingsView: React.FC = () => {
               className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${scanStatus?.running ? 'animate-spin' : ''}`} />
-              {scanStatus?.running ? 'Escaneando...' : 'Escanear ahora'}
+              {scanStatus?.running ? t('settings.scanning', 'Escaneando...') : t('settings.scanNow', 'Escanear ahora')}
             </button>
           </div>
         </div>
@@ -345,7 +345,7 @@ export const SettingsView: React.FC = () => {
               <div>
                 <div className="text-xs font-mono">{f.path}</div>
                 <div className="text-[10px] text-secondary">
-                  Último escaneo: {f.last_scanned_at || 'Pendiente'}
+                  {t('settings.lastScan', 'Último escaneo')}: {f.last_scanned_at || t('settings.pending', 'Pendiente')}
                 </div>
               </div>
               <button onClick={() => removeFolder(f.id)} className="text-secondary hover:text-lowq p-1">

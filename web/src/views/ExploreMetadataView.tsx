@@ -3,6 +3,7 @@ import { ArrowLeft, Disc3, Search, User, Building2, Music2 } from 'lucide-react'
 import { apiGet } from '../api';
 import { useSonoraStore } from '../store';
 import { Artwork, FormatBadge } from '../components/Artwork';
+import { useI18n } from '../i18n/useI18n';
 
 type ExploreTab = 'Composer' | 'Production' | 'Performer' | 'Conductor' | 'Ensemble' | 'labels';
 
@@ -17,6 +18,7 @@ const TABS: Array<{ id: ExploreTab; label: string }> = [
 
 export const ExploreMetadataView: React.FC = () => {
   const { navigate, metadataVersion } = useSonoraStore();
+  const { t } = useI18n();
   const [tab, setTab] = useState<ExploreTab>('Composer');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
@@ -65,10 +67,10 @@ export const ExploreMetadataView: React.FC = () => {
     <div className="p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-20 min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
-          <div className="text-[11px] sm:text-xs uppercase tracking-[0.2em] text-accent font-semibold">Grafo de Metadatos</div>
-          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold mt-0.5 break-words">Créditos y Sellos</h1>
+          <div className="text-[11px] sm:text-xs uppercase tracking-[0.2em] text-accent font-semibold">{t('explore.metadataGraph', 'Grafo de Metadatos')}</div>
+          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold mt-0.5 break-words">{t('explore.title', 'Créditos y Sellos')}</h1>
           <div className="text-xs text-secondary mt-1 break-words">
-            Explorá tu biblioteca por compositores, productores, ingenieros, músicos y sellos discográficos.
+            {t('explore.subtitle', 'Explorá tu biblioteca por compositores, productores, ingenieros, músicos y sellos discográficos.')}
           </div>
         </div>
 
@@ -77,7 +79,7 @@ export const ExploreMetadataView: React.FC = () => {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={tab === 'labels' ? 'Filtrar sellos...' : 'Buscar persona o rol...'}
+            placeholder={tab === 'labels' ? t('explore.filterLabels', 'Filtrar sellos...') : t('explore.searchPersonOrRole', 'Buscar persona o rol...')}
             className="bg-transparent outline-none text-xs text-primary flex-1 sm:w-48 min-w-0"
           />
         </div>
@@ -85,19 +87,29 @@ export const ExploreMetadataView: React.FC = () => {
 
       {/* Category tabs */}
       <div className="flex flex-wrap gap-2 border-b border-border pb-3">
-        {TABS.map((t) => (
+        {TABS.map((item) => {
+          const tabLabelMap: Record<ExploreTab, string> = {
+            Composer: t('explore.tabComposers', 'Compositores y Autores'),
+            Production: t('explore.tabProduction', 'Productores e Ingeniería'),
+            Performer: t('explore.tabPerformers', 'Músicos e Intérpretes'),
+            Conductor: t('explore.tabConductors', 'Dirección'),
+            Ensemble: t('explore.tabEnsembles', 'Ensambles'),
+            labels: t('explore.tabLabels', 'Sellos Discográficos'),
+          };
+          return (
           <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
+            key={item.id}
+            onClick={() => setTab(item.id)}
             className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
-              tab === t.id
+              tab === item.id
                 ? 'bg-accent text-white border-accent'
                 : 'bg-card text-secondary border-border hover:text-primary hover:bg-elevated'
             }`}
           >
-            {t.label}
+            {tabLabelMap[item.id] || item.label}
           </button>
-        ))}
+          );
+        })}
       </div>
 
       {/* Top role quick filters */}

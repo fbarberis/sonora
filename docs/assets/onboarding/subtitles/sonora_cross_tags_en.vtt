@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.750
+Every album in Sonora connects to a living metadata graph — turning flat files into a rich editorial encyclopedia.
+
+00:00:07.850 --> 00:00:16.630
+Open any album detail and click a composer, producer, sound engineer, or musician to instantly see every other record they worked on.
+
+00:00:16.730 --> 00:00:25.440
+Use the Credits and Labels section to browse by record label, recording studio, conductor, or ensemble across your entire collection.
+
+00:00:25.540 --> 00:00:33.750
+All credits and links live locally in SQLite with automatic JSON snapshots — synced in real time across every Sonora client.

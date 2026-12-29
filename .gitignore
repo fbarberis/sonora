@@ -17,3 +17,6 @@ mobile-android/local.properties
 *.log
 .DS_Store
 Thumbs.db
+dist-videos/
+*-video/
+launch_sonora.vbs

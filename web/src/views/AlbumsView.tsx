@@ -51,9 +51,9 @@ export const AlbumsView: React.FC = () => {
 
   const saveBookmark = async () => {
     const name = await requestPrompt({
-      title: 'Guardar Bookmark de Focus',
-      placeholder: 'Ej: Jazz Hi-Res 70s',
-      confirmLabel: 'Guardar',
+      title: t('albums.saveBookmarkTitle', 'Guardar Bookmark de Focus'),
+      placeholder: t('albums.saveBookmarkPlaceholder', 'Ej: Jazz Hi-Res 70s'),
+      confirmLabel: t('common.save', 'Guardar'),
     });
     if (!name) return;
     await apiPost('/api/bookmarks', { name, filters: focus });
@@ -61,9 +61,9 @@ export const AlbumsView: React.FC = () => {
 
   const saveSmartPlaylist = async () => {
     const name = await requestPrompt({
-      title: 'Guardar Smart Playlist dinámica',
-      placeholder: 'Ej: Mi Jazz en Hi-Res',
-      confirmLabel: 'Guardar',
+      title: t('albums.saveSmartTitle', 'Guardar Smart Playlist dinámica'),
+      placeholder: t('albums.saveSmartPlaceholder', 'Ej: Mi Jazz en Hi-Res'),
+      confirmLabel: t('common.save', 'Guardar'),
     });
     if (!name) return;
     await apiPost('/api/smart-playlists', { name, rules: focus });
@@ -76,11 +76,11 @@ export const AlbumsView: React.FC = () => {
   if (focus.hires) activeFilters.push({ key: 'hires', label: 'Hi-Res', clear: () => setFocus({ ...focus, hires: false }) });
   if (focus.dsd) activeFilters.push({ key: 'dsd', label: 'DSD', clear: () => setFocus({ ...focus, dsd: false }) });
   if (focus.lossless) activeFilters.push({ key: 'lossless', label: 'Lossless', clear: () => setFocus({ ...focus, lossless: false }) });
-  if (focus.favorite) activeFilters.push({ key: 'fav', label: 'Favoritos', clear: () => setFocus({ ...focus, favorite: false }) });
-  if (focus.unplayed) activeFilters.push({ key: 'unplayed', label: 'Sin escuchar', clear: () => setFocus({ ...focus, unplayed: false }) });
+  if (focus.favorite) activeFilters.push({ key: 'fav', label: t('albums.favorites', 'Favoritos'), clear: () => setFocus({ ...focus, favorite: false }) });
+  if (focus.unplayed) activeFilters.push({ key: 'unplayed', label: t('albums.unplayed', 'Sin escuchar'), clear: () => setFocus({ ...focus, unplayed: false }) });
   if (focus.decade) activeFilters.push({ key: 'decade', label: `${focus.decade}s`, clear: () => setFocus({ ...focus, decade: undefined }) });
   if (focus.genre) activeFilters.push({ key: 'genre', label: focus.genre, clear: () => setFocus({ ...focus, genre: undefined }) });
-  if (focus.label) activeFilters.push({ key: 'label', label: `Sello: ${focus.label}`, clear: () => setFocus({ ...focus, label: undefined }) });
+  if (focus.label) activeFilters.push({ key: 'label', label: `${t('albums.label', 'Sello')}: ${focus.label}`, clear: () => setFocus({ ...focus, label: undefined }) });
   if (focus.mood) activeFilters.push({ key: 'mood', label: focus.mood, clear: () => setFocus({ ...focus, mood: undefined }) });
   if (focus.format) activeFilters.push({ key: 'format', label: focus.format, clear: () => setFocus({ ...focus, format: undefined }) });
 
@@ -90,7 +90,7 @@ export const AlbumsView: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-none">{t('albums.title', 'Álbumes')}</h1>
-          <div className="text-xs text-secondary mt-1">{total} álbumes</div>
+          <div className="text-xs text-secondary mt-1">{total} {t('common.albums', 'álbumes')}</div>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -114,12 +114,12 @@ export const AlbumsView: React.FC = () => {
             onChange={(e) => setFocus({ ...focus, sort: e.target.value })}
             className="bg-card border border-border rounded-xl px-3 min-h-[40px] text-xs text-primary"
           >
-            <option value="recent">Recientes</option>
-            <option value="artist">Artista (A–Z)</option>
-            <option value="title">Título (A–Z)</option>
-            <option value="year_desc">Año (Nuevo)</option>
-            <option value="year_asc">Año (Antiguo)</option>
-            <option value="plays">Más escuchados</option>
+            <option value="recent">{t('albums.sortRecent', 'Recientes')}</option>
+            <option value="artist">{t('albums.sortArtistAZ', 'Artista (A–Z)')}</option>
+            <option value="title">{t('albums.sortTitleAZ', 'Título (A–Z)')}</option>
+            <option value="year_desc">{t('albums.sortYearDesc', 'Año (Nuevo)')}</option>
+            <option value="year_asc">{t('albums.sortYearAsc', 'Año (Antiguo)')}</option>
+            <option value="plays">{t('albums.sortPlays', 'Más escuchados')}</option>
           </select>
         </div>
       </div>
@@ -141,19 +141,19 @@ export const AlbumsView: React.FC = () => {
             onClick={saveBookmark}
             className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full bg-card border border-border text-xs text-secondary hover:text-primary"
           >
-            <BookmarkPlus className="w-3.5 h-3.5" /> Bookmark
+            <BookmarkPlus className="w-3.5 h-3.5" /> {t('albums.bookmark', 'Bookmark')}
           </button>
           <button
             onClick={saveSmartPlaylist}
             className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full bg-accent/15 border border-accent/40 text-xs text-accent font-medium hover:bg-accent/25"
           >
-            + Smart Playlist
+            {t('albums.addSmartPlaylist', '+ Smart Playlist')}
           </button>
           <button
             onClick={clearFocus}
             className="shrink-0 px-2.5 py-1.5 text-xs text-secondary hover:text-primary"
           >
-            Limpiar
+            {t('common.reset', 'Limpiar')}
           </button>
         </div>
       )}
@@ -171,22 +171,22 @@ export const AlbumsView: React.FC = () => {
             <div className="flex items-center justify-between border-b border-border/50 pb-2.5">
               <div className="text-sm font-semibold flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-accent" />
-                Filtros Focus
+                {t('albums.focusFilters', 'Filtros Focus')}
                 {activeFilters.length > 0 && (
-                  <span className="text-[11px] text-secondary font-normal">({activeFilters.length} activos)</span>
+                  <span className="text-[11px] text-secondary font-normal">({activeFilters.length} {t('albums.activeCount', 'activos')})</span>
                 )}
               </div>
               <div className="flex items-center gap-2">
                 {activeFilters.length > 0 && (
                   <>
                     <button onClick={saveSmartPlaylist} className="flex items-center gap-1 text-xs text-accent font-medium hover:underline">
-                      + Smart Playlist
+                      {t('albums.addSmartPlaylist', '+ Smart Playlist')}
                     </button>
                     <button onClick={saveBookmark} className="flex items-center gap-1 text-xs text-accent hover:underline">
-                      <BookmarkPlus className="w-3.5 h-3.5" /> Bookmark
+                      <BookmarkPlus className="w-3.5 h-3.5" /> {t('albums.bookmark', 'Bookmark')}
                     </button>
                     <button onClick={clearFocus} className="text-xs text-secondary hover:text-primary">
-                      Limpiar
+                      {t('common.reset', 'Limpiar')}
                     </button>
                   </>
                 )}
@@ -199,26 +199,26 @@ export const AlbumsView: React.FC = () => {
               </div>
             </div>
 
-            <FilterRow label="Calidad">
+            <FilterRow label={t('albums.quality', 'Calidad')}>
               <Chip active={Boolean(focus.hires)} onClick={() => setFocus({ ...focus, hires: !focus.hires })}>
-                Hi-Res 24-bit+
+                {t('albums.hires24', 'Hi-Res 24-bit+')}
               </Chip>
               <Chip active={Boolean(focus.dsd)} onClick={() => setFocus({ ...focus, dsd: !focus.dsd })}>
-                DSD
+                {t('albums.dsd', 'DSD')}
               </Chip>
               <Chip active={Boolean(focus.lossless)} onClick={() => setFocus({ ...focus, lossless: !focus.lossless })}>
-                Lossless
+                {t('albums.lossless', 'Lossless')}
               </Chip>
               <Chip active={Boolean(focus.favorite)} onClick={() => setFocus({ ...focus, favorite: !focus.favorite })}>
-                <Heart className="w-3 h-3 inline mr-1" /> Favoritos
+                <Heart className="w-3 h-3 inline mr-1" /> {t('albums.favorites', 'Favoritos')}
               </Chip>
               <Chip active={Boolean(focus.unplayed)} onClick={() => setFocus({ ...focus, unplayed: !focus.unplayed })}>
-                Sin escuchar
+                {t('albums.unplayed', 'Sin escuchar')}
               </Chip>
             </FilterRow>
 
             {facets.decades.length > 0 && (
-              <FilterRow label="Década">
+              <FilterRow label={t('albums.decade', 'Década')}>
                 {facets.decades.slice(0, 8).map((d) => (
                   <Chip
                     key={d.decade}
@@ -234,7 +234,7 @@ export const AlbumsView: React.FC = () => {
             )}
 
             {facets.genres.length > 0 && (
-              <FilterRow label="Género">
+              <FilterRow label={t('albums.genre', 'Género')}>
                 {facets.genres.slice(0, 14).map((g) => (
                   <Chip
                     key={g.id}
@@ -248,7 +248,7 @@ export const AlbumsView: React.FC = () => {
             )}
 
             {(facets.labels || []).length > 0 && (
-              <FilterRow label="Sello">
+              <FilterRow label={t('albums.label', 'Sello')}>
                 {(facets.labels || []).slice(0, 10).map((lb) => (
                   <Chip
                     key={`lb-${lb.name}`}
@@ -270,7 +270,7 @@ export const AlbumsView: React.FC = () => {
             )}
 
             {(facets.moods || []).length > 0 ? (
-              <FilterRow label="Estilo">
+              <FilterRow label={t('albums.style', 'Estilo')}>
                 {(facets.moods || []).slice(0, 10).map((m) => (
                   <Chip
                     key={`md-${m.name}`}
@@ -291,13 +291,13 @@ export const AlbumsView: React.FC = () => {
               </FilterRow>
             ) : (
               <div className="flex items-center gap-2 text-[11px] text-secondary">
-                <span className="font-medium text-primary/70 w-16 shrink-0">Estilo</span>
+                <span className="font-medium text-primary/70 w-16 shrink-0">{t('albums.style', 'Estilo')}</span>
                 <button
                   type="button"
                   onClick={() => setShowTagHelp((v) => !v)}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-card border border-border/60 hover:border-accent text-secondary hover:text-primary"
                 >
-                  <HelpCircle className="w-3 h-3 text-accent" /> Sin moods detectados aún — ¿Cómo completarlos?
+                  <HelpCircle className="w-3 h-3 text-accent" /> {t('albums.noMoodsYet', 'Sin moods detectados aún — ¿Cómo completarlos?')}
                 </button>
               </div>
             )}
@@ -305,7 +305,7 @@ export const AlbumsView: React.FC = () => {
             {(showTagHelp || (facets.moods || []).length === 0) && (
               <div className="bg-card/70 border border-border/60 rounded-xl p-3 text-[11px] text-secondary flex flex-wrap items-center justify-between gap-2.5">
                 <p className="max-w-2xl">
-                  <strong className="text-primary">¿Faltan Sellos, Estilos (Moods) o géneros?</strong> Algunos discos locales tienen tags incompletos. Sonora los completa gratis ($0) desde MusicBrainz y Wikipedia.
+                  <strong className="text-primary">{t('albums.missingTagsTitle', '¿Faltan Sellos, Estilos (Moods) o géneros?')}</strong> {t('albums.missingTagsDesc', 'Algunos discos locales tienen tags incompletos. Sonora los completa gratis ($0) desde MusicBrainz y Wikipedia.')}
                 </p>
                 <button
                   type="button"
@@ -315,7 +315,7 @@ export const AlbumsView: React.FC = () => {
                   }}
                   className="px-3 py-1.5 rounded-full bg-accent/15 border border-accent/40 text-accent font-semibold hover:bg-accent/25 shrink-0"
                 >
-                  Ir a enriquecer biblioteca ($0)
+                  {t('albums.enrichLibraryBtn', 'Ir a enriquecer biblioteca ($0)')}
                 </button>
               </div>
             )}

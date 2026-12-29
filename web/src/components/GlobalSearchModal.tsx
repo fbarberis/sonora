@@ -3,9 +3,11 @@ import { Search, X, Play, User, Disc3, Music2 } from 'lucide-react';
 import { apiGet } from '../api';
 import { useSonoraStore } from '../store';
 import { Artwork, FormatBadge } from './Artwork';
+import { useI18n } from '../i18n/useI18n';
 
 export const GlobalSearchModal: React.FC = () => {
   const { searchOpen, setSearchOpen, navigate, playAlbumTracks } = useSonoraStore();
+  const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<any>({ albums: [], artists: [], tracks: [], credits: [], labels: [] });
   const [maTracks, setMaTracks] = useState<any[]>([]);
@@ -64,7 +66,7 @@ export const GlobalSearchModal: React.FC = () => {
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar álbumes, artistas, tracks o créditos..."
+            placeholder={t('search.placeholder', 'Buscar álbumes, artistas, tracks o créditos...')}
             className="flex-1 bg-transparent outline-none text-sm text-primary"
           />
           <button onClick={() => setSearchOpen(false)} className="text-secondary hover:text-primary">
@@ -75,14 +77,14 @@ export const GlobalSearchModal: React.FC = () => {
         <div className="max-h-[65vh] overflow-y-auto p-4 space-y-5">
           {!query.trim() && (
             <div className="text-center text-secondary text-xs py-8">
-              Búsqueda instantánea SQLite FTS5 en tu biblioteca y créditos.
+              {t('search.ftsHint', 'Búsqueda instantánea SQLite FTS5 en tu biblioteca y créditos.')}
             </div>
           )}
 
           {results.albums.length > 0 && (
             <div>
               <div className="text-[11px] uppercase tracking-wider text-secondary font-semibold mb-2 flex items-center gap-1.5">
-                <Disc3 className="w-3.5 h-3.5" /> Álbumes
+                <Disc3 className="w-3.5 h-3.5" /> {t('nav.albums', 'Álbumes')}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {results.albums.map((a: any) => (
@@ -110,7 +112,7 @@ export const GlobalSearchModal: React.FC = () => {
           {results.artists.length > 0 && (
             <div>
               <div className="text-[11px] uppercase tracking-wider text-secondary font-semibold mb-2 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5" /> Artistas
+                <User className="w-3.5 h-3.5" /> {t('nav.artists', 'Artistas')}
               </div>
               <div className="flex flex-wrap gap-2">
                 {results.artists.map((ar: any) => (
@@ -131,7 +133,7 @@ export const GlobalSearchModal: React.FC = () => {
 
           {results.credits.length > 0 && (
             <div>
-              <div className="text-[11px] uppercase tracking-wider text-secondary font-semibold mb-2">Créditos</div>
+              <div className="text-[11px] uppercase tracking-wider text-secondary font-semibold mb-2">{t('album.credits', 'Créditos')}</div>
               <div className="flex flex-wrap gap-2">
                 {results.credits.map((c: any, idx: number) => (
                   <button
@@ -152,7 +154,7 @@ export const GlobalSearchModal: React.FC = () => {
           {Array.isArray(results.labels) && results.labels.length > 0 && (
             <div>
               <div className="text-[11px] uppercase tracking-wider text-secondary font-semibold mb-2">
-                Sellos Discográficos
+                {t('search.labelsSection', 'Sellos Discográficos')}
               </div>
               <div className="flex flex-wrap gap-2">
                 {results.labels.map((lb: any) => (

@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.460
+Welcome to Sonora. Let's set up your music folders and verify a true bit-perfect signal path.
+
+00:00:07.560 --> 00:00:17.590
+Open Settings and add the folder where your music lives. Sonora scans FLAC, DSD, WAV, ALAC, and MP3 without touching your files.
+
+00:00:17.690 --> 00:00:25.820
+Use the Folders view to browse your exact disk hierarchy — ideal for classical box sets, audiobooks, or un-tagged rips.
+
+00:00:25.920 --> 00:00:34.680
+Click the Signal Path indicator anytime to see real telemetry from mpv and WASAPI — and enjoy gapless, bit-perfect playback.

@@ -18,6 +18,7 @@ import { formatTime } from '../types';
 import { useSonoraStore } from '../store';
 import { Artwork } from '../components/Artwork';
 import { DirectYouTubeMusicPanel, DirectSpotifyPanel } from '../components/DirectStreamingPanel';
+import { useI18n } from '../i18n/useI18n';
 
 const PROVIDER_BADGE: Record<string, { label: string; cls: string }> = {
   tidal: { label: 'TIDAL', cls: 'bg-sky-500/20 text-sky-300 border-sky-400/30' },
@@ -36,6 +37,7 @@ const ProviderBadge: React.FC<{ provider: string }> = ({ provider }) => {
 };
 
 export const StreamingView: React.FC = () => {
+  const { t } = useI18n();
   const [sourceMode, setSourceMode] = useState<'ytmusic' | 'spotify' | 'ma'>('ytmusic');
   const { zones, activeZoneId } = useSonoraStore();
   const localZones = zones.filter((z) => z.type === 'wasapi');
@@ -171,7 +173,7 @@ export const StreamingView: React.FC = () => {
           sourceMode === 'ytmusic' ? 'bg-red-500/20 text-red-300 border-red-400/40' : 'bg-card border-border text-secondary hover:text-primary'
         }`}
       >
-        YouTube Music ($0 Directo)
+        {t('streaming.youtubeDirect', 'YouTube Music ($0 Directo)')}
       </button>
       <button
         onClick={() => setSourceMode('spotify')}
@@ -231,8 +233,8 @@ export const StreamingView: React.FC = () => {
         <div className="flex items-center gap-3">
           <Globe className="w-7 h-7 text-accent" />
           <div>
-            <h1 className="font-editorial text-4xl font-semibold leading-none">Streaming Unificado</h1>
-            <p className="text-xs text-secondary mt-1">Tidal Hi-Res · Spotify · YouTube Music vía Music Assistant</p>
+            <h1 className="font-editorial text-4xl font-semibold leading-none">{t('streaming.title', 'Streaming')}</h1>
+            <p className="text-xs text-secondary mt-1">{t('streaming.subtitle', 'YouTube Music directo ($0), Spotify y Music Assistant.')}</p>
           </div>
         </div>
 
@@ -306,7 +308,7 @@ export const StreamingView: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-xs uppercase tracking-widest text-accent font-semibold">Music Assistant Bridge</div>
-          <h1 className="font-editorial text-4xl font-semibold">Streaming Unificado</h1>
+          <h1 className="font-editorial text-4xl font-semibold">{t('streaming.title', 'Streaming')}</h1>
           <div className="flex flex-wrap items-center gap-1.5 mt-2">
             {(status.providers || []).map((p: any, i: number) => (
               <ProviderBadge key={i} provider={p.domain} />

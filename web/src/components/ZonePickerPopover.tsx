@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { MonitorSpeaker, Cast, Globe, ArrowRightLeft, Volume2, X, ShieldCheck, RefreshCw, Layers, Link2, Unlink, Sliders } from 'lucide-react';
 import { ZoneState } from '../types';
 import { apiPost } from '../api';
+import { useI18n } from '../i18n/useI18n';
 
 const VIRTUAL_REGEX = /steam streaming|vb-audio|voicemeeter|virtual|boom audio/i;
 
@@ -28,6 +29,7 @@ export const ZonePickerPopover: React.FC<{
   onTransferred: (zones: ZoneState[]) => void;
   onClose: () => void;
 }> = ({ zones, activeZoneId, nativeDac, onSelect, onToggleExclusive, onAudioOptions, onVolume, onTransferred, onClose }) => {
+  const { t } = useI18n();
   const [refreshing, setRefreshing] = useState(false);
 
   const grouped = useMemo(() => {
@@ -50,15 +52,15 @@ export const ZonePickerPopover: React.FC<{
     if (thisDevice.length > 0) {
       groups.push({
         key: 'this-device',
-        title: nativeDac?.available ? 'Este dispositivo (Android)' : 'Este dispositivo / Navegador',
+        title: nativeDac?.available ? t('zones.thisDeviceAndroid', 'Este dispositivo (Android)') : t('zones.thisDeviceBrowser', 'Este dispositivo / Navegador'),
         icon: <Globe className="w-3.5 h-3.5 text-accent" />,
         items: thisDevice,
       });
     }
     groups.push(
-      { key: 'local', title: 'Dispositivos Locales (PC / DAC)', icon: <MonitorSpeaker className="w-3.5 h-3.5" />, items: local },
-      { key: 'network', title: 'Streaming y Red (Sonora Bridge / Cast / DLNA)', icon: <Cast className="w-3.5 h-3.5" />, items: network },
-      { key: 'virtual', title: 'Virtuales y Navegador', icon: <Layers className="w-3.5 h-3.5" />, items: virtual }
+      { key: 'local', title: t('zones.localDevices', 'Dispositivos Locales (PC / DAC)'), icon: <MonitorSpeaker className="w-3.5 h-3.5" />, items: local },
+      { key: 'network', title: t('zones.networkDevices', 'Streaming y Red (Sonora Bridge / Cast / DLNA)'), icon: <Cast className="w-3.5 h-3.5" />, items: network },
+      { key: 'virtual', title: t('zones.virtualDevices', 'Virtuales y Navegador'), icon: <Layers className="w-3.5 h-3.5" />, items: virtual }
     );
     return groups.filter((g) => g.items.length > 0);
   }, [zones, nativeDac?.available]);
@@ -140,13 +142,13 @@ export const ZonePickerPopover: React.FC<{
       >
         <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-border/60 shrink-0">
           <div className="min-w-0">
-            <div className="text-base md:text-sm font-semibold">Zonas de Audio</div>
-            <div className="text-[11px] text-secondary">{zones.length} dispositivos disponibles</div>
+            <div className="text-base md:text-sm font-semibold">{t('zones.title', 'Zonas de Audio')}</div>
+            <div className="text-[11px] text-secondary">{zones.length} {t('zones.devicesAvailable', 'dispositivos disponibles')}</div>
           </div>
           <div className="flex items-center gap-1">
             <button
               onClick={handleRefresh}
-              title="Refrescar dispositivos de audio"
+              title={t('zones.refreshDevices', 'Refrescar dispositivos de audio')}
               className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-secondary hover:text-primary hover:bg-card transition"
             >
               <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
@@ -166,13 +168,13 @@ export const ZonePickerPopover: React.FC<{
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
                 <Link2 className="w-3.5 h-3.5 text-accent" />
-                Grupo Multi-Room ({activeGroupMembers.length} zonas)
+                {t('zones.multiRoomGroup', 'Grupo Multi-Room')} ({activeGroupMembers.length} {t('zones.zonesCount', 'zonas')})
               </div>
               <button
                 onClick={handleUngroupAll}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-panel border border-border hover:border-accent text-[11px] font-medium text-secondary hover:text-primary transition"
               >
-                <Unlink className="w-3 h-3" /> Desagrupar todo
+                <Unlink className="w-3 h-3" /> {t('zones.ungroupAll', 'Desagrupar todo')}
               </button>
             </div>
             <div className="space-y-2">
@@ -180,12 +182,12 @@ export const ZonePickerPopover: React.FC<{
                 <div key={m.id} className="rounded-lg bg-panel/80 border border-border/50 px-2.5 py-2 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-medium truncate">
-                      {m.name} {m.id === m.groupLeaderId ? <span className="text-accent">(Líder)</span> : null}
+                      {m.name} {m.id === m.groupLeaderId ? <span className="text-accent">({t('zones.leader', 'Líder')})</span> : null}
                     </span>
                     {m.id !== m.groupLeaderId && (
                       <button
                         onClick={() => handleGroupToggle(m)}
-                        title="Quitar del grupo"
+                        title={t('zones.removeFromGroup', 'Quitar del grupo')}
                         className="text-secondary hover:text-primary p-1 rounded hover:bg-card"
                       >
                         <Unlink className="w-3 h-3" />
@@ -206,7 +208,7 @@ export const ZonePickerPopover: React.FC<{
                   </div>
                   <div className="flex items-center gap-2">
                     <Sliders className="w-3 h-3 text-secondary shrink-0" />
-                    <span className="text-[10px] text-secondary shrink-0">Sincronía</span>
+                    <span className="text-[10px] text-secondary shrink-0">{t('zones.syncDelay', 'Sincronía')}</span>
                     <input
                       type="range"
                       min={-500}
@@ -265,7 +267,7 @@ export const ZonePickerPopover: React.FC<{
                               ? 'USB DAC conectado'
                               : 'Audio nativo Android'
                             : z.type}{' '}
-                          {z.isPlaying ? '· Reproduciendo' : ''}
+                          {z.isPlaying ? `· ${t('zones.playing', 'Reproduciendo')}` : ''}
                         </div>
                       </div>
                     </button>
@@ -292,7 +294,7 @@ export const ZonePickerPopover: React.FC<{
                         </button>
                         <button
                           onClick={() => handleTransfer(z.id)}
-                          title="Transferir reproducción aquí"
+                          title={t('zones.transferHere', 'Transferir reproducción aquí')}
                           className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl bg-panel border border-border hover:border-accent text-secondary hover:text-primary shrink-0"
                         >
                           <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -326,14 +328,14 @@ export const ZonePickerPopover: React.FC<{
                               className="accent-accent w-4 h-4"
                             />
                             <ShieldCheck className="w-4 h-4 text-lossless shrink-0" />
-                            <span>Modo Bit-Perfect (USB DAC)</span>
+                            <span>{t('zones.bitPerfectUsb', 'Modo Bit-Perfect (USB DAC)')}</span>
                           </label>
                           {nativeDac.dacStatus?.isUsbConnected && !nativeDac.dacStatus?.hasUsbPermission && (
                             <button
                               onClick={nativeDac.onRequestUsb}
                               className="w-full px-3 py-2.5 min-h-[42px] rounded-xl bg-accent/15 hover:bg-accent/25 text-accent text-xs font-semibold"
                             >
-                              Autorizar DAC USB
+                              {t('zones.authorizeUsb', 'Autorizar DAC USB')}
                             </button>
                           )}
                         </div>
@@ -349,14 +351,14 @@ export const ZonePickerPopover: React.FC<{
                               className="accent-accent w-4 h-4"
                             />
                             <ShieldCheck className="w-4 h-4 text-lossless shrink-0" />
-                            <span>WASAPI Exclusivo (Bit-Perfect)</span>
+                            <span>{t('zones.wasapiExclusive', 'WASAPI Exclusivo (Bit-Perfect)')}</span>
                           </label>
                           <div className="flex items-center gap-2 text-xs">
                             <select
                               value={z.audioBufferSec ?? 0.5}
                               onChange={(e) => onAudioOptions(z.id, { audioBufferSec: Number(e.target.value) })}
                               className="flex-1 bg-panel border border-border rounded-lg px-2 py-2 text-primary"
-                              title="Tamaño de buffer de audio"
+                              title={t('zones.bufferTooltip', 'Tamaño de buffer de audio')}
                             >
                               <option value={0.2}>Buffer 0.2s</option>
                               <option value={0.5}>Buffer 0.5s</option>

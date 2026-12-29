@@ -1361,16 +1361,39 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
 
     const useDsp = q.dsp === '1';
     const forceMp3 = q.format === 'mp3';
+    const forCast = q.cast === '1';
+    const startSec = Math.max(0, Number(q.start) || 0);
     const isDsd = track.is_dsd === 1 || track.file_path.toLowerCase().endsWith('.dsf') || track.file_path.toLowerCase().endsWith('.dff');
+    const needsCastTranscode =
+      forCast &&
+      (startSec > 0 ||
+        isDsd ||
+        (track.sample_rate || 0) > 96000 ||
+        (track.channels || 2) > 2 ||
+        /alac|ape|wv/i.test(track.codec || ''));
     const zone = q.zone ? zoneManager.getZone(q.zone) : undefined;
     const chain = useDsp && zone ? buildLavfiFilterChain(zone.dsp, track) : null;
 
-    // Transcode on the fly if DSD, DSP active, or mobile requested MP3 320k
-    if (isDsd || forceMp3 || (chain && chain.hasActiveProcessing)) {
+    // Transcode on the fly if DSD, DSP active, Cast seek/compatibility (>96k/>2ch/ALAC/DSD), or mobile requested MP3 320k
+    if (isDsd || forceMp3 || needsCastTranscode || (chain && chain.hasActiveProcessing)) {
       const format = forceMp3 ? 'mp3' : 'flac';
-      const args = ['-hide_banner', '-loglevel', 'error', '-i', track.file_path];
+      const args = ['-hide_banner', '-loglevel', 'error'];
+      if (startSec > 0) {
+        args.push('-ss', startSec.toFixed(2));
+      }
+      args.push('-i', track.file_path);
+      const filters: string[] = [];
       if (chain && chain.filters.length > 0) {
-        args.push('-af', chain.filters.join(','));
+        filters.push(...chain.filters);
+      }
+      if (needsCastTranscode && ((track.sample_rate || 0) > 96000 || isDsd)) {
+        filters.push('aresample=96000:resampler=soxr');
+      }
+      if (filters.length > 0) {
+        args.push('-af', filters.join(','));
+      }
+      if (forCast && (track.channels || 2) > 2) {
+        args.push('-ac', '2');
       }
       if (format === 'mp3') {
         args.push('-c:a', 'libmp3lame', '-b:a', '320k', '-f', 'mp3', 'pipe:1');

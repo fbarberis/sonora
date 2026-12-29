@@ -5,6 +5,7 @@ import { downloadAlbum } from '../offline/downloadManager';
 import { useSonoraStore } from '../store';
 import { Album, Track, formatTime } from '../types';
 import { Artwork, FormatBadge } from '../components/Artwork';
+import { useI18n } from '../i18n/useI18n';
 
 const CREDIT_CATEGORIES: Array<{ key: string; label: string }> = [
   { key: 'Performer', label: 'Intérpretes (Performer)' },
@@ -16,6 +17,7 @@ const CREDIT_CATEGORIES: Array<{ key: string; label: string }> = [
 
 export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
   const { navigate, goBack, playAlbumTracks, zoneControl, setTrackDetailId, mobileQuality, setFocus, metadataVersion, zones, activeZoneId } = useSonoraStore();
+  const { t } = useI18n();
   const activeZone = zones.find((z) => z.id === activeZoneId) || zones[0];
   const [dlProgress, setDlProgress] = useState<string | null>(null);
   const [diskSaveStatus, setDiskSaveStatus] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
     load();
   }, [id, metadataVersion]);
 
-  if (!data) return <div className="p-8 text-sm text-secondary">Cargando álbum...</div>;
+  if (!data) return <div className="p-8 text-sm text-secondary">{t('album.loading', 'Cargando álbum...')}</div>;
   const { album, tracks, creditsByCategory, trackCredits = {}, similar } = data;
   const trackIds = tracks.map((t) => t.id);
   const genreList = String(album.genres || '')
@@ -110,7 +112,7 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
         )}
         <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-8 py-5 sm:py-8">
           <button onClick={goBack} className="flex items-center gap-1.5 min-h-[38px] text-xs text-secondary hover:text-primary mb-3 sm:mb-5">
-            <ArrowLeft className="w-4 h-4" /> Volver
+            <ArrowLeft className="w-4 h-4" /> {t('common.back', 'Volver')}
           </button>
 
           <div className="flex flex-col md:flex-row gap-5 sm:gap-8 items-start">
@@ -126,14 +128,14 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
                   <button
                     onClick={() => navigate({ view: 'label', name: album.label! })}
                     className="text-xs text-accent hover:underline"
-                    title="Ver todos los álbumes y artistas de este sello"
+                    title={t('album.labelTooltip', 'Ver todos los álbumes y artistas de este sello')}
                   >
                     · {album.label}
                   </button>
                 )}
                 {album.catalog_number && <span className="text-[11px] font-mono text-secondary">({album.catalog_number})</span>}
                 {album.country && <span className="text-xs text-secondary">· {album.country}</span>}
-                {album.recording_studio && <span className="text-xs text-secondary">· Estudio: {album.recording_studio}</span>}
+                {album.recording_studio && <span className="text-xs text-secondary">· {t('album.studio', 'Estudio')}: {album.recording_studio}</span>}
               </div>
               {(genreList.length > 0 || moodList.length > 0) && (
                 <div className="flex flex-wrap gap-1.5">
@@ -183,13 +185,13 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
                   onClick={() => playAlbumTracks(trackIds, 0)}
                   className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold transition mr-1"
                 >
-                  <Play className="w-3.5 h-3.5 fill-current" /> Reproducir
+                  <Play className="w-3.5 h-3.5 fill-current" /> {t('common.play', 'Reproducir')}
                 </button>
                 <button
                   onClick={() => zoneControl('enqueue_end', { trackIds })}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-transparent hover:bg-white/[0.06] text-xs text-secondary hover:text-primary transition"
                 >
-                  <ListPlus className="w-3.5 h-3.5" /> A la cola
+                  <ListPlus className="w-3.5 h-3.5" /> {t('album.enqueue', 'A la cola')}
                 </button>
                 <button
                   onClick={() => {
@@ -198,12 +200,12 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
                   }}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-transparent hover:bg-white/[0.06] text-xs text-secondary hover:text-primary transition"
                 >
-                  <Radio className="w-3.5 h-3.5" /> Radio
+                  <Radio className="w-3.5 h-3.5" /> {t('album.radio', 'Radio')}
                 </button>
                 <button
                   onClick={handleToggleFav}
                   className="p-2 rounded-full bg-transparent hover:bg-white/[0.06] transition"
-                  title="Favorito"
+                  title={t('album.favorite', 'Favorito')}
                 >
                   <Heart className={`w-4 h-4 ${album.is_favorite ? 'text-lowq fill-lowq' : 'text-secondary hover:text-primary'}`} />
                 </button>
@@ -213,7 +215,7 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
                   className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-transparent hover:bg-white/[0.06] text-xs text-secondary hover:text-primary transition"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-lossless" />
-                  {busyEnrich ? 'Enriqueciendo...' : 'Traer créditos'}
+                  {busyEnrich ? t('album.enriching', 'Enriqueciendo...') : t('album.fetchCredits', 'Traer créditos')}
                 </button>
                 <button
                   onClick={async () => {
@@ -221,42 +223,42 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
                     setDlProgress(`0/${tracks.length}`);
                     try {
                       await downloadAlbum(album, tracks, mobileQuality, (done, total) => setDlProgress(`${done}/${total}`));
-                      setDlProgress('Descargado ✓');
+                      setDlProgress(t('album.downloaded', 'Descargado ✓'));
                       setTimeout(() => setDlProgress(null), 2500);
                     } catch {
-                      setDlProgress('Error');
+                      setDlProgress(t('common.error', 'Error'));
                       setTimeout(() => setDlProgress(null), 2500);
                     }
                   }}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-transparent hover:bg-white/[0.06] text-xs text-secondary hover:text-primary transition"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  {dlProgress || 'Descargar'}
+                  {dlProgress || t('album.download', 'Descargar')}
                 </button>
                 <button
                   onClick={async () => {
                     if (diskSaveStatus) return;
-                    setDiskSaveStatus('Guardando...');
+                    setDiskSaveStatus(t('album.saving', 'Guardando...'));
                     try {
                       const res = await apiPost('/api/downloads/save-to-disk', { trackIds, quality: mobileQuality });
-                      setDiskSaveStatus(`En disco (${res.savedCount}) ✓`);
+                      setDiskSaveStatus(`${t('album.savedToDisk', 'En disco')} (${res.savedCount}) ✓`);
                       setTimeout(() => setDiskSaveStatus(null), 3000);
                     } catch {
-                      setDiskSaveStatus('Error');
+                      setDiskSaveStatus(t('common.error', 'Error'));
                       setTimeout(() => setDiskSaveStatus(null), 2500);
                     }
                   }}
-                  title="Guardar copia en la carpeta de descargas configurada en disco"
+                  title={t('album.saveDiskTooltip', 'Guardar copia en la carpeta de descargas configurada en disco')}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-transparent hover:bg-white/[0.06] text-xs text-secondary hover:text-primary transition"
                 >
                   <FolderDown className="w-3.5 h-3.5" />
-                  {diskSaveStatus || 'Guardar en disco'}
+                  {diskSaveStatus || t('album.saveToDisk', 'Guardar en disco')}
                 </button>
                 <button
                   onClick={() => setEditingAlbum(!editingAlbum)}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-transparent hover:bg-white/[0.06] text-xs text-secondary hover:text-primary transition"
                 >
-                  <Edit3 className="w-3.5 h-3.5" /> Editar
+                  <Edit3 className="w-3.5 h-3.5" /> {t('album.edit', 'Editar')}
                 </button>
               </div>
             </div>
@@ -267,31 +269,31 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
       <div className="max-w-6xl mx-auto px-4 sm:px-8 pt-5 sm:pt-6 space-y-6 sm:space-y-8 min-w-0">
         {editingAlbum && (
           <div className="bg-card border border-accent/40 rounded-2xl p-5 space-y-3 text-xs">
-            <div className="font-semibold text-sm">Editar metadata del álbum</div>
+            <div className="font-semibold text-sm">{t('album.editTitle', 'Editar metadata del álbum')}</div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <label className="space-y-1">
-                <span className="text-secondary">Título</span>
+                <span className="text-secondary">{t('album.titleField', 'Título')}</span>
                 <input value={albumForm.title} onChange={(e) => setAlbumForm({ ...albumForm, title: e.target.value })} className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5" />
               </label>
               <label className="space-y-1">
-                <span className="text-secondary">Año</span>
+                <span className="text-secondary">{t('album.year', 'Año')}</span>
                 <input value={albumForm.year} onChange={(e) => setAlbumForm({ ...albumForm, year: e.target.value })} className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5 font-mono" />
               </label>
               <label className="space-y-1">
-                <span className="text-secondary">Sello</span>
+                <span className="text-secondary">{t('album.labelField', 'Sello')}</span>
                 <input value={albumForm.label} onChange={(e) => setAlbumForm({ ...albumForm, label: e.target.value })} className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5" />
               </label>
             </div>
             <label className="block space-y-1">
-              <span className="text-secondary">Géneros (separados por coma)</span>
+              <span className="text-secondary">{t('album.genresComma', 'Géneros (separados por coma)')}</span>
               <input value={albumForm.genres} onChange={(e) => setAlbumForm({ ...albumForm, genres: e.target.value })} className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5" />
             </label>
             <label className="block space-y-1">
-              <span className="text-secondary">Reseña editorial</span>
+              <span className="text-secondary">{t('album.editorialReview', 'Reseña editorial')}</span>
               <textarea value={albumForm.review_es} onChange={(e) => setAlbumForm({ ...albumForm, review_es: e.target.value })} rows={4} className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5" />
             </label>
             <div className="flex justify-end gap-2">
-              <button onClick={() => setEditingAlbum(false)} className="px-3 py-1.5 text-secondary">Cancelar</button>
+              <button onClick={() => setEditingAlbum(false)} className="px-3 py-1.5 text-secondary">{t('common.cancel', 'Cancelar')}</button>
               <button
                 onClick={async () => {
                   await apiPatch(`/api/albums/${album.id}`, {
@@ -307,7 +309,7 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
                 }}
                 className="px-4 py-1.5 rounded-full bg-accent text-white font-semibold"
               >
-                Guardar álbum
+                {t('album.saveAlbum', 'Guardar álbum')}
               </button>
             </div>
           </div>
@@ -318,16 +320,16 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
           {album.review_es ? (
             <div className="space-y-2">
               <div className="text-[11px] uppercase tracking-wider text-secondary font-semibold">
-                Reseña editorial · {album.review_source || 'Editorial'}
+                {t('album.editorialReview', 'Reseña editorial')} · {album.review_source || 'Editorial'}
               </div>
               <p className="text-sm leading-7 text-primary/90 whitespace-pre-line">{album.review_es}</p>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <div className="text-xs font-semibold">Sin reseña editorial todavía</div>
+                <div className="text-xs font-semibold">{t('album.noReviewTitle', 'Sin reseña editorial todavía')}</div>
                 <div className="text-xs text-secondary">
-                  Podés buscarla en Wikipedia o generarla en español con tu Ollama / FreeLLMAPI local ($0).
+                  {t('album.noReviewDesc', 'Podés buscarla en Wikipedia o generarla en tu idioma con Ollama / FreeLLMAPI local ($0).')}
                 </div>
               </div>
               <button
@@ -336,7 +338,7 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
                 className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent/15 hover:bg-accent/25 text-accent text-xs font-semibold"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                {busyReview ? 'Generando reseña...' : 'Generar reseña editorial'}
+                {busyReview ? t('album.generating', 'Generando reseña...') : t('album.generateAiReview', 'Generar reseña editorial')}
               </button>
             </div>
           )}
@@ -358,7 +360,7 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
               tab === 'credits' ? 'border-accent text-primary' : 'border-transparent text-secondary hover:text-primary'
             }`}
           >
-            <Users className="w-4 h-4" /> Créditos ({totalCredits})
+            <Users className="w-4 h-4" /> {t('album.credits', 'Créditos')} ({totalCredits})
           </button>
         </div>
 
@@ -449,14 +451,14 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
               <input
                 value={creditSearch}
                 onChange={(e) => setCreditSearch(e.target.value)}
-                placeholder="Filtrar créditos por nombre o rol..."
+                placeholder={t('album.filterCredits', 'Filtrar créditos por nombre o rol...')}
                 className="bg-panel border border-border rounded-lg px-3 py-1.5 text-xs min-w-[240px]"
               />
               <button
                 onClick={() => setAddingCredit(!addingCredit)}
                 className="px-3.5 py-1.5 rounded-full bg-accent/15 text-accent hover:bg-accent/25 text-xs font-semibold"
               >
-                {addingCredit ? 'Cancelar' : '+ Agregar crédito'}
+                {addingCredit ? t('common.cancel', 'Cancelar') : t('album.addCredit', '+ Agregar crédito')}
               </button>
             </div>
 

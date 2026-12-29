@@ -22,8 +22,10 @@ import { apiPost } from '../api';
 import { formatTime } from '../types';
 import { Artwork, FormatBadge } from '../components/Artwork';
 import { requestPrompt } from '../components/PromptModal';
+import { useI18n } from '../i18n/useI18n';
 
 export const QueueView: React.FC = () => {
+  const { t } = useI18n();
   const {
     zones,
     activeZoneId,
@@ -56,9 +58,9 @@ export const QueueView: React.FC = () => {
   const handleSavePlaylist = async () => {
     if (zone.queue.length === 0) return;
     const name = await requestPrompt({
-      title: 'Guardar cola como Playlist',
-      placeholder: 'Ej: Sesión de hoy',
-      confirmLabel: 'Guardar',
+      title: t('queue.saveQueueTitle', 'Guardar cola como Playlist'),
+      placeholder: t('queue.saveQueuePlaceholder', 'Ej: Sesión de hoy'),
+      confirmLabel: t('common.save', 'Guardar'),
     });
     if (!name) return;
     try {
@@ -69,13 +71,13 @@ export const QueueView: React.FC = () => {
       });
       flash(`Playlist "${name}" guardada (${zone.queue.length} tracks)`);
     } catch {
-      flash('No se pudo guardar (¿ya existe una playlist con ese nombre?)');
+      flash(t('queue.saveFailed', 'No se pudo guardar (¿ya existe una playlist con ese nombre?)'));
     }
   };
 
   const feedback = (trackId: number, liked: boolean) => {
     apiPost('/api/radio/feedback', { trackId, liked }).catch(() => {});
-    flash(liked ? 'Radio ajustada: más temas como este' : 'Radio ajustada: menos temas como este');
+    flash(liked ? t('queue.radioMore', 'Radio ajustada: más temas como este') : t('queue.radioLess', 'Radio ajustada: menos temas como este'));
   };
 
   return (
@@ -83,10 +85,10 @@ export const QueueView: React.FC = () => {
       {/* Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="text-xs uppercase tracking-[0.2em] text-accent font-semibold">Now Playing &amp; Cola</div>
-          <h1 className="font-editorial text-4xl font-semibold mt-0.5">Lista de reproducción activa</h1>
+          <div className="text-xs uppercase tracking-[0.2em] text-accent font-semibold">{t('queue.headerEyebrow', 'Now Playing y Cola')}</div>
+          <h1 className="font-editorial text-4xl font-semibold mt-0.5">{t('queue.activeListTitle', 'Lista de reproducción activa')}</h1>
           <div className="text-xs text-secondary mt-1">
-            Zona: <span className="text-primary font-medium">{zone.name}</span> · {zone.queue.length} tracks en total
+            {t('queue.zoneLabel', 'Zona')}: <span className="text-primary font-medium">{zone.name}</span> · {zone.queue.length} {t('queue.tracksInQueue', 'tracks en cola')}
             {upcoming.length > 0 ? ` · ${upcoming.length} encolados (~${remainingMin} min restantes)` : ''}
           </div>
         </div>

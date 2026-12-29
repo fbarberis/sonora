@@ -139,8 +139,8 @@ export const HomeView: React.FC = () => {
         {recentAlbums.length === 0 ? (
           <div className="bg-panel/50 border border-dashed border-border/60 rounded-xl p-12 text-center">
             <Disc3 className="w-10 h-10 text-secondary mx-auto mb-3 opacity-40" />
-            <div className="text-sm font-medium">Aún no hay álbumes indexados</div>
-            <div className="text-xs text-secondary mt-1">Configurá tus carpetas de música en Settings.</div>
+            <div className="text-sm font-medium">{t('home.noAlbumsYet', 'Aún no hay álbumes indexados')}</div>
+            <div className="text-xs text-secondary mt-1">{t('home.configureFoldersHint', 'Configurá tus carpetas de música en Settings.')}</div>
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-5">
@@ -174,7 +174,7 @@ export const HomeView: React.FC = () => {
         <section className="space-y-5">
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-secondary" />
-            <h2 className="font-editorial text-2xl sm:text-3xl font-semibold">Conexiones por créditos</h2>
+            <h2 className="font-editorial text-2xl sm:text-3xl font-semibold">{t('home.creditConnections', 'Conexiones por créditos')}</h2>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {recs.creditConnections.map((c: any, idx: number) => (

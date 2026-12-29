@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.460
+Bienvenido a Sonora. Configuremos tus carpetas de música y verifiquemos un Signal Path bit-perfect real.
+
+00:00:07.560 --> 00:00:17.590
+Abrí Settings y agregá la carpeta donde está tu música. Sonora escanea FLAC, DSD, WAV, ALAC y MP3 sin modificar tus archivos.
+
+00:00:17.690 --> 00:00:25.820
+Usá la vista Carpetas para navegar tu estructura real del disco — ideal para box sets clásicos, audiolibros o archivos sin tags.
+
+00:00:25.920 --> 00:00:34.680
+Hacé clic en el indicador de Signal Path en cualquier momento para ver telemetría real de mpv y WASAPI, con reproducción gapless bit-perfect.

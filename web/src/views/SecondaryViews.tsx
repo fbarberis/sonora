@@ -5,9 +5,11 @@ import { useSonoraStore } from '../store';
 import { Track, formatTime } from '../types';
 import { Artwork, FormatBadge } from '../components/Artwork';
 import { requestPrompt } from '../components/PromptModal';
+import { useI18n } from '../i18n/useI18n';
 
 export const TracksView: React.FC = () => {
   const { playAlbumTracks, setTrackDetailId, zones, activeZoneId, zoneControl } = useSonoraStore();
+  const { t } = useI18n();
   const activeZone = zones.find((z) => z.id === activeZoneId) || zones[0];
   const [tracks, setTracks] = useState<Track[]>([]);
   const [total, setTotal] = useState(0);
@@ -70,8 +72,8 @@ export const TracksView: React.FC = () => {
     <div className="p-4 sm:p-6 md:p-8 space-y-4 sm:space-y-5 max-w-6xl mx-auto pb-20 min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-none">Tracks</h1>
-          <div className="text-xs text-secondary mt-1">{total} pistas</div>
+          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-none">{t('tracks.title', 'Tracks')}</h1>
+          <div className="text-xs text-secondary mt-1">{total} {t('common.tracks', 'tracks')}</div>
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <input
@@ -101,10 +103,10 @@ export const TracksView: React.FC = () => {
             onChange={(e) => setSort(e.target.value)}
             className="bg-card border border-border rounded-xl px-3 min-h-[40px] text-xs text-primary"
           >
-            <option value="plays">Más escuchados</option>
+            <option value="plays">{t('tracks.sortPlays', 'Más escuchados')}</option>
             <option value="sample_rate">Mayor Sample Rate</option>
-            <option value="duration">Mayor duración</option>
-            <option value="title">Título (A–Z)</option>
+            <option value="duration">{t('tracks.sortDuration', 'Mayor duración')}</option>
+            <option value="title">{t('tracks.sortTitleAZ', 'Título (A–Z)')}</option>
             <option value="artist">Artista (A–Z)</option>
             <option value="recent">Recientes</option>
           </select>
@@ -276,6 +278,7 @@ const TrackChip: React.FC<{ active: boolean; onClick: () => void; children: Reac
 
 export const GenresView: React.FC = () => {
   const { setFocus, navigate } = useSonoraStore();
+  const { t } = useI18n();
   const [genres, setGenres] = useState<any[]>([]);
 
   useEffect(() => {
@@ -284,7 +287,7 @@ export const GenresView: React.FC = () => {
 
   return (
     <div className="p-8 space-y-6 max-w-6xl mx-auto">
-      <h1 className="font-editorial text-4xl font-semibold">Géneros</h1>
+      <h1 className="font-editorial text-4xl font-semibold">{t('genres.title', 'Géneros')}</h1>
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
         {genres.map((g) => (
           <button
@@ -297,7 +300,7 @@ export const GenresView: React.FC = () => {
           >
             <Tag className="w-4 h-4 text-accent mb-2" />
             <div className="font-editorial text-2xl font-semibold truncate">{g.name}</div>
-            <div className="text-xs text-secondary">{g.album_count} álbumes</div>
+            <div className="text-xs text-secondary">{g.album_count} {t('common.albums', 'álbumes')}</div>
           </button>
         ))}
       </div>
@@ -307,6 +310,7 @@ export const GenresView: React.FC = () => {
 
 export const PlaylistsView: React.FC = () => {
   const { playAlbumTracks, navigate } = useSonoraStore();
+  const { t } = useI18n();
   const [playlists, setPlaylists] = useState<any[]>([]);
   const [smartPlaylists, setSmartPlaylists] = useState<any[]>([]);
   const [selected, setSelected] = useState<any>(null);
@@ -349,18 +353,18 @@ export const PlaylistsView: React.FC = () => {
 
   const createPlaylist = async () => {
     const name = await requestPrompt({
-      title: 'Nueva playlist',
-      placeholder: 'Ej: Favoritos de la noche',
-      confirmLabel: 'Crear playlist',
+      title: t('playlists.newPlaylist', 'Nueva playlist'),
+      placeholder: t('playlists.newPlaylistPlaceholder', 'Ej: Favoritos de la noche'),
+      confirmLabel: t('playlists.createPlaylistBtn', 'Crear playlist'),
     });
     if (!name) return;
     try {
       await apiPost('/api/playlists', { name });
-      setPlNotice(`Playlist "${name}" creada.`);
+      setPlNotice(`Playlist "${name}" ✓`);
       setTimeout(() => setPlNotice(''), 3000);
       load();
     } catch {
-      setPlNotice('No se pudo crear (¿ya existe una playlist con ese nombre?).');
+      setPlNotice(t('playlists.duplicateNotice', 'No se pudo crear (¿ya existe una playlist con ese nombre?).'));
       setTimeout(() => setPlNotice(''), 4000);
     }
   };
@@ -399,16 +403,16 @@ export const PlaylistsView: React.FC = () => {
   return (
     <div className="p-4 sm:p-8 space-y-6 max-w-6xl mx-auto pb-20">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-editorial text-4xl font-semibold">Playlists</h1>
+        <h1 className="font-editorial text-4xl font-semibold">{t('playlists.title', 'Playlists')}</h1>
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setCreatorOpen((v) => !v)}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent/15 border border-accent/40 text-accent text-xs font-semibold hover:bg-accent/25 transition"
           >
-            <Sparkles className="w-3.5 h-3.5" /> + Nueva Smart Playlist
+            <Sparkles className="w-3.5 h-3.5" /> {t('playlists.newSmartPlaylist', '+ Nueva Smart Playlist')}
           </button>
           <button onClick={createPlaylist} className="px-4 py-2 rounded-full bg-accent text-white text-xs font-semibold">
-            Nueva playlist
+            {t('playlists.newPlaylist', 'Nueva playlist')}
           </button>
         </div>
       </div>
@@ -427,10 +431,10 @@ export const PlaylistsView: React.FC = () => {
           <div className="flex items-start justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-accent" /> Crear Smart Playlist dinámica
+                <Sparkles className="w-4 h-4 text-accent" /> {t('playlists.createSmartTitle', 'Crear Smart Playlist dinámica')}
               </h2>
               <p className="text-[11px] text-secondary mt-0.5">
-                Se actualiza sola cada vez que sumás música nueva que cumpla estas reglas. 100% local ($0).
+                {t('playlists.createSmartSub', 'Se actualiza sola cada vez que sumás música nueva que cumpla estas reglas. 100% local ($0).')}
               </p>
             </div>
             <button
@@ -445,18 +449,18 @@ export const PlaylistsView: React.FC = () => {
           <input
             value={spName}
             onChange={(e) => setSpName(e.target.value)}
-            placeholder="Nombre (ej: Jazz en Hi-Res, Clásicos de los 70)"
+            placeholder={t('playlists.smartNamePlaceholder', 'Nombre (ej: Jazz en Hi-Res, Clásicos de los 70)')}
             className="w-full bg-canvas border border-border rounded-xl px-3.5 py-2.5 text-xs text-primary outline-none focus:border-accent"
           />
 
           <div className="flex flex-wrap gap-2">
             {(
               [
-                ['hires', 'Hi-Res 24-bit+'],
-                ['dsd', 'DSD'],
-                ['lossless', 'Lossless'],
-                ['favorite', 'Favoritos'],
-                ['unplayed', 'Sin escuchar'],
+                ['hires', t('albums.hires24', 'Hi-Res 24-bit+')],
+                ['dsd', t('albums.dsd', 'DSD')],
+                ['lossless', t('albums.lossless', 'Lossless')],
+                ['favorite', t('albums.favorites', 'Favoritos')],
+                ['unplayed', t('albums.unplayed', 'Sin escuchar')],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -480,7 +484,7 @@ export const PlaylistsView: React.FC = () => {
               onChange={(e) => setSpRules((r) => ({ ...r, genre: e.target.value || undefined }))}
               className="bg-canvas border border-border rounded-xl px-3 py-2 text-primary"
             >
-              <option value="">Cualquier género</option>
+              <option value="">{t('playlists.anyGenre', 'Cualquier género')}</option>
               {facets.genres.map((g) => (
                 <option key={g.id ?? g.name} value={g.name}>{g.name}</option>
               ))}
@@ -490,7 +494,7 @@ export const PlaylistsView: React.FC = () => {
               onChange={(e) => setSpRules((r) => ({ ...r, decade: e.target.value || undefined }))}
               className="bg-canvas border border-border rounded-xl px-3 py-2 text-primary"
             >
-              <option value="">Cualquier década</option>
+              <option value="">{t('playlists.anyDecade', 'Cualquier década')}</option>
               {facets.decades.map((d) => (
                 <option key={d.decade} value={String(d.decade)}>{d.decade}s</option>
               ))}
@@ -500,7 +504,7 @@ export const PlaylistsView: React.FC = () => {
               onChange={(e) => setSpRules((r) => ({ ...r, label: e.target.value || undefined }))}
               className="bg-canvas border border-border rounded-xl px-3 py-2 text-primary"
             >
-              <option value="">Cualquier sello</option>
+              <option value="">{t('playlists.anyLabel', 'Cualquier sello')}</option>
               {facets.labels.map((lb) => (
                 <option key={lb.name} value={lb.name}>{lb.name}</option>
               ))}
@@ -510,7 +514,7 @@ export const PlaylistsView: React.FC = () => {
               onChange={(e) => setSpRules((r) => ({ ...r, mood: e.target.value || undefined }))}
               className="bg-canvas border border-border rounded-xl px-3 py-2 text-primary"
             >
-              <option value="">Cualquier estilo / mood</option>
+              <option value="">{t('playlists.anyMood', 'Cualquier estilo / mood')}</option>
               {facets.moods.map((m) => (
                 <option key={m.name} value={m.name}>{m.name}</option>
               ))}
@@ -521,10 +525,10 @@ export const PlaylistsView: React.FC = () => {
             <div className="space-y-0.5 max-w-2xl">
               <div className="font-semibold text-primary flex items-center gap-1.5">
                 <HelpCircle className="w-3.5 h-3.5 text-accent shrink-0" />
-                ¿Por qué faltan Sellos, Moods o géneros?
+                {t('playlists.missingTagsTitle', '¿Por qué faltan Sellos, Moods o géneros?')}
               </div>
               <p>
-                Muchos archivos locales no traen tags de sello, año o estilo (mood). Podés completarlos gratis ($0) en 1 clic desde <strong>Settings → Centro de Metadata</strong> (MusicBrainz, Wikipedia y reseñas IA locales).
+                {t('playlists.missingTagsDesc', 'Muchos archivos locales no traen tags de sello, año o estilo (mood). Podés completarlos gratis ($0) en 1 clic desde Settings → Centro de Metadata (MusicBrainz, Wikipedia y reseñas IA locales).')}
               </p>
             </div>
             <button
@@ -532,7 +536,7 @@ export const PlaylistsView: React.FC = () => {
               onClick={() => navigate({ view: 'settings' })}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent text-xs font-medium text-primary shrink-0"
             >
-              <Settings className="w-3.5 h-3.5 text-accent" /> Ir a completar tags ($0)
+              <Settings className="w-3.5 h-3.5 text-accent" /> {t('playlists.goCompleteTags', 'Ir a completar tags ($0)')}
             </button>
           </div>
 
@@ -542,14 +546,14 @@ export const PlaylistsView: React.FC = () => {
               onClick={() => setCreatorOpen(false)}
               className="px-4 py-2 rounded-full border border-border text-xs text-secondary hover:text-primary"
             >
-              Cancelar
+              {t('common.cancel', 'Cancelar')}
             </button>
             <button
               type="submit"
               disabled={!spName.trim()}
               className="px-5 py-2 rounded-full bg-accent text-white text-xs font-semibold disabled:opacity-45"
             >
-              Guardar Smart Playlist
+              {t('playlists.saveSmartBtn', 'Guardar Smart Playlist')}
             </button>
           </div>
         </form>
@@ -559,18 +563,18 @@ export const PlaylistsView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-accent font-semibold">
-              Smart Playlists (Dinámicas)
+              {t('playlists.smartSectionTitle', 'Smart Playlists (Dinámicas)')}
               <button
                 type="button"
                 onClick={() => setShowTagTip((v) => !v)}
-                title="Se actualizan solas cuando sumás discos nuevos. Tocá para ver cómo completar sellos y moods faltantes."
+                title={t('playlists.tagTipBanner', 'Los filtros de Hi-Res, Lossless, Favoritos y Sin escuchar funcionan siempre. Para filtrar por Sello o Mood en archivos con tags incompletos, corré el enriquecimiento gratuito ($0) desde Settings.')}
                 className="text-secondary hover:text-accent"
               >
                 <HelpCircle className="w-3.5 h-3.5" />
               </button>
             </div>
             <p className="text-[11px] text-secondary mt-0.5">
-              Se recalculan automáticamente al agregar discos nuevos.
+              {t('playlists.smartSectionSub', 'Se recalculan automáticamente al agregar discos nuevos.')}
             </p>
           </div>
         </div>
@@ -578,14 +582,14 @@ export const PlaylistsView: React.FC = () => {
         {showTagTip && (
           <div className="bg-panel border border-border/60 rounded-xl p-3.5 text-[11px] text-secondary flex flex-wrap items-center justify-between gap-3">
             <span>
-              Los filtros de <strong>Hi-Res, Lossless, Favoritos y Sin escuchar</strong> funcionan siempre. Para filtrar por <strong>Sello</strong> o <strong>Mood</strong> en archivos con tags incompletos, corré el enriquecimiento gratuito ($0) desde Settings.
+              {t('playlists.tagTipBanner', 'Los filtros de Hi-Res, Lossless, Favoritos y Sin escuchar funcionan siempre. Para filtrar por Sello o Mood en archivos con tags incompletos, corré el enriquecimiento gratuito ($0) desde Settings.')}
             </span>
             <button
               type="button"
               onClick={() => navigate({ view: 'settings' })}
               className="px-3 py-1.5 rounded-full bg-card border border-border hover:border-accent text-primary font-medium shrink-0"
             >
-              Ir a completar tags ($0)
+              {t('playlists.goCompleteTags', 'Ir a completar tags ($0)')}
             </button>
           </div>
         )}
@@ -608,7 +612,7 @@ export const PlaylistsView: React.FC = () => {
                     className="min-w-0 flex-1 text-left space-y-1.5"
                   >
                     <div className="text-sm font-semibold truncate">{sp.name}</div>
-                    <div className="text-[11px] text-secondary">{sp.trackCount} tracks en vivo</div>
+                    <div className="text-[11px] text-secondary">{sp.trackCount} {t('playlists.liveTracks', 'tracks en vivo')}</div>
                     {badges.length > 0 && (
                       <div className="flex flex-wrap gap-1">
                         {badges.slice(0, 4).map((b) => (
@@ -689,14 +693,14 @@ export const PlaylistsView: React.FC = () => {
               {selected.tracks.length === 0 && selected.isSmart ? (
                 <div className="bg-panel/80 border border-border/60 rounded-xl p-5 text-center space-y-3">
                   <p className="text-xs text-secondary max-w-md mx-auto">
-                    Todavía no hay temas que coincidan con esta lista. Si filtrás por <strong>Sello</strong> o <strong>Mood</strong>, es posible que tus archivos tengan tags incompletos.
+                    {t('playlists.emptySmartTracks', 'Todavía no hay temas que coincidan con esta lista. Si filtrás por Sello o Mood, es posible que tus archivos tengan tags incompletos.')}
                   </p>
                   <button
                     type="button"
                     onClick={() => navigate({ view: 'settings' })}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent/15 border border-accent/40 text-accent text-xs font-semibold hover:bg-accent/25"
                   >
-                    <Settings className="w-3.5 h-3.5" /> Completar tags gratis ($0) en Settings
+                    <Settings className="w-3.5 h-3.5" /> {t('playlists.completeTagsBtn', 'Completar tags gratis ($0) en Settings')}
                   </button>
                 </div>
               ) : (
@@ -715,7 +719,7 @@ export const PlaylistsView: React.FC = () => {
               )}
             </div>
           ) : (
-            <div className="text-xs text-secondary py-12 text-center">Seleccioná una playlist para ver sus temas.</div>
+            <div className="text-xs text-secondary py-12 text-center">{t('playlists.selectPlaylistHint', 'Seleccioná una playlist para ver sus temas.')}</div>
           )}
         </div>
       </div>
@@ -725,6 +729,7 @@ export const PlaylistsView: React.FC = () => {
 
 export const HistoryView: React.FC = () => {
   const { playAlbumTracks } = useSonoraStore();
+  const { t } = useI18n();
   const [items, setItems] = useState<any[]>([]);
 
   useEffect(() => {
@@ -733,7 +738,7 @@ export const HistoryView: React.FC = () => {
 
   return (
     <div className="p-8 space-y-6 max-w-5xl mx-auto">
-      <h1 className="font-editorial text-4xl font-semibold">Historial</h1>
+      <h1 className="font-editorial text-4xl font-semibold">{t('history.title', 'Historial')}</h1>
       <div className="space-y-1">
         {items.map((h) => (
           <div

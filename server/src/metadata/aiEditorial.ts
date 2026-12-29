@@ -259,14 +259,31 @@ export async function generateAlbumEditorialReview(albumId: number): Promise<{ r
     .prepare('SELECT title FROM tracks WHERE album_id = ? ORDER BY disc_number, track_number LIMIT 15')
     .all(albumId) as Array<{ title: string }>;
 
+  const uiLang = (getSetting('ui_language', 'es') || 'es').toLowerCase().slice(0, 2);
+  const LANG_NAMES: Record<string, string> = {
+    en: 'English',
+    es: 'Spanish',
+    pt: 'Portuguese',
+    fr: 'French',
+    de: 'German',
+    it: 'Italian',
+    ja: 'Japanese',
+    ko: 'Korean',
+    zh: 'Chinese',
+    nl: 'Dutch',
+    pl: 'Polish',
+    ru: 'Russian',
+  };
+  const targetLang = LANG_NAMES[uiLang] || uiLang;
+
   const prompt = [
-    `Escribe una reseña editorial breve (2 párrafos, máximo 160 palabras) en español estilo revista musical especializada sobre el siguiente álbum.`,
-    `No inventes fechas ni sellos si no están provistos. Enfocate en el contexto artístico, sonido y recorrido del disco.`,
-    `Álbum: "${album.title}"`,
-    `Artista: ${album.album_artist || 'Desconocido'}`,
-    album.year ? `Año: ${album.year}` : '',
-    album.genres ? `Géneros: ${album.genres}` : '',
-    tracks.length > 0 ? `Tracks destacados: ${tracks.map((t) => t.title).join(', ')}` : '',
+    `Write a concise editorial review (2 paragraphs, max 160 words) strictly in ${targetLang}, in the style of a specialized music magazine, about the following album.`,
+    `Do not invent dates or record labels if not provided. Focus on the artistic context, sound, and flow of the record.`,
+    `Album: "${album.title}"`,
+    `Artist: ${album.album_artist || 'Unknown'}`,
+    album.year ? `Year: ${album.year}` : '',
+    album.genres ? `Genres: ${album.genres}` : '',
+    tracks.length > 0 ? `Notable tracks: ${tracks.map((t) => t.title).join(', ')}` : '',
   ]
     .filter(Boolean)
     .join('\n');

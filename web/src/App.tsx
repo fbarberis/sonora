@@ -350,9 +350,9 @@ export const App: React.FC = () => {
                     <button
                       onClick={async () => {
                         const name = await requestPrompt({
-                          title: 'Nuevo perfil familiar',
-                          placeholder: 'Ej: María, Living, Invitado',
-                          confirmLabel: 'Crear perfil',
+                          title: t('profile.newProfileTitle', 'Nuevo perfil familiar'),
+                          placeholder: t('profile.newProfilePlaceholder', 'Ej: María, Living, Invitado'),
+                          confirmLabel: t('profile.createProfile', 'Crear perfil'),
                         });
                         if (!name) return;
                         const created = await apiPost<any>('/api/profiles', { name });
@@ -364,7 +364,7 @@ export const App: React.FC = () => {
                       }}
                       className="w-full px-2.5 py-1.5 rounded-lg text-[11px] text-accent hover:bg-accent/10 text-left font-medium"
                     >
-                      + Nuevo perfil
+                      {t('profile.newProfile', '+ Nuevo perfil')}
                     </button>
                   </div>
                 )}

@@ -1,0 +1,13 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:07.750
+Jedes Album in Sonora verbindet sich zu einem lebendigen Metadaten-Graphen — wie eine redaktionelle Musik-Enzyklopädie.
+
+00:00:07.850 --> 00:00:16.630
+Öffnen Sie ein Album und klicken Sie auf Komponist, Produzent, Toningenieur oder Musiker, um alle weiteren Alben zu entdecken.
+
+00:00:16.730 --> 00:00:25.440
+Nutzen Sie den Bereich Credits & Labels, um Ihre Sammlung nach Label, Aufnahmestudio, Dirigent oder Ensemble zu durchstöbern.
+
+00:00:25.540 --> 00:00:33.750
+Alle Credits und Verknüpfungen liegen lokal in SQLite mit automatischen JSON-Snapshots — live synchronisiert auf allen Geräten.
