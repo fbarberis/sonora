@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Sonora Hi-Fi editorial & bit-perfect music library",
   "author": "fbarberis",
+  "homepage": "https://fbarberis.github.io/sonora/",
   "private": true,
   "main": "dist/main.js",
   "scripts": {
@@ -19,6 +20,7 @@
   "build": {
     "appId": "app.sonora.desktop",
     "productName": "Sonora",
+    "executableName": "sonora",
     "electronVersion": "35.2.0",
     "directories": {
       "output": "../dist-release"
