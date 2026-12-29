@@ -90,6 +90,7 @@ Sonora no cobra suscripción ni bloquea funciones. Si te gusta y querés sostene
 
 <!-- DONATIONS:START -->
 - **Ko-fi (Internacional):** https://ko-fi.com/fbarberis
+- **Cafecito (Argentina):** https://cafecito.app/sonoraaudio
 <!-- DONATIONS:END -->
 
 ---

@@ -14,11 +14,11 @@
       "url": "https://ko-fi.com/fbarberis"
     },
     "cafecito": {
-      "enabled": false,
+      "enabled": true,
       "label": "Cafecito (Argentina)",
       "description": "Opción local en pesos argentinos sin costos en dólares.",
       "cta": "Sumar en Cafecito",
-      "url": ""
+      "url": "https://cafecito.app/sonoraaudio"
     },
     "mercadopago": {
       "enabled": false,
