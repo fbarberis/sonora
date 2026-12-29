@@ -2,7 +2,7 @@
   "name": "sonora",
   "version": "1.0.0",
   "private": true,
-  "description": "Clean-room open-source Roon replica for Windows Desktop + LAN/Tailscale Web/PWA",
+  "description": "Open-source, local-first, bit-perfect Hi-Fi music library & multi-room player for Windows Desktop, Web/PWA, Android, and Raspberry Pi",
   "workspaces": [
     "server",
     "web",

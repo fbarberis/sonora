@@ -260,7 +260,7 @@ export async function generateAlbumEditorialReview(albumId: number): Promise<{ r
     .all(albumId) as Array<{ title: string }>;
 
   const prompt = [
-    `Escribe una reseña editorial breve (2 párrafos, máximo 160 palabras) en español estilo revista musical (como Roon o AllMusic) sobre el siguiente álbum.`,
+    `Escribe una reseña editorial breve (2 párrafos, máximo 160 palabras) en español estilo revista musical especializada sobre el siguiente álbum.`,
     `No inventes fechas ni sellos si no están provistos. Enfocate en el contexto artístico, sonido y recorrido del disco.`,
     `Álbum: "${album.title}"`,
     `Artista: ${album.album_artist || 'Desconocido'}`,

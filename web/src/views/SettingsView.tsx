@@ -270,7 +270,7 @@ export const SettingsView: React.FC = () => {
       <section className="bg-card border border-border/50 rounded-2xl p-6 flex items-center justify-between">
         <div>
           <div className="text-sm font-semibold">Tema visual</div>
-          <div className="text-xs text-secondary">Paletas Dark y Creamsicle Light inspiradas en Roon</div>
+          <div className="text-xs text-secondary">Paletas Dark y Creamsicle Light diseñadas para lectura editorial y largas sesiones</div>
         </div>
         <div className="flex gap-2">
           <button

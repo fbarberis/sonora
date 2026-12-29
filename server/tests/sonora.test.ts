@@ -4,7 +4,7 @@ import { parseAutoEqTxt } from '../src/audio/autoeqPresets.js';
 import { buildLavfiFilterChain, computeFrequencyResponse, DEFAULT_DSP_CONFIG } from '../src/audio/dspEngine.js';
 import { computeSignalPath } from '../src/audio/signalPath.js';
 import { scanSingleFile } from '../src/library/scanner.js';
-import { pickNextRadioTrack, applyRadioFeedback } from '../src/radio/roonRadio.js';
+import { pickNextRadioTrack, applyRadioFeedback } from '../src/radio/sonoraRadio.js';
 import { splitGenreTokens } from '../src/library/genreNormalizer.js';
 import { saveTrackLyrics, stripLrcTimestamps } from '../src/metadata/lyricsService.js';
 import { getAlbumRecommendations, getTrackRecommendations } from '../src/radio/recommendations.js';

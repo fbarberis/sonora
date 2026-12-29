@@ -2,9 +2,9 @@
 
 **Biblioteca Hi-Fi editorial y reproductor bit-perfect local-first — gratis, sin suscripción y sostenido por donaciones.**
 
-> *La experiencia editorial y bit-perfect de Roon. Tu música, tu hardware, sin pagar $830.*
+> *La experiencia editorial y bit-perfect de los grandes gestores audiófilos. Tu música, tu hardware, sin suscripciones ni licencias de $830.*
 
-[Página de presentación (GitHub Pages)](./docs/index.html) · [Guía rápida dentro de la app](#onboarding-en-3-minutos) · [Apoyar con una donación](#donaciones)
+[Página de presentación (GitHub Pages)](https://fbarberis.github.io/sonora/) · [Guía rápida dentro de la app](#onboarding-en-3-minutos) · [Apoyar con una donación](#donaciones)
 
 ---
 
@@ -31,6 +31,15 @@
 | Audirvana Origin | $149.99 pago único | Básico | Sí | No |
 | Plexamp | $4.99/mes o $119.99+ | Limitado | Básico | No |
 | Navidrome | Gratis open-source | Básico | No | No |
+
+---
+
+## ¿Por qué Sonora es gratis?
+
+- **Sin servidores centrales pagos:** no dependemos de infraestructura en la nube ni licencias cerradas; todo corre en tu propio equipo.
+- **Metadatos auto-proveídos:** Sonora lee los tags de tus archivos y consulta directamente fuentes públicas abiertas (MusicBrainz, Wikipedia, Cover Art Archive y LRCLIB), guardando todo en tu base SQLite local.
+- **La experiencia editorial depende del modelo que asignes:** para reseñas de álbumes, biografías extendidas y traducción por única vez de la interfaz a nuevos idiomas, vos elegís el motor — **Ollama local ($0)**, **FreeLLMAPI ($0)** o **tu propia API key** (Gemini, OpenAI GPT, xAI Grok, Claude o endpoint OpenAI-compatible). Cuanto más capaz sea el modelo que elijas, más rica será la capa editorial, siempre bajo tu control y presupuesto.
+- **Sostenido por donaciones:** si Sonora te ahorra suscripciones, podés apoyar su desarrollo de forma voluntaria.
 
 ---
 

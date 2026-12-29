@@ -5,7 +5,7 @@ import { buildLavfiFilterChain, DEFAULT_DSP_CONFIG, DspConfig } from '../audio/d
 import { computeSignalPath, LiveAudioTelemetry, SignalPathReport } from '../audio/signalPath.js';
 import { listWindowsAudioDevices, MpvAudioFormat, MpvAudioParams, MpvZonePlayer } from '../audio/mpvController.js';
 import { NetworkDeviceDiscovery, DiscoveredDevice } from './discovery.js';
-import { pickNextRadioTrack } from '../radio/roonRadio.js';
+import { pickNextRadioTrack } from '../radio/sonoraRadio.js';
 import { enqueueTrackAnalysis } from '../library/analyzer.js';
 
 export interface ZoneState {

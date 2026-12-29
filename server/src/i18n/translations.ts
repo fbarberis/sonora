@@ -466,7 +466,7 @@ export async function translateLanguageOnce(
     `Translate every value in the following JSON object from English to ${label} (language code: "${lang}").`,
     `Rules:`,
     `- Keep EVERY key identical to the input.`,
-    `- Keep product/brand names unchanged: Sonora, Roon, Signal Path, WASAPI, DAC, DSD, PCM, Hi-Res, FLAC, DSP, EQ, Ollama, FreeLLMAPI, Gemini, GPT, Grok, Claude, Raspberry Pi, Android, Desktop, Web, Ctrl+K.`,
+    `- Keep product/brand names unchanged: Sonora, Signal Path, WASAPI, DAC, DSD, PCM, Hi-Res, FLAC, DSP, EQ, Ollama, FreeLLMAPI, Gemini, GPT, Grok, Claude, Raspberry Pi, Android, Desktop, Web, Ctrl+K.`,
     `- Keep UI labels concise so they fit cleanly in sidebars, buttons, and mobile tabs.`,
     `- Return ONLY a valid raw JSON object with no markdown fences, no explanations, and no extra text.`,
     ``,

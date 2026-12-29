@@ -33,7 +33,7 @@ import {
   spotifySearch,
   spotifyUserPlaylists,
 } from '../integrations/directStreaming.js';
-import { applyRadioFeedback, generateDailyMixes, pickNextRadioTrack } from '../radio/roonRadio.js';
+import { applyRadioFeedback, generateDailyMixes, pickNextRadioTrack } from '../radio/sonoraRadio.js';
 import {
   getAlbumRecommendations,
   getArtistRecommendations,
@@ -539,7 +539,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     return db.prepare('SELECT * FROM artists WHERE id = ?').get(artistId);
   });
 
-  // Clickable credits person view (full Roon-style dossier)
+  // Clickable credits person view (full editorial dossier)
   app.get('/api/credits/:personName', async (req) => {
     const personName = decodeURIComponent((req.params as any).personName);
     const db = getDb();
