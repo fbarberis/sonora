@@ -1981,6 +1981,17 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
 
   app.get('/api/smart-playlists', async () => {
     const db = getDb();
+    if (getSetting('smart_playlists_seeded', '0') !== '1') {
+      const cnt = (db.prepare('SELECT COUNT(*) as c FROM smart_playlists').get() as { c: number })?.c ?? 0;
+      if (cnt === 0) {
+        const profileId = Number(getSetting('active_profile_id', '1')) || 1;
+        const insertStarter = db.prepare('INSERT INTO smart_playlists (name, rules_json, profile_id) VALUES (?, ?, ?)');
+        insertStarter.run('Mi colección Hi-Res', JSON.stringify({ hires: true }), profileId);
+        insertStarter.run('Favoritos', JSON.stringify({ favorite: true }), profileId);
+        insertStarter.run('Discos sin escuchar', JSON.stringify({ unplayed: true }), profileId);
+      }
+      setSetting('smart_playlists_seeded', '1');
+    }
     const rows = db
       .prepare('SELECT id, name, rules_json, profile_id, created_at FROM smart_playlists ORDER BY created_at DESC')
       .all() as Array<{ id: number; name: string; rules_json: string; profile_id: number; created_at: string }>;

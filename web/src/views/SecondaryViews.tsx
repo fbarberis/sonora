@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Play, Pause, Clock, ListMusic, Tag, Info, X, SlidersHorizontal } from 'lucide-react';
+import { Play, Pause, Clock, ListMusic, Tag, Info, X, SlidersHorizontal, HelpCircle, Sparkles, Settings } from 'lucide-react';
 import { apiGet, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { Track, formatTime } from '../types';
@@ -305,10 +305,20 @@ export const GenresView: React.FC = () => {
 };
 
 export const PlaylistsView: React.FC = () => {
-  const { playAlbumTracks } = useSonoraStore();
+  const { playAlbumTracks, navigate } = useSonoraStore();
   const [playlists, setPlaylists] = useState<any[]>([]);
   const [smartPlaylists, setSmartPlaylists] = useState<any[]>([]);
   const [selected, setSelected] = useState<any>(null);
+  const [creatorOpen, setCreatorOpen] = useState(false);
+  const [showTagTip, setShowTagTip] = useState(false);
+  const [spName, setSpName] = useState('');
+  const [spRules, setSpRules] = useState<Record<string, any>>({ hires: true });
+  const [facets, setFacets] = useState<{ genres: any[]; decades: any[]; labels: any[]; moods: any[] }>({
+    genres: [],
+    decades: [],
+    labels: [],
+    moods: [],
+  });
 
   const load = () => {
     apiGet('/api/playlists').then(setPlaylists).catch(() => {});
@@ -319,10 +329,36 @@ export const PlaylistsView: React.FC = () => {
     load();
   }, []);
 
+  useEffect(() => {
+    if (!creatorOpen) return;
+    apiGet('/api/genres')
+      .then((d) => {
+        if (d) {
+          setFacets({
+            genres: d.genres || [],
+            decades: d.decades || [],
+            labels: d.labels || [],
+            moods: d.moods || [],
+          });
+        }
+      })
+      .catch(() => {});
+  }, [creatorOpen]);
+
   const createPlaylist = async () => {
     const name = window.prompt('Nombre de la nueva playlist:');
     if (!name?.trim()) return;
     await apiPost('/api/playlists', { name: name.trim() });
+    load();
+  };
+
+  const createSmartPlaylist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!spName.trim()) return;
+    await apiPost('/api/smart-playlists', { name: spName.trim(), rules: spRules });
+    setSpName('');
+    setSpRules({ hires: true });
+    setCreatorOpen(false);
     load();
   };
 
@@ -332,60 +368,271 @@ export const PlaylistsView: React.FC = () => {
     load();
   };
 
+  const ruleBadges = (rules: Record<string, any> = {}): string[] => {
+    const out: string[] = [];
+    if (rules.hires) out.push('Hi-Res');
+    if (rules.dsd) out.push('DSD');
+    if (rules.lossless) out.push('Lossless');
+    if (rules.favorite) out.push('Favoritos');
+    if (rules.unplayed) out.push('Sin escuchar');
+    if (rules.format) out.push(String(rules.format));
+    if (rules.decade) out.push(`${rules.decade}s`);
+    if (rules.genre) out.push(`Género: ${rules.genre}`);
+    if (rules.label) out.push(`Sello: ${rules.label}`);
+    if (rules.mood) out.push(`Mood: ${rules.mood}`);
+    return out;
+  };
+
   return (
     <div className="p-4 sm:p-8 space-y-6 max-w-6xl mx-auto pb-20">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-editorial text-4xl font-semibold">Playlists</h1>
-        <button onClick={createPlaylist} className="px-4 py-2 rounded-full bg-accent text-white text-xs font-semibold">
-          Nueva playlist
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setCreatorOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent/15 border border-accent/40 text-accent text-xs font-semibold hover:bg-accent/25 transition"
+          >
+            <Sparkles className="w-3.5 h-3.5" /> + Nueva Smart Playlist
+          </button>
+          <button onClick={createPlaylist} className="px-4 py-2 rounded-full bg-accent text-white text-xs font-semibold">
+            Nueva playlist
+          </button>
+        </div>
       </div>
 
-      {smartPlaylists.length > 0 && (
-        <section className="space-y-3">
-          <div className="text-xs uppercase tracking-wider text-accent font-semibold">Smart Playlists (Dinámicas)</div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {smartPlaylists.map((sp) => (
-              <div
-                key={sp.id}
-                className="bg-card/70 border border-accent/30 rounded-2xl p-4 flex items-center justify-between gap-3"
+      {creatorOpen && (
+        <form
+          onSubmit={createSmartPlaylist}
+          className="bg-panel border border-accent/40 rounded-2xl p-5 space-y-4"
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-accent" /> Crear Smart Playlist dinámica
+              </h2>
+              <p className="text-[11px] text-secondary mt-0.5">
+                Se actualiza sola cada vez que sumás música nueva que cumpla estas reglas. 100% local ($0).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCreatorOpen(false)}
+              className="p-1.5 rounded-lg text-secondary hover:text-primary hover:bg-card"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <input
+            value={spName}
+            onChange={(e) => setSpName(e.target.value)}
+            placeholder="Nombre (ej: Jazz en Hi-Res, Clásicos de los 70)"
+            className="w-full bg-canvas border border-border rounded-xl px-3.5 py-2.5 text-xs text-primary outline-none focus:border-accent"
+          />
+
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['hires', 'Hi-Res 24-bit+'],
+                ['dsd', 'DSD'],
+                ['lossless', 'Lossless'],
+                ['favorite', 'Favoritos'],
+                ['unplayed', 'Sin escuchar'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSpRules((r) => ({ ...r, [key]: !r[key] }))}
+                className={`px-3 py-1.5 rounded-full text-xs border transition ${
+                  spRules[key]
+                    ? 'bg-accent text-white border-accent font-medium'
+                    : 'bg-card text-secondary border-border hover:text-primary'
+                }`}
               >
-                <button
-                  onClick={() =>
-                    apiGet(`/api/smart-playlists/${sp.id}/tracks`).then((d) =>
-                      setSelected({ ...d, isSmart: true })
-                    )
-                  }
-                  className="min-w-0 flex-1 text-left"
-                >
-                  <div className="text-sm font-semibold truncate">{sp.name}</div>
-                  <div className="text-[11px] text-secondary">{sp.trackCount} tracks en vivo</div>
-                </button>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    onClick={() =>
-                      apiGet(`/api/smart-playlists/${sp.id}/tracks`).then((d) => {
-                        if (d?.tracks?.length) playAlbumTracks(d.tracks.map((t: any) => t.id), 0);
-                      })
-                    }
-                    className="w-9 h-9 rounded-full bg-accent text-white flex items-center justify-center"
-                    title="Reproducir"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
-                  </button>
-                  <button
-                    onClick={() => deleteSmart(sp.id)}
-                    className="px-2 py-1 text-[11px] text-secondary hover:text-lowq"
-                    title="Eliminar Smart Playlist"
-                  >
-                    ✕
-                  </button>
-                </div>
-              </div>
+                {label}
+              </button>
             ))}
           </div>
-        </section>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <select
+              value={spRules.genre || ''}
+              onChange={(e) => setSpRules((r) => ({ ...r, genre: e.target.value || undefined }))}
+              className="bg-canvas border border-border rounded-xl px-3 py-2 text-primary"
+            >
+              <option value="">Cualquier género</option>
+              {facets.genres.map((g) => (
+                <option key={g.id ?? g.name} value={g.name}>{g.name}</option>
+              ))}
+            </select>
+            <select
+              value={spRules.decade || ''}
+              onChange={(e) => setSpRules((r) => ({ ...r, decade: e.target.value || undefined }))}
+              className="bg-canvas border border-border rounded-xl px-3 py-2 text-primary"
+            >
+              <option value="">Cualquier década</option>
+              {facets.decades.map((d) => (
+                <option key={d.decade} value={String(d.decade)}>{d.decade}s</option>
+              ))}
+            </select>
+            <select
+              value={spRules.label || ''}
+              onChange={(e) => setSpRules((r) => ({ ...r, label: e.target.value || undefined }))}
+              className="bg-canvas border border-border rounded-xl px-3 py-2 text-primary"
+            >
+              <option value="">Cualquier sello</option>
+              {facets.labels.map((lb) => (
+                <option key={lb.name} value={lb.name}>{lb.name}</option>
+              ))}
+            </select>
+            <select
+              value={spRules.mood || ''}
+              onChange={(e) => setSpRules((r) => ({ ...r, mood: e.target.value || undefined }))}
+              className="bg-canvas border border-border rounded-xl px-3 py-2 text-primary"
+            >
+              <option value="">Cualquier estilo / mood</option>
+              {facets.moods.map((m) => (
+                <option key={m.name} value={m.name}>{m.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="bg-card/70 border border-border/60 rounded-xl p-3.5 text-[11px] text-secondary flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5 max-w-2xl">
+              <div className="font-semibold text-primary flex items-center gap-1.5">
+                <HelpCircle className="w-3.5 h-3.5 text-accent shrink-0" />
+                ¿Por qué faltan Sellos, Moods o géneros?
+              </div>
+              <p>
+                Muchos archivos locales no traen tags de sello, año o estilo (mood). Podés completarlos gratis ($0) en 1 clic desde <strong>Settings → Centro de Metadata</strong> (MusicBrainz, Wikipedia y reseñas IA locales).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'settings' })}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent text-xs font-medium text-primary shrink-0"
+            >
+              <Settings className="w-3.5 h-3.5 text-accent" /> Ir a completar tags ($0)
+            </button>
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setCreatorOpen(false)}
+              className="px-4 py-2 rounded-full border border-border text-xs text-secondary hover:text-primary"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={!spName.trim()}
+              className="px-5 py-2 rounded-full bg-accent text-white text-xs font-semibold disabled:opacity-45"
+            >
+              Guardar Smart Playlist
+            </button>
+          </div>
+        </form>
       )}
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-accent font-semibold">
+              Smart Playlists (Dinámicas)
+              <button
+                type="button"
+                onClick={() => setShowTagTip((v) => !v)}
+                title="Se actualizan solas cuando sumás discos nuevos. Tocá para ver cómo completar sellos y moods faltantes."
+                className="text-secondary hover:text-accent"
+              >
+                <HelpCircle className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <p className="text-[11px] text-secondary mt-0.5">
+              Se recalculan automáticamente al agregar discos nuevos.
+            </p>
+          </div>
+        </div>
+
+        {showTagTip && (
+          <div className="bg-panel border border-border/60 rounded-xl p-3.5 text-[11px] text-secondary flex flex-wrap items-center justify-between gap-3">
+            <span>
+              Los filtros de <strong>Hi-Res, Lossless, Favoritos y Sin escuchar</strong> funcionan siempre. Para filtrar por <strong>Sello</strong> o <strong>Mood</strong> en archivos con tags incompletos, corré el enriquecimiento gratuito ($0) desde Settings.
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'settings' })}
+              className="px-3 py-1.5 rounded-full bg-card border border-border hover:border-accent text-primary font-medium shrink-0"
+            >
+              Ir a completar tags ($0)
+            </button>
+          </div>
+        )}
+
+        {smartPlaylists.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {smartPlaylists.map((sp) => {
+              const badges = ruleBadges(sp.rules);
+              return (
+                <div
+                  key={sp.id}
+                  className="bg-card/70 border border-accent/30 rounded-2xl p-4 flex items-center justify-between gap-3"
+                >
+                  <button
+                    onClick={() =>
+                      apiGet(`/api/smart-playlists/${sp.id}/tracks`).then((d) =>
+                        setSelected({ ...d, isSmart: true })
+                      )
+                    }
+                    className="min-w-0 flex-1 text-left space-y-1.5"
+                  >
+                    <div className="text-sm font-semibold truncate">{sp.name}</div>
+                    <div className="text-[11px] text-secondary">{sp.trackCount} tracks en vivo</div>
+                    {badges.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {badges.slice(0, 4).map((b) => (
+                          <span
+                            key={b}
+                            className="px-2 py-0.5 rounded-full bg-accent/10 border border-accent/25 text-[10px] text-accent"
+                          >
+                            {b}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() =>
+                        apiGet(`/api/smart-playlists/${sp.id}/tracks`).then((d) => {
+                          if (d?.tracks?.length) playAlbumTracks(d.tracks.map((t: any) => t.id), 0);
+                        })
+                      }
+                      className="w-9 h-9 rounded-full bg-accent text-white flex items-center justify-center"
+                      title="Reproducir"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                    </button>
+                    <button
+                      onClick={() => deleteSmart(sp.id)}
+                      className="px-2 py-1 text-[11px] text-secondary hover:text-lowq"
+                      title="Eliminar Smart Playlist"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="bg-card/40 border border-dashed border-border/60 rounded-xl p-4 text-xs text-secondary">
+            Todavía no hay Smart Playlists. Tocá <strong>+ Nueva Smart Playlist</strong> arriba para crear una.
+          </div>
+        )}
+      </section>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="space-y-2">
@@ -420,18 +667,33 @@ export const PlaylistsView: React.FC = () => {
                   </button>
                 )}
               </div>
-              <div className="space-y-1">
-                {selected.tracks.map((t: any, i: number) => (
-                  <div
-                    key={t.id}
-                    onClick={() => playAlbumTracks(selected.tracks.map((x: any) => x.id), i)}
-                    className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-panel cursor-pointer text-xs"
+              {selected.tracks.length === 0 && selected.isSmart ? (
+                <div className="bg-panel/80 border border-border/60 rounded-xl p-5 text-center space-y-3">
+                  <p className="text-xs text-secondary max-w-md mx-auto">
+                    Todavía no hay temas que coincidan con esta lista. Si filtrás por <strong>Sello</strong> o <strong>Mood</strong>, es posible que tus archivos tengan tags incompletos.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ view: 'settings' })}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent/15 border border-accent/40 text-accent text-xs font-semibold hover:bg-accent/25"
                   >
-                    <span className="truncate">{t.title} — <span className="text-secondary">{t.artist_name}</span></span>
-                    <span className="font-mono text-secondary">{formatTime(t.duration_sec)}</span>
-                  </div>
-                ))}
-              </div>
+                    <Settings className="w-3.5 h-3.5" /> Completar tags gratis ($0) en Settings
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {selected.tracks.map((t: any, i: number) => (
+                    <div
+                      key={t.id}
+                      onClick={() => playAlbumTracks(selected.tracks.map((x: any) => x.id), i)}
+                      className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-panel cursor-pointer text-xs"
+                    >
+                      <span className="truncate">{t.title} — <span className="text-secondary">{t.artist_name}</span></span>
+                      <span className="font-mono text-secondary">{formatTime(t.duration_sec)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <div className="text-xs text-secondary py-12 text-center">Seleccioná una playlist para ver sus temas.</div>

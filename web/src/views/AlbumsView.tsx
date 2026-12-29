@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { SlidersHorizontal, BookmarkPlus, X, Heart } from 'lucide-react';
+import { SlidersHorizontal, BookmarkPlus, X, Heart, HelpCircle } from 'lucide-react';
 import { apiGet, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { Album } from '../types';
@@ -19,6 +19,7 @@ export const AlbumsView: React.FC = () => {
     moods: [],
   });
   const [focusOpen, setFocusOpen] = useState(false);
+  const [showTagHelp, setShowTagHelp] = useState(false);
 
   useEffect(() => {
     apiGet('/api/genres').then(setFacets).catch(() => {});
@@ -169,6 +170,9 @@ export const AlbumsView: React.FC = () => {
               <div className="flex items-center gap-2">
                 {activeFilters.length > 0 && (
                   <>
+                    <button onClick={saveSmartPlaylist} className="flex items-center gap-1 text-xs text-accent font-medium hover:underline">
+                      + Smart Playlist
+                    </button>
                     <button onClick={saveBookmark} className="flex items-center gap-1 text-xs text-accent hover:underline">
                       <BookmarkPlus className="w-3.5 h-3.5" /> Bookmark
                     </button>
@@ -245,10 +249,18 @@ export const AlbumsView: React.FC = () => {
                     {lb.name}
                   </Chip>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setShowTagHelp((v) => !v)}
+                  title="¿Faltan sellos, estilos (moods) o géneros? Hacé clic para ver cómo completarlos gratis ($0)"
+                  className="inline-flex items-center justify-center w-6 h-6 rounded-full text-secondary hover:text-accent hover:bg-card shrink-0"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                </button>
               </FilterRow>
             )}
 
-            {(facets.moods || []).length > 0 && (
+            {(facets.moods || []).length > 0 ? (
               <FilterRow label="Estilo">
                 {(facets.moods || []).slice(0, 10).map((m) => (
                   <Chip
@@ -259,7 +271,44 @@ export const AlbumsView: React.FC = () => {
                     {m.name}
                   </Chip>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => setShowTagHelp((v) => !v)}
+                  title="¿Faltan sellos, estilos (moods) o géneros? Hacé clic para ver cómo completarlos gratis ($0)"
+                  className="inline-flex items-center justify-center w-6 h-6 rounded-full text-secondary hover:text-accent hover:bg-card shrink-0"
+                >
+                  <HelpCircle className="w-3.5 h-3.5" />
+                </button>
               </FilterRow>
+            ) : (
+              <div className="flex items-center gap-2 text-[11px] text-secondary">
+                <span className="font-medium text-primary/70 w-16 shrink-0">Estilo</span>
+                <button
+                  type="button"
+                  onClick={() => setShowTagHelp((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-card border border-border/60 hover:border-accent text-secondary hover:text-primary"
+                >
+                  <HelpCircle className="w-3 h-3 text-accent" /> Sin moods detectados aún — ¿Cómo completarlos?
+                </button>
+              </div>
+            )}
+
+            {(showTagHelp || (facets.moods || []).length === 0) && (
+              <div className="bg-card/70 border border-border/60 rounded-xl p-3 text-[11px] text-secondary flex flex-wrap items-center justify-between gap-2.5">
+                <p className="max-w-2xl">
+                  <strong className="text-primary">¿Faltan Sellos, Estilos (Moods) o géneros?</strong> Algunos discos locales tienen tags incompletos. Sonora los completa gratis ($0) desde MusicBrainz y Wikipedia.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFocusOpen(false);
+                    navigate({ view: 'settings' });
+                  }}
+                  className="px-3 py-1.5 rounded-full bg-accent/15 border border-accent/40 text-accent font-semibold hover:bg-accent/25 shrink-0"
+                >
+                  Ir a enriquecer biblioteca ($0)
+                </button>
+              </div>
             )}
 
             <button
