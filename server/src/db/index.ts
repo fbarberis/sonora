@@ -86,6 +86,7 @@ export function initDb(dbPath: string = DB_PATH): DbHandle {
   const defaults: Record<string, string> = {
     theme: 'dark',
     ui_language: 'es',
+    active_profile_id: '1',
     ai_provider: 'ollama',
     ollama_url: 'http://127.0.0.1:11434',
     ollama_model: 'qwen3.5:9b',
@@ -99,6 +100,10 @@ export function initDb(dbPath: string = DB_PATH): DbHandle {
   for (const [k, v] of Object.entries(defaults)) {
     insertSetting.run(k, v);
   }
+
+  db.prepare(
+    "INSERT OR IGNORE INTO user_profiles (id, name, avatar_color) VALUES (1, 'Principal', '#6B6ED9')"
+  ).run();
 
   dbInstance = db;
   return db;

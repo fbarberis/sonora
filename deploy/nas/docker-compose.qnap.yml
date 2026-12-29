@@ -1,0 +1,16 @@
+# QNAP (Container Station) — Sonora Core
+# Replace /share/Multimedia/Music and /share/Container/sonora with your QNAP paths.
+services:
+  sonora:
+    image: ghcr.io/fbarberis/sonora:latest
+    container_name: sonora
+    restart: unless-stopped
+    ports:
+      - "4747:4747"
+      - "4748:4748/udp"
+    environment:
+      - SONORA_PORT=4747
+      - SONORA_DATA_DIR=/data
+    volumes:
+      - /share/Multimedia/Music:/music:ro
+      - /share/Container/sonora:/data

@@ -1,0 +1,14 @@
+# TrueNAS Scale / Unraid — Sonora Core
+# Replace /mnt/tank/music and /mnt/tank/apps/sonora with your dataset/appdata paths.
+services:
+  sonora:
+    image: ghcr.io/fbarberis/sonora:latest
+    container_name: sonora
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      - SONORA_PORT=4747
+      - SONORA_DATA_DIR=/data
+    volumes:
+      - /mnt/tank/music:/music:ro
+      - /mnt/tank/apps/sonora:/data

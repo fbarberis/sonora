@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Home,
   Disc3,
@@ -18,7 +18,7 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { useSonoraStore } from './store';
-import { apiGet } from './api';
+import { apiGet, apiPost } from './api';
 import { useI18n } from './i18n/useI18n';
 import { TransportBar } from './components/TransportBar';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
@@ -106,7 +106,30 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     loadLanguages();
+    apiGet('/api/profiles')
+      .then((d) => {
+        if (d?.profiles) {
+          setProfiles(d.profiles);
+          setActiveProfileId(d.activeProfileId || 1);
+        }
+      })
+      .catch(() => {});
   }, []);
+
+  const [profiles, setProfiles] = useState<Array<{ id: number; name: string; avatar_color: string }>>([]);
+  const [activeProfileId, setActiveProfileId] = useState(1);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
+  const refreshProfiles = () => {
+    apiGet('/api/profiles')
+      .then((d) => {
+        if (d?.profiles) {
+          setProfiles(d.profiles);
+          setActiveProfileId(d.activeProfileId || 1);
+        }
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
     if (localStorage.getItem('sonora-onboarding-done')) return;
@@ -294,6 +317,67 @@ export const App: React.FC = () => {
               Enriqueciendo ({enrichmentStatus.stage}): {enrichmentStatus.processed}/{enrichmentStatus.total}
             </div>
           )}
+
+          {/* Family Profile Switcher */}
+          {(() => {
+            const activeProf = profiles.find((p) => p.id === activeProfileId) || { id: 1, name: 'Principal', avatar_color: '#6B6ED9' };
+            return (
+              <div className="p-2.5 border-t border-border/50 relative">
+                {profileMenuOpen && (
+                  <div className="absolute bottom-14 left-2.5 right-2.5 bg-panel border border-border rounded-xl shadow-2xl p-1.5 space-y-1 z-50">
+                    {profiles.map((p) => (
+                      <button
+                        key={p.id}
+                        onClick={async () => {
+                          await apiPost('/api/profiles/select', { id: p.id });
+                          setActiveProfileId(p.id);
+                          setProfileMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left ${
+                          p.id === activeProfileId ? 'bg-accent/15 text-accent font-semibold' : 'text-secondary hover:bg-card hover:text-primary'
+                        }`}
+                      >
+                        <span
+                          className="w-5 h-5 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: p.avatar_color }}
+                        >
+                          {p.name.slice(0, 1).toUpperCase()}
+                        </span>
+                        <span className="truncate">{p.name}</span>
+                      </button>
+                    ))}
+                    <button
+                      onClick={async () => {
+                        const name = window.prompt('Nombre del nuevo perfil familiar:');
+                        if (!name?.trim()) return;
+                        const created = await apiPost<any>('/api/profiles', { name: name.trim() });
+                        if (created?.id) {
+                          await apiPost('/api/profiles/select', { id: created.id });
+                          refreshProfiles();
+                        }
+                        setProfileMenuOpen(false);
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg text-[11px] text-accent hover:bg-accent/10 text-left font-medium"
+                    >
+                      + Nuevo perfil
+                    </button>
+                  </div>
+                )}
+                <button
+                  onClick={() => setProfileMenuOpen((v) => !v)}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-card transition"
+                >
+                  <span
+                    className="w-6 h-6 rounded-full text-[11px] font-bold text-white flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: activeProf.avatar_color }}
+                  >
+                    {activeProf.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="text-xs font-medium text-primary truncate flex-1 text-left">{activeProf.name}</span>
+                </button>
+              </div>
+            );
+          })()}
         </aside>
 
         {/* Main Content */}

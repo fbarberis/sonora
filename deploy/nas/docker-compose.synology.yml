@@ -1,0 +1,18 @@
+# Synology DSM (Container Manager) — Sonora Core
+# 1. Replace /volume1/music and /volume1/docker/sonora with your shared folders.
+# 2. Deploy as a Project in Container Manager.
+services:
+  sonora:
+    image: ghcr.io/fbarberis/sonora:latest
+    container_name: sonora
+    restart: unless-stopped
+    ports:
+      - "4747:4747"
+      - "4748:4748/udp"
+    environment:
+      - SONORA_PORT=4747
+      - SONORA_DATA_DIR=/data
+      - TZ=America/Argentina/Buenos_Aires
+    volumes:
+      - /volume1/music:/music:ro
+      - /volume1/docker/sonora:/data

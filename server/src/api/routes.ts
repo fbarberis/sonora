@@ -1909,6 +1909,178 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     return { currentPath: rawPath, breadcrumbs, folders, tracks: directTracks, allTrackIds };
   });
 
+  // ---- Smart Playlists (Dynamic Focus Rules) ----
+  function evaluateSmartPlaylistTracks(db: any, rules: Record<string, any>, limit = 300): any[] {
+    const where: string[] = [];
+    const params: any[] = [];
+    if (rules.hires) where.push('t.is_hires = 1');
+    if (rules.dsd) where.push('t.is_dsd = 1');
+    if (rules.lossless) where.push('t.is_lossless = 1');
+    if (rules.favorite) where.push('(t.is_favorite = 1 OR a.is_favorite = 1)');
+    if (rules.unplayed) where.push('t.play_count = 0');
+    if (rules.format) {
+      where.push('UPPER(COALESCE(t.codec, \'\')) = UPPER(?)');
+      params.push(String(rules.format));
+    }
+    if (rules.decade) {
+      const dec = Number(rules.decade);
+      if (Number.isFinite(dec)) {
+        where.push('a.year >= ? AND a.year < ?');
+        params.push(dec, dec + 10);
+      }
+    }
+    if (rules.label) {
+      where.push('LOWER(COALESCE(a.label, \'\')) = LOWER(?)');
+      params.push(String(rules.label));
+    }
+    if (rules.genre) {
+      where.push(
+        'EXISTS (SELECT 1 FROM album_genres ag JOIN genres g ON g.id = ag.genre_id WHERE ag.album_id = a.id AND LOWER(g.name) = LOWER(?))'
+      );
+      params.push(String(rules.genre));
+    }
+    if (rules.mood) {
+      where.push('LOWER(COALESCE(a.moods_json, \'[]\')) LIKE ?');
+      params.push(`%${String(rules.mood).toLowerCase()}%`);
+    }
+    const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+    return db
+      .prepare(
+        `SELECT t.id, t.title, t.artist_name, t.album_id, a.title as album_title, a.cover_path,
+                t.duration_sec, t.codec, t.sample_rate, t.bit_depth, t.is_hires, t.is_dsd, t.is_lossless
+         FROM tracks t
+         LEFT JOIN albums a ON a.id = t.album_id
+         ${whereSql}
+         ORDER BY a.year DESC, a.title ASC, t.disc_number ASC, t.track_number ASC
+         LIMIT ?`
+      )
+      .all(...params, limit);
+  }
+
+  app.get('/api/smart-playlists', async () => {
+    const db = getDb();
+    const rows = db
+      .prepare('SELECT id, name, rules_json, profile_id, created_at FROM smart_playlists ORDER BY created_at DESC')
+      .all() as Array<{ id: number; name: string; rules_json: string; profile_id: number; created_at: string }>;
+    const items = rows.map((r) => {
+      let rules: Record<string, any> = {};
+      try {
+        rules = JSON.parse(r.rules_json);
+      } catch {
+        rules = {};
+      }
+      const matched = evaluateSmartPlaylistTracks(db, rules, 500);
+      return {
+        id: r.id,
+        name: r.name,
+        rules,
+        profile_id: r.profile_id,
+        created_at: r.created_at,
+        trackCount: matched.length,
+        coverPath: matched.find((t) => t.cover_path)?.cover_path || null,
+      };
+    });
+    return { items };
+  });
+
+  app.post('/api/smart-playlists', async (req, reply) => {
+    const body = (req.body as { name?: string; rules?: Record<string, any> }) || {};
+    const name = String(body.name || '').trim().slice(0, 80);
+    if (!name) return reply.code(400).send({ error: 'name required' });
+    const rules = body.rules && typeof body.rules === 'object' ? body.rules : {};
+    const profileId = Number(getSetting('active_profile_id', '1')) || 1;
+    const db = getDb();
+    const info = db
+      .prepare('INSERT INTO smart_playlists (name, rules_json, profile_id) VALUES (?, ?, ?)')
+      .run(name, JSON.stringify(rules), profileId);
+    const id = Number(info.lastInsertRowid);
+    const matched = evaluateSmartPlaylistTracks(db, rules, 500);
+    return { id, name, rules, profile_id: profileId, trackCount: matched.length };
+  });
+
+  app.get('/api/smart-playlists/:id/tracks', async (req, reply) => {
+    const id = Number((req.params as any).id);
+    const db = getDb();
+    const row = db
+      .prepare('SELECT id, name, rules_json, profile_id, created_at FROM smart_playlists WHERE id = ?')
+      .get(id) as { id: number; name: string; rules_json: string; profile_id: number; created_at: string } | undefined;
+    if (!row) return reply.code(404).send({ error: 'Smart playlist not found' });
+    let rules: Record<string, any> = {};
+    try {
+      rules = JSON.parse(row.rules_json);
+    } catch {
+      rules = {};
+    }
+    const tracks = evaluateSmartPlaylistTracks(db, rules, 500);
+    return { playlist: { id: row.id, name: row.name, rules, profile_id: row.profile_id }, tracks };
+  });
+
+  app.delete('/api/smart-playlists/:id', async (req) => {
+    const id = Number((req.params as any).id);
+    const db = getDb();
+    db.prepare('DELETE FROM smart_playlists WHERE id = ?').run(id);
+    return { ok: true };
+  });
+
+  // ---- Family Profiles (Multi-User) ----
+  const PROFILE_COLORS = ['#6B6ED9', '#57C6B9', '#D97B55', '#9797F6', '#5D9CE0', '#C9544B'];
+
+  app.get('/api/profiles', async () => {
+    const db = getDb();
+    const activeProfileId = Number(getSetting('active_profile_id', '1')) || 1;
+    const profiles = db
+      .prepare(
+        `SELECT p.id, p.name, p.avatar_color, p.created_at,
+                (SELECT COUNT(*) FROM profile_favorites pf WHERE pf.profile_id = p.id) as favoritesCount
+         FROM user_profiles p ORDER BY p.id ASC`
+      )
+      .all();
+    return { activeProfileId, profiles };
+  });
+
+  app.post('/api/profiles', async (req, reply) => {
+    const body = (req.body as { name?: string; avatar_color?: string }) || {};
+    const name = String(body.name || '').trim().slice(0, 40);
+    if (!name) return reply.code(400).send({ error: 'name required' });
+    const db = getDb();
+    const countRow = db.prepare('SELECT COUNT(*) as c FROM user_profiles').get() as { c: number };
+    const color = body.avatar_color || PROFILE_COLORS[(countRow?.c || 0) % PROFILE_COLORS.length];
+    try {
+      const info = db
+        .prepare('INSERT INTO user_profiles (name, avatar_color) VALUES (?, ?)')
+        .run(name, color);
+      return db
+        .prepare('SELECT id, name, avatar_color, created_at FROM user_profiles WHERE id = ?')
+        .get(Number(info.lastInsertRowid));
+    } catch {
+      return reply.code(409).send({ error: 'Ya existe un perfil con ese nombre.' });
+    }
+  });
+
+  app.post('/api/profiles/select', async (req, reply) => {
+    const body = (req.body as { id?: number }) || {};
+    const id = Number(body.id);
+    if (!id) return reply.code(400).send({ error: 'id required' });
+    const db = getDb();
+    const row = db.prepare('SELECT id, name, avatar_color FROM user_profiles WHERE id = ?').get(id);
+    if (!row) return reply.code(404).send({ error: 'Profile not found' });
+    setSetting('active_profile_id', String(id));
+    emitMetadataUpdated({ kind: 'batch' });
+    return { ok: true, activeProfileId: id, profile: row };
+  });
+
+  app.delete('/api/profiles/:id', async (req, reply) => {
+    const id = Number((req.params as any).id);
+    if (id === 1) return reply.code(400).send({ error: 'No se puede eliminar el perfil Principal.' });
+    const db = getDb();
+    db.prepare('DELETE FROM user_profiles WHERE id = ?').run(id);
+    if (Number(getSetting('active_profile_id', '1')) === id) {
+      setSetting('active_profile_id', '1');
+    }
+    emitMetadataUpdated({ kind: 'batch' });
+    return { ok: true };
+  });
+
   // ---- Multi-language i18n (Native es/en + One-Time LLM Translation Cache) ----
   app.get('/api/i18n/languages', async () => {
     return listLanguages();

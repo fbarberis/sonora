@@ -53,6 +53,13 @@ export const AlbumsView: React.FC = () => {
     await apiPost('/api/bookmarks', { name: name.trim(), filters: focus });
   };
 
+  const saveSmartPlaylist = async () => {
+    const name = window.prompt('Nombre para esta Smart Playlist dinámica:');
+    if (!name?.trim()) return;
+    await apiPost('/api/smart-playlists', { name: name.trim(), rules: focus });
+    window.alert(`Smart Playlist "${name.trim()}" guardada en Playlists.`);
+  };
+
   const clearFocus = () => setFocus({ sort: focus.sort || 'recent' });
 
   const activeFilters: Array<{ key: string; label: string; clear: () => void }> = [];
@@ -124,7 +131,13 @@ export const AlbumsView: React.FC = () => {
             onClick={saveBookmark}
             className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full bg-card border border-border text-xs text-secondary hover:text-primary"
           >
-            <BookmarkPlus className="w-3.5 h-3.5" /> Guardar
+            <BookmarkPlus className="w-3.5 h-3.5" /> Bookmark
+          </button>
+          <button
+            onClick={saveSmartPlaylist}
+            className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full bg-accent/15 border border-accent/40 text-xs text-accent font-medium hover:bg-accent/25"
+          >
+            + Smart Playlist
           </button>
           <button
             onClick={clearFocus}

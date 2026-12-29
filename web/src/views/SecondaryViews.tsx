@@ -307,10 +307,12 @@ export const GenresView: React.FC = () => {
 export const PlaylistsView: React.FC = () => {
   const { playAlbumTracks } = useSonoraStore();
   const [playlists, setPlaylists] = useState<any[]>([]);
+  const [smartPlaylists, setSmartPlaylists] = useState<any[]>([]);
   const [selected, setSelected] = useState<any>(null);
 
   const load = () => {
     apiGet('/api/playlists').then(setPlaylists).catch(() => {});
+    apiGet('/api/smart-playlists').then((d) => setSmartPlaylists(d?.items || [])).catch(() => {});
   };
 
   useEffect(() => {
@@ -324,14 +326,66 @@ export const PlaylistsView: React.FC = () => {
     load();
   };
 
+  const deleteSmart = async (id: number) => {
+    await fetch(`/api/smart-playlists/${id}`, { method: 'DELETE' });
+    if (selected?.isSmart && selected?.playlist?.id === id) setSelected(null);
+    load();
+  };
+
   return (
-    <div className="p-8 space-y-6 max-w-6xl mx-auto">
-      <div className="flex items-center justify-between">
+    <div className="p-4 sm:p-8 space-y-6 max-w-6xl mx-auto pb-20">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="font-editorial text-4xl font-semibold">Playlists</h1>
         <button onClick={createPlaylist} className="px-4 py-2 rounded-full bg-accent text-white text-xs font-semibold">
           Nueva playlist
         </button>
       </div>
+
+      {smartPlaylists.length > 0 && (
+        <section className="space-y-3">
+          <div className="text-xs uppercase tracking-wider text-accent font-semibold">Smart Playlists (Dinámicas)</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {smartPlaylists.map((sp) => (
+              <div
+                key={sp.id}
+                className="bg-card/70 border border-accent/30 rounded-2xl p-4 flex items-center justify-between gap-3"
+              >
+                <button
+                  onClick={() =>
+                    apiGet(`/api/smart-playlists/${sp.id}/tracks`).then((d) =>
+                      setSelected({ ...d, isSmart: true })
+                    )
+                  }
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <div className="text-sm font-semibold truncate">{sp.name}</div>
+                  <div className="text-[11px] text-secondary">{sp.trackCount} tracks en vivo</div>
+                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    onClick={() =>
+                      apiGet(`/api/smart-playlists/${sp.id}/tracks`).then((d) => {
+                        if (d?.tracks?.length) playAlbumTracks(d.tracks.map((t: any) => t.id), 0);
+                      })
+                    }
+                    className="w-9 h-9 rounded-full bg-accent text-white flex items-center justify-center"
+                    title="Reproducir"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                  </button>
+                  <button
+                    onClick={() => deleteSmart(sp.id)}
+                    className="px-2 py-1 text-[11px] text-secondary hover:text-lowq"
+                    title="Eliminar Smart Playlist"
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="space-y-2">

@@ -227,6 +227,28 @@ CREATE TABLE IF NOT EXISTS i18n_bundles (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS user_profiles (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  avatar_color TEXT NOT NULL DEFAULT '#6B6ED9',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS profile_favorites (
+  profile_id INTEGER NOT NULL REFERENCES user_profiles(id) ON DELETE CASCADE,
+  track_id INTEGER NOT NULL REFERENCES tracks(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (profile_id, track_id)
+);
+
+CREATE TABLE IF NOT EXISTS smart_playlists (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  rules_json TEXT NOT NULL,
+  profile_id INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- FTS5 Full-Text Search virtual tables
 CREATE VIRTUAL TABLE IF NOT EXISTS search_tracks USING fts5(
   track_id UNINDEXED,
