@@ -1,57 +1,59 @@
 # Sonora
 
-**Biblioteca Hi-Fi editorial y reproductor bit-perfect local-first — gratis, sin suscripción y sostenido por donaciones.**
+**Local-first editorial Hi-Fi music library and bit-perfect player — free, no subscriptions, sustained by donations.**
 
-> *La experiencia editorial y bit-perfect de los grandes gestores audiófilos. Tu música, tu hardware, sin suscripciones ni licencias de $830.*
+> *The editorial depth and bit-perfect playback of flagship audiophile managers. Your music, your hardware, with no subscriptions or $830 lifetime licenses.*
 
-[Página de presentación (GitHub Pages)](https://fbarberis.github.io/sonora/) · [Wiki y FAQs paso a paso](https://fbarberis.github.io/sonora/wiki.html) · [Changelog](./CHANGELOG.md) · [Guía Visual + Videos](https://fbarberis.github.io/sonora/onboarding.html) · [Apoyar con una donación](#donaciones) · [Contacto](mailto:sonoraaudio.app@gmail.com)
+[Website (GitHub Pages)](https://fbarberis.github.io/sonora/) · [Wiki & Step-by-Step FAQs](https://fbarberis.github.io/sonora/wiki.html) · [Changelog](./CHANGELOG.md) · [Visual Guide + Videos](https://fbarberis.github.io/sonora/onboarding.html) · [Support with a Donation](#donations) · [Contact](mailto:sonoraaudio.app@gmail.com)
 
----
-
-## ¿Qué hace a Sonora diferente?
-
-- **Grafo de metadatos cruzados:** navegá por compositores, productores, ingenieros, músicos, sellos discográficos, estudios de grabación y obras (`work`) vinculadas en toda tu biblioteca. Enriquecimiento automático y gratuito ($0) con MusicBrainz, Wikipedia ES/EN, Deezer y LRCLIB.
-- **Signal Path 100% veraz:** lee en vivo `audio-params` y `audio-out-params` de `mpv` / WASAPI para avisarte exactamente si hay conversión DSD→PCM, resampling por límite del DAC o volumen digital por software.
-- **Audio Bit-Perfect real:**
-  - **Windows:** WASAPI Exclusivo sin underruns (buffer de hardware de 75 ms y negociación automática de bit-depth nativo).
-  - **Android 14+:** `Sonora Companion` con `MIXER_BEHAVIOR_BIT_PERFECT`, decodificación directa `MediaExtractor`/`MediaCodec` hacia `AudioTrack` en primer plano (`MediaSession`).
-  - **Raspberry Pi / Linux / macOS:** `Sonora Bridge` ligero con `systemd` (0 dependencias externas en Node 22+).
-- **Letras reactivas a 60 FPS:** barrido karaoke sincronizado con el waveform real del tema.
-- **Multi-room sincronizado y Gapless real:** agrupación 1-clic entre WASAPI, Sonora Bridge y parlantes de red con ajuste fino en milisegundos (`-500` a `+500 ms`), más pre-encolado nativo en `mpv` sin silencios entre pistas.
-- **Streaming e IA opcional:** YouTube Music directo ($0), Spotify OAuth PKCE, Music Assistant opcional y reseñas editoriales con Ollama local ($0) o tu propia API key (Gemini, OpenAI, Grok, Claude).
-- **Sincronización centralizada:** todos los enriquecimientos se guardan en `data/sonora.db`, se respaldan automáticamente en `data/enrichment_snapshot.json` y se reflejan en vivo en todos tus clientes vía WebSocket.
+<!-- Screenshots of the redesigned v2.0 UI will be added here once v2.0 ships -->
 
 ---
 
-## Comparativa honesta
+## What Makes Sonora Different?
 
-| Reproductor | Costo | Créditos y sellos | Signal Path real | Android USB DAC |
+- **Cross-linked metadata graph:** browse composers, producers, engineers, session musicians, record labels, recording studios, and works (`work`) connected across your entire library. Automatic, zero-cost ($0) enrichment via MusicBrainz, Wikipedia (ES/EN), Deezer, and LRCLIB.
+- **100% honest Signal Path:** reads live `audio-params` and `audio-out-params` telemetry from `mpv` / WASAPI so you always know if there is DSD→PCM conversion, sample-rate resampling, channel downmix, or digital software volume.
+- **True Bit-Perfect Audio:**
+  - **Windows:** Exclusive WASAPI without underruns (75 ms hardware buffer and automatic native bit-depth negotiation).
+  - **Android 14+:** `Sonora Companion` with `MIXER_BEHAVIOR_BIT_PERFECT`, direct `MediaExtractor`/`MediaCodec` decoding to `AudioTrack` in a foreground service (`MediaSession`).
+  - **Raspberry Pi / Linux / macOS:** Lightweight `Sonora Bridge` with `systemd` (0 external dependencies on Node 22+).
+- **60 FPS reactive lyrics:** karaoke sweep synchronized to each track's real waveform.
+- **Synchronized multi-room & true gapless:** 1-click zone grouping across WASAPI, Sonora Bridge, and network speakers with fine millisecond sync adjustment (`-500` to `+500 ms`), plus native `mpv` pre-queuing with zero silence between tracks.
+- **Optional streaming & AI:** direct YouTube Music ($0), Spotify OAuth PKCE, optional Music Assistant, and editorial album reviews powered by local Ollama ($0) or your own API key (Gemini, OpenAI, Grok, Claude).
+- **Centralized sync:** all enrichments live in `data/sonora.db`, auto-backup to `data/enrichment_snapshot.json`, and propagate live to every connected client over WebSocket.
+
+---
+
+## Honest Comparison
+
+| Player | Cost | Credits & Labels | Live Signal Path | Android USB DAC |
 | :--- | :--- | :--- | :--- | :--- |
-| **Sonora** | **Gratis (donaciones)** | **Sí, navegable** | **Sí, telemetría DAC** | **Sí, Android 14+ nativo** |
-| Roon | $14.99/mes o $829.99 Lifetime | Sí | Sí | Parcial (ARC) |
-| Audirvana Origin | $149.99 pago único | Básico | Sí | No |
-| Plexamp | $4.99/mes o $119.99+ | Limitado | Básico | No |
-| Navidrome | Gratis open-source | Básico | No | No |
+| **Sonora** | **Free (donations)** | **Yes, browsable** | **Yes, DAC telemetry** | **Yes, native Android 14+** |
+| Roon | $14.99/mo or $829.99 Lifetime | Yes | Yes | Partial (ARC) |
+| Audirvana Origin | $149.99 one-time | Basic | Yes | No |
+| Plexamp | $4.99/mo or $119.99+ | Limited | Basic | No |
+| Navidrome | Free open-source | Basic | No | No |
 
 ---
 
-## ¿Por qué Sonora es gratis?
+## Why Is Sonora Free?
 
-- **Sin servidores centrales pagos:** no dependemos de infraestructura en la nube ni licencias cerradas; todo corre en tu propio equipo.
-- **Metadatos auto-proveídos:** Sonora lee los tags de tus archivos y consulta directamente fuentes públicas abiertas (MusicBrainz, Wikipedia, Cover Art Archive y LRCLIB), guardando todo en tu base SQLite local.
-- **La experiencia editorial depende del modelo que asignes:** para reseñas de álbumes, biografías extendidas y traducción por única vez de la interfaz a nuevos idiomas, vos elegís el motor — **Ollama local ($0)**, **FreeLLMAPI ($0)** o **tu propia API key** (Gemini, OpenAI GPT, xAI Grok, Claude o endpoint OpenAI-compatible). Cuanto más capaz sea el modelo que elijas, más rica será la capa editorial, siempre bajo tu control y presupuesto.
-- **Sostenido por donaciones:** si Sonora te ahorra suscripciones, podés apoyar su desarrollo de forma voluntaria.
+- **No paid central servers:** there is no required cloud infrastructure or locked licensing; everything runs on your own hardware.
+- **Self-provided metadata:** Sonora reads your local file tags and queries open public sources directly (MusicBrainz, Wikipedia, Cover Art Archive, and LRCLIB), saving everything in your local SQLite database.
+- **You choose the editorial AI engine:** for extended album reviews, artist biographies, and one-time UI translations into new languages, pick whichever engine you prefer — **local Ollama ($0)**, **FreeLLMAPI ($0)**, or **your own API key** (Gemini, OpenAI GPT, xAI Grok, Claude, or any OpenAI-compatible endpoint). Everything stays under your control and budget.
+- **Sustained by donations:** if Sonora saves you recurring subscriptions, you can voluntarily support its development.
 
 ---
 
-## Onboarding en 3 minutos
+## 3-Minute Onboarding
 
-Al abrir Sonora por primera vez se inicia el **Wizard de 5 pasos**:
-1. **Bienvenida y tema** (Dark / Creamsicle Light) + Garantía de Continuidad Perpetua.
-2. **Tu música:** auto-detección de carpetas con conteo rápido + escaneo y enriquecimiento automático ($0).
-3. **Tu sonido:** elección de salida WASAPI + botón **Probar sonido** (tono suave 440 Hz).
-4. **Tu celular y otros cuartos:** URLs LAN/Tailscale, descarga directa del APK Android (`/api/companion/download`) y comando para **Sonora Bridge**.
-5. **Streaming e IA opcional:** YouTube Music ($0) listo desde el minuto cero.
+On first launch, Sonora opens the **5-step Setup Wizard**:
+1. **Welcome & Theme** (Dark / Creamsicle Light) + Perpetual Continuity Guarantee.
+2. **Your Music:** auto-detects folders with fast file counts + automatic scanning and zero-cost ($0) enrichment.
+3. **Your Sound:** choose your WASAPI output + **Test Sound** button (gentle 440 Hz tone).
+4. **Your Phone & Other Rooms:** LAN/Tailscale URLs, direct Android APK download (`/api/companion/download`), and the **Sonora Bridge** setup command.
+5. **Optional Streaming & AI:** YouTube Music ($0) ready from minute one.
 
 ### Windows (Desktop + Core)
 ```powershell
@@ -64,74 +66,86 @@ npm run build
 
 ### Docker (Linux / NAS / Raspberry Pi 5)
 ```bash
-MUSIC_DIR=/ruta/a/tu/musica docker compose up -d --build
+MUSIC_DIR=/path/to/your/music docker compose up -d --build
 ```
 
 ### Android Companion (`sonora-mobile.apk`)
-Con Sonora Core corriendo, abrí desde el celular:
+With Sonora Core running, open from your phone:
 ```text
-http://<ip-de-tu-pc>:4747/api/companion/download
+http://<your-pc-ip>:4747/api/companion/download
 ```
 
 ### Sonora Bridge (Raspberry Pi / Linux)
 ```bash
-bash bridge/install-rpi.sh ws://<ip-de-tu-pc>:4747/ws/bridge "Living RPi DAC" auto
+bash bridge/install-rpi.sh ws://<your-pc-ip>:4747/ws/bridge "Living Room RPi DAC" auto
 ```
 
-### Paquete portable Windows
+### Windows Portable Bundle
 ```powershell
 .\scripts\build-portable-win.ps1
 ```
 
 ---
 
-## Donaciones
+## Roadmap
 
-Sonora no cobra suscripción ni bloquea funciones. Si te gusta y querés sostener su desarrollo, soporte de nuevos DACs y mejoras continuas:
+Upcoming milestones planned for Sonora:
+
+- **Library & Settings Backup / Restore:** one-click export and restore of your Sonora database, playlists, play history, enrichments, and audio/DSP settings.
+- **v2.0 Editorial UI Redesign + Simple / Advanced Toggle:** cleaner editorial layout in Light and Dark modes, plus an ultra-minimal Simple Mode for distraction-free listening.
+- **TV / Screen Display Casting:** fullscreen `/display` view (full-bleed artist photography, album cover, live waveform, and synced lyrics) for Chromecast TVs, tablets, and secondary monitors.
+- **Unified Local + Streaming + Plex Library:** seamless merging of local files, Plex Music libraries, YouTube Music, Spotify, and Music Assistant inside your main catalog.
+- **Dynamic Range (DR14) Analysis:** background Crest Factor / DR14 measurement per album across your lossless collection.
+
+---
+
+## Donations
+
+Sonora never charges subscriptions or locks features. If you enjoy it and want to support ongoing development, new DAC support, and improvements:
 
 <!-- DONATIONS:START -->
-- **Ko-fi (Internacional):** https://ko-fi.com/fbarberis
+- **Ko-fi (International):** https://ko-fi.com/fbarberis
 - **Cafecito (Argentina):** https://cafecito.app/sonoraaudio
-- **Mercado Pago (ARS):** Transferencia directa (Alias: `franco.caminantes` · CVU: `0000003100008389811776`)
-- **Crypto (Directo):**
+- **Mercado Pago (ARS):** Direct transfer (Alias: `franco.caminantes` · CVU: `0000003100008389811776`)
+- **Crypto (Direct):**
   - USDT (TRC20): `THyzwAyxY6ZPCZ7VdzCiqTa4Rv2TQG1LVM`
   - BTC: `bc1qk4l4f6mcdcknds5gzamjp824zx80xf0nxus0z8`
 <!-- DONATIONS:END -->
 
 ---
 
-## Descargas (Todas las plataformas)
+## Downloads (All Platforms)
 
-Descargá el ejecutable listo para tu sistema desde [GitHub Releases](https://github.com/fbarberis/sonora/releases/latest) (incluye `SHA256SUMS.txt`):
+Download ready-to-run builds from [GitHub Releases](https://github.com/fbarberis/sonora/releases/latest) (includes `SHA256SUMS.txt`):
 
-| Plataforma | Paquete | Notas |
+| Platform | Package | Notes |
 | :--- | :--- | :--- |
-| **Windows 10/11** | `Sonora Setup .exe` / `.zip` portable | **0-dependencias:** incluye `mpv.exe` y `ffmpeg.exe` |
-| **macOS** | `.dmg` (`arm64` Apple Silicon / `x64` Intel) | Instalador nativo |
-| **Linux** | `.AppImage` y `.deb` | Escritorio Linux |
-| **Android 14+** | `sonora-mobile-android.apk` | USB DAC Bit-Perfect |
+| **Windows 10/11** | `Sonora Setup .exe` / portable `.zip` | **0-dependency:** bundles `mpv.exe` and `ffmpeg.exe` |
+| **macOS** | `.dmg` (`arm64` Apple Silicon / `x64` Intel) | Native installer |
+| **Linux** | `.AppImage` and `.deb` | Linux desktop |
+| **Android 14+** | `sonora-mobile-android.apk` | Bit-perfect USB DAC |
 | **Docker / Raspberry Pi** | `ghcr.io/fbarberis/sonora:latest` | Multi-arch `amd64` + `arm64` |
 
-> **Nota (binarios sin firma paga):** Para mantener Sonora 100% gratuito ($0 de costos fijos), los ejecutables se compilan sin certificados comerciales en GitHub Actions. En **Windows SmartScreen** hacé clic en *Más información → Ejecutar de todas formas*. En **macOS Gatekeeper**, clic derecho → *Abrir* la primera vez (o `xattr -cr /Applications/Sonora.app`).
+> **Note (unsigned binaries):** To keep Sonora 100% free ($0 fixed cost), installers are built in GitHub Actions without commercial code-signing certificates. On **Windows SmartScreen**, click *More info → Run anyway*. On **macOS Gatekeeper**, right-click → *Open* the first time (or run `xattr -cr /Applications/Sonora.app`).
 
 ---
 
-## Licencia
+## License
 
-Distribuido bajo licencia **[GNU GPL v3.0](./LICENSE)** — libre para siempre para uso, estudio, modificación y redistribución.
-
----
-
-## Garantía de Continuidad Perpetua
-
-Tu biblioteca, tus reseñas, créditos, letras y snapshots (`data/sonora.db` y `data/enrichment_snapshot.json`) viven siempre en tu propio disco, **sin DRM ni servidores obligatorios**.
-
-> **Compromiso:** si el proyecto alguna vez se queda sin soporte oficial, será publicado en código abierto con licencia gratuita para uso particular.
+Distributed under the **[GNU GPL v3.0](./LICENSE)** license — free forever to use, study, modify, and redistribute.
 
 ---
 
-## Publicar la página en GitHub Pages
+## Perpetual Continuity Guarantee
 
-1. Subí el repositorio a GitHub.
-2. En **Settings → Pages**, elegí **Source: Deploy from a branch**, **Branch: `main`**, **Folder: `/docs`**.
-3. Tu página quedará publicada gratis en `https://fbarberis.github.io/sonora/`.
+Your library, reviews, credits, lyrics, and snapshots (`data/sonora.db` and `data/enrichment_snapshot.json`) always live on your own disk, **with no DRM and no mandatory servers**.
+
+> **Commitment:** if the project ever loses official maintenance, it remains openly licensed and free for personal use forever.
+
+---
+
+## Publishing the Website on GitHub Pages
+
+1. Push the repository to GitHub.
+2. In **Settings → Pages**, set **Source: Deploy from a branch**, **Branch: `main`**, **Folder: `/docs`**.
+3. Your site will be published for free at `https://fbarberis.github.io/sonora/`.

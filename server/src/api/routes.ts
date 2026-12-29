@@ -1655,6 +1655,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     planned: [
       { id: 'rm-11', title: 'Capa 3 Android USB Audio (UAC1/UAC2 directo)', detail: 'Bypass total de hardware para DACs y versiones de Android anteriores a 14.' },
       { id: 'rm-20', title: 'Análisis dinámico de Rango Dinámico (DR) por álbum', detail: 'Medición automática Crest Factor / DR14 en segundo plano para tu colección lossless.' },
+      { id: 'rm-22', title: 'Library & Settings Backup / Restore', detail: 'One-click export and restore of your Sonora database, playlists, play history, enrichments, and audio/DSP settings.' },
     ],
     shipped: [
       { id: 'rm-4', title: 'Multi-room sincronizado (Agrupación de zonas)', detail: 'Reproducción simultánea entre WASAPI, Sonora Bridge y parlantes de red con ajuste de sincronía (ms).' },
