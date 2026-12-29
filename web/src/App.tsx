@@ -24,6 +24,7 @@ import { TransportBar } from './components/TransportBar';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { TrackDetailModal } from './components/TrackDetailModal';
 import { OnboardingModal } from './components/OnboardingModal';
+import { PromptModalHost, requestPrompt } from './components/PromptModal';
 import { HomeView } from './views/HomeView';
 import { AlbumsView } from './views/AlbumsView';
 import { AlbumDetailView } from './views/AlbumDetailView';
@@ -348,9 +349,13 @@ export const App: React.FC = () => {
                     ))}
                     <button
                       onClick={async () => {
-                        const name = window.prompt('Nombre del nuevo perfil familiar:');
-                        if (!name?.trim()) return;
-                        const created = await apiPost<any>('/api/profiles', { name: name.trim() });
+                        const name = await requestPrompt({
+                          title: 'Nuevo perfil familiar',
+                          placeholder: 'Ej: María, Living, Invitado',
+                          confirmLabel: 'Crear perfil',
+                        });
+                        if (!name) return;
+                        const created = await apiPost<any>('/api/profiles', { name });
                         if (created?.id) {
                           await apiPost('/api/profiles/select', { id: created.id });
                           refreshProfiles();
@@ -405,6 +410,7 @@ export const App: React.FC = () => {
           );
         })}
       </nav>
+      <PromptModalHost />
     </div>
   );
 };

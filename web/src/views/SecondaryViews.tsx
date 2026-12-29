@@ -4,6 +4,7 @@ import { apiGet, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { Track, formatTime } from '../types';
 import { Artwork, FormatBadge } from '../components/Artwork';
+import { requestPrompt } from '../components/PromptModal';
 
 export const TracksView: React.FC = () => {
   const { playAlbumTracks, setTrackDetailId, zones, activeZoneId, zoneControl } = useSonoraStore();
@@ -313,6 +314,7 @@ export const PlaylistsView: React.FC = () => {
   const [showTagTip, setShowTagTip] = useState(false);
   const [spName, setSpName] = useState('');
   const [spRules, setSpRules] = useState<Record<string, any>>({ hires: true });
+  const [plNotice, setPlNotice] = useState('');
   const [facets, setFacets] = useState<{ genres: any[]; decades: any[]; labels: any[]; moods: any[] }>({
     genres: [],
     decades: [],
@@ -346,10 +348,21 @@ export const PlaylistsView: React.FC = () => {
   }, [creatorOpen]);
 
   const createPlaylist = async () => {
-    const name = window.prompt('Nombre de la nueva playlist:');
-    if (!name?.trim()) return;
-    await apiPost('/api/playlists', { name: name.trim() });
-    load();
+    const name = await requestPrompt({
+      title: 'Nueva playlist',
+      placeholder: 'Ej: Favoritos de la noche',
+      confirmLabel: 'Crear playlist',
+    });
+    if (!name) return;
+    try {
+      await apiPost('/api/playlists', { name });
+      setPlNotice(`Playlist "${name}" creada.`);
+      setTimeout(() => setPlNotice(''), 3000);
+      load();
+    } catch {
+      setPlNotice('No se pudo crear (¿ya existe una playlist con ese nombre?).');
+      setTimeout(() => setPlNotice(''), 4000);
+    }
   };
 
   const createSmartPlaylist = async (e: React.FormEvent) => {
@@ -399,6 +412,12 @@ export const PlaylistsView: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {plNotice && (
+        <div className="bg-panel border border-border/60 rounded-xl px-4 py-2.5 text-xs text-primary">
+          {plNotice}
+        </div>
+      )}
 
       {creatorOpen && (
         <form

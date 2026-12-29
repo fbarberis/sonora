@@ -4,6 +4,7 @@ import { apiGet, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { Album } from '../types';
 import { Artwork } from '../components/Artwork';
+import { requestPrompt } from '../components/PromptModal';
 import { useI18n } from '../i18n/useI18n';
 
 export const AlbumsView: React.FC = () => {
@@ -49,16 +50,24 @@ export const AlbumsView: React.FC = () => {
   }, [focus]);
 
   const saveBookmark = async () => {
-    const name = window.prompt('Nombre para este Bookmark de Focus:');
-    if (!name?.trim()) return;
-    await apiPost('/api/bookmarks', { name: name.trim(), filters: focus });
+    const name = await requestPrompt({
+      title: 'Guardar Bookmark de Focus',
+      placeholder: 'Ej: Jazz Hi-Res 70s',
+      confirmLabel: 'Guardar',
+    });
+    if (!name) return;
+    await apiPost('/api/bookmarks', { name, filters: focus });
   };
 
   const saveSmartPlaylist = async () => {
-    const name = window.prompt('Nombre para esta Smart Playlist dinámica:');
-    if (!name?.trim()) return;
-    await apiPost('/api/smart-playlists', { name: name.trim(), rules: focus });
-    window.alert(`Smart Playlist "${name.trim()}" guardada en Playlists.`);
+    const name = await requestPrompt({
+      title: 'Guardar Smart Playlist dinámica',
+      placeholder: 'Ej: Mi Jazz en Hi-Res',
+      confirmLabel: 'Guardar',
+    });
+    if (!name) return;
+    await apiPost('/api/smart-playlists', { name, rules: focus });
+    navigate({ view: 'playlists' });
   };
 
   const clearFocus = () => setFocus({ sort: focus.sort || 'recent' });

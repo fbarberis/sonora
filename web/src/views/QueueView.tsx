@@ -21,6 +21,7 @@ import { useSonoraStore } from '../store';
 import { apiPost } from '../api';
 import { formatTime } from '../types';
 import { Artwork, FormatBadge } from '../components/Artwork';
+import { requestPrompt } from '../components/PromptModal';
 
 export const QueueView: React.FC = () => {
   const {
@@ -54,15 +55,19 @@ export const QueueView: React.FC = () => {
 
   const handleSavePlaylist = async () => {
     if (zone.queue.length === 0) return;
-    const name = window.prompt('Nombre para guardar esta cola como Playlist:');
-    if (!name?.trim()) return;
+    const name = await requestPrompt({
+      title: 'Guardar cola como Playlist',
+      placeholder: 'Ej: Sesión de hoy',
+      confirmLabel: 'Guardar',
+    });
+    if (!name) return;
     try {
       await apiPost('/api/playlists', {
-        name: name.trim(),
+        name,
         description: `Guardada desde Cola / Now Playing (${zone.queue.length} temas)`,
         trackIds: zone.queue.map((t) => t.id),
       });
-      flash(`Playlist "${name.trim()}" guardada (${zone.queue.length} tracks)`);
+      flash(`Playlist "${name}" guardada (${zone.queue.length} tracks)`);
     } catch {
       flash('No se pudo guardar (¿ya existe una playlist con ese nombre?)');
     }
