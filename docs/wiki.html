@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Wiki y FAQs de Sonora: Guía completa paso a paso</title>
+    <meta name="description" content="Wiki y preguntas frecuentes paso a paso para Sonora: instalación, Windows SmartScreen, Signal Path, DAC bit-perfect, YouTube Music, Spotify, Tidal, Android Auto, Tailscale, NAS e IA opcional." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="./index.html"><span class="brand-mark" aria-hidden="true"></span>Sonora</a>
+        <nav class="nav-links" aria-label="Principal">
+          <a href="./index.html">Inicio</a>
+          <a href="./downloads.html">Descargas</a>
+          <a href="./onboarding.html">Guía Visual</a>
+          <a href="./wiki.html">Wiki y FAQs</a>
+        </nav>
+        <div class="nav-actions">
+          <div class="lang-toggle" role="group" aria-label="Language">
+            <button type="button" class="lang-btn" data-lang="es" aria-pressed="true">ES</button>
+            <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+          </div>
+          <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Descargar</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="section">
+        <div class="wrap">
+          <h1 style="font-family: var(--font-display); font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 600; line-height: 1.05; margin: 0 0 12px;" data-i18n="hero.title">Wiki y FAQs paso a paso</h1>
+          <p class="section-lead" data-i18n="hero.lead">Manual claro y sin jerga técnica para instalar, configurar y resolver cualquier duda en Sonora.</p>
+          <div class="tab-strip" style="flex-wrap: wrap; margin-top: 20px;">
+            <a class="tab-btn" href="#instalar">1. Instalación</a>
+            <a class="tab-btn" href="#biblioteca">2. Biblioteca</a>
+            <a class="tab-btn" href="#audio">3. Bit-Perfect y Signal Path</a>
+            <a class="tab-btn" href="#streaming">4. Streaming</a>
+            <a class="tab-btn" href="#remoto">5. Celular, Auto y NAS</a>
+            <a class="tab-btn" href="#ia">6. IA, Idiomas y Backups</a>
+            <a class="tab-btn" href="#faq">7. FAQs y Problemas</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1. Instalación -->
+      <section class="section" id="instalar">
+        <div class="wrap" style="display: grid; gap: 24px;">
+          <h2>1. Instalación paso a paso</h2>
+          <article class="donate-card" style="display: grid; gap: 14px;">
+            <h3>Video 1: Onboarding completo (1 min · 5 idiomas de subtítulos)</h3>
+            <video controls preload="metadata" poster="./assets/onboarding/01_home.png" style="width: 100%; max-width: 820px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg);">
+              <source src="https://github.com/fbarberis/sonora/releases/download/v1.2.0/Sonora_Onboarding_EN_1080p.mp4" type="video/mp4" />
+              <track kind="subtitles" src="./assets/onboarding/subtitles/sonora_onboarding_es.vtt" srclang="es" label="Español" default />
+              <track kind="subtitles" src="./assets/onboarding/subtitles/sonora_onboarding_en.vtt" srclang="en" label="English" />
+              <track kind="subtitles" src="./assets/onboarding/subtitles/sonora_onboarding_pt.vtt" srclang="pt" label="Português" />
+              <track kind="subtitles" src="./assets/onboarding/subtitles/sonora_onboarding_fr.vtt" srclang="fr" label="Français" />
+              <track kind="subtitles" src="./assets/onboarding/subtitles/sonora_onboarding_de.vtt" srclang="de" label="Deutsch" />
+            </video>
+          </article>
+          <div class="donate-grid">
+            <article class="donate-card">
+              <h3>Windows 10 / 11 (Sin comandos)</h3>
+              <ol class="steps-list">
+                <li>Entrá a <a href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer" style="color: var(--lossless); text-decoration: underline;">GitHub Releases</a> y bajá el archivo <code>.exe</code> (ya incluye <code>mpv.exe</code> y <code>ffmpeg.exe</code>).</li>
+                <li>Hacé doble clic para instalar.</li>
+                <li>Si sale el cartel azul <em>“Windows protegió su PC”</em>: tocá <strong>Más información</strong> → <strong>Ejecutar de todas formas</strong>.</li>
+                <li>Al abrir Sonora, seguí el asistente de 5 pasos.</li>
+              </ol>
+            </article>
+            <article class="donate-card">
+              <h3>Mac (macOS)</h3>
+              <ol class="steps-list">
+                <li>Bajá el archivo <code>.dmg</code>: <strong>arm64</strong> (M1, M2, M3, M4) o <strong>x64</strong> (Intel).</li>
+                <li>Abrí el <code>.dmg</code> y arrastrá Sonora a la carpeta <strong>Aplicaciones</strong>.</li>
+                <li>La primera vez hacé <strong>clic derecho → Abrir</strong> y confirmá <strong>Abrir</strong>.</li>
+                <li>Si no sale audio, abrí <em>Terminal</em> (lupa arriba a la derecha), pegá <code>brew install mpv ffmpeg</code> y apretá <strong>Enter</strong>.</li>
+              </ol>
+            </article>
+            <article class="donate-card">
+              <h3>Android e iPhone / iPad</h3>
+              <ol class="steps-list">
+                <li><strong>Android:</strong> bajá <code>sonora-mobile-android.apk</code> desde Releases, tocalo y aceptá <em>Permitir desde esta fuente</em>.</li>
+                <li><strong>iPhone / iPad:</strong> abrí la URL de tu Sonora en <strong>Safari</strong>, tocá <strong>Compartir</strong> y elegí <strong>Agregar a inicio</strong>.</li>
+              </ol>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Biblioteca -->
+      <section class="section" id="biblioteca">
+        <div class="wrap" style="display: grid; gap: 24px;">
+          <h2>2. Biblioteca, Carpetas, Focus y Smart Playlists</h2>
+          <div class="donate-grid">
+            <article class="donate-card">
+              <h3>Agregar tus discos</h3>
+              <ol class="steps-list">
+                <li>Abrí <strong>Settings → Carpetas de música vigiladas</strong>.</li>
+                <li>Pegá la ruta (ej. <code>D:\Musica</code> o <code>H:\Music</code>) y tocá <strong>Agregar</strong>.</li>
+                <li>Hacé clic en <strong>Escanear ahora</strong>. Soporta FLAC, DSD (<code>.dsf/.dff</code>), ALAC, WAV y MP3.</li>
+              </ol>
+            </article>
+            <article class="donate-card">
+              <h3>Créditos vs. Carpetas</h3>
+              <ol class="steps-list">
+                <li>En <strong>Álbumes</strong> o <strong>Créditos y Sellos</strong>, tocá cualquier compositor, productor o sello para ver todo lo relacionado.</li>
+                <li>En <strong>Mi Biblioteca → Carpetas</strong>, navegás tus carpetas reales del disco (ideal para música clásica, box-sets y audiolibros).</li>
+              </ol>
+            </article>
+            <article class="donate-card">
+              <h3>Smart Playlists y Perfiles</h3>
+              <ol class="steps-list">
+                <li>En <strong>Álbumes</strong>, tocá <strong>Focus</strong> y elegí filtros (ej. <em>Hi-Res + 1970s + Rock</em>).</li>
+                <li>Tocá <strong>+ Smart Playlist</strong> para guardarla: se actualiza sola cuando sumás discos.</li>
+                <li>Abajo a la izquierda del menú, tocá tu nombre (<strong>Principal</strong>) para cambiar o crear un perfil familiar.</li>
+              </ol>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Audio -->
+      <section class="section" id="audio">
+        <div class="wrap" style="display: grid; gap: 24px;">
+          <h2>3. Audio Bit-Perfect y lectura del Signal Path</h2>
+          <div class="donate-grid">
+            <article class="donate-card">
+              <h3>Activar Bit-Perfect en Windows</h3>
+              <ol class="steps-list">
+                <li>Tocá el selector de salida de audio abajo a la derecha.</li>
+                <li>Elegí tu DAC USB (ej. <em>FiiO K11 R2R</em> o <em>Traktor Audio 2</em>).</li>
+                <li>Activá la casilla <strong>WASAPI Exclusivo (Bit-Perfect)</strong>.</li>
+                <li>Dejá el volumen digital en <strong>100%</strong> si controlás el volumen desde tu amplificador o DAC.</li>
+              </ol>
+            </article>
+            <article class="donate-card">
+              <h3>Cómo leer los colores del Signal Path</h3>
+              <ol class="steps-list">
+                <li><strong style="color: var(--lossless);">Violeta (Lossless):</strong> entrega idéntica bit a bit hasta tu DAC.</li>
+                <li><strong style="color: var(--enhanced);">Azul (Enhanced):</strong> estás usando DSP/EQ o control de volumen por software.</li>
+                <li><strong style="color: var(--highq);">Turquesa (High Quality):</strong> hay conversión DSD→PCM o resampling por límite físico del DAC.</li>
+                <li><strong style="color: var(--lowq);">Rojo (Low Quality):</strong> fuente comprimida de bajo bitrate.</li>
+              </ol>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Streaming -->
+      <section class="section" id="streaming">
+        <div class="wrap" style="display: grid; gap: 24px;">
+          <h2>4. Cómo añadir servicios de Streaming paso a paso</h2>
+          <article class="donate-card" style="display: grid; gap: 14px;">
+            <h3>Video 2: Añadir YouTube Music, Spotify y Tidal / Multi-room (46 s)</h3>
+            <video controls preload="metadata" poster="./assets/onboarding/06_streaming.png" style="width: 100%; max-width: 820px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg);">
+              <source src="https://github.com/fbarberis/sonora/releases/download/v1.2.0/Sonora_Streaming_Setup_EN_1080p.mp4" type="video/mp4" />
+              <track kind="subtitles" src="./assets/onboarding/subtitles/sonora_streaming_es.vtt" srclang="es" label="Español" default />
+              <track kind="subtitles" src="./assets/onboarding/subtitles/sonora_streaming_en.vtt" srclang="en" label="English" />
+              <track kind="subtitles" src="./assets/onboarding/subtitles/sonora_streaming_pt.vtt" srclang="pt" label="Português" />
+              <track kind="subtitles" src="./assets/onboarding/subtitles/sonora_streaming_fr.vtt" srclang="fr" label="Français" />
+              <track kind="subtitles" src="./assets/onboarding/subtitles/sonora_streaming_de.vtt" srclang="de" label="Deutsch" />
+            </video>
+          </article>
+          <div class="donate-grid">
+            <article class="donate-card">
+              <h3>YouTube Music ($0, sin cuenta)</h3>
+              <ol class="steps-list">
+                <li>Abrí la pestaña <strong>Streaming</strong> en el menú lateral.</li>
+                <li>Dejá seleccionada la opción <strong>YouTube Music Directo</strong>.</li>
+                <li>Escribí el artista o canción y tocá <strong>Buscar</strong>.</li>
+                <li>Tocá play: suena directo por tu DAC con Signal Path completo.</li>
+              </ol>
+            </article>
+            <article class="donate-card">
+              <h3>Spotify (Directo con OAuth)</h3>
+              <ol class="steps-list">
+                <li>Ingresá a <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer" style="color: var(--lossless); text-decoration: underline;">developer.spotify.com/dashboard</a> y creá una app gratuita.</li>
+                <li>En <em>Redirect URIs</em> agregá: <code>http://127.0.0.1:4747/api/streaming/spotify/callback</code>.</li>
+                <li>Copiá tu <strong>Client ID</strong> y pegalo en <strong>Streaming → Spotify (Directo)</strong>.</li>
+                <li>Tocá <strong>Conectar Spotify</strong> y aprobá en el navegador.</li>
+              </ol>
+            </article>
+            <article class="donate-card">
+              <h3>Tidal Hi-Res y Multi-room (Music Assistant)</h3>
+              <ol class="steps-list">
+                <li>Abrí tu servidor de <strong>Music Assistant</strong> (ej. <code>http://192.168.1.50:8095</code>).</li>
+                <li>Tocá tu usuario abajo a la izquierda → <strong>Long-Lived Access Tokens</strong>.</li>
+                <li>Creá un token llamado <code>Sonora</code> y copialo.</li>
+                <li>En Sonora abrí <strong>Settings → Puente Music Assistant</strong>, pegá la URL y el token, y tocá <strong>Guardar y probar</strong>.</li>
+              </ol>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Remoto, Auto y NAS -->
+      <section class="section" id="remoto">
+        <div class="wrap" style="display: grid; gap: 24px;">
+          <h2>5. Celular, Auto, Fuera de casa, Bridge y NAS</h2>
+          <div class="donate-grid">
+            <article class="donate-card">
+              <h3>En tu Wi-Fi (sin escribir IPs)</h3>
+              <ol class="steps-list">
+                <li>Abrí <strong>Sonora Companion</strong> en tu celular Android conectado al mismo Wi-Fi.</li>
+                <li>Tocá el botón <strong>Buscar Sonora en mi Wi-Fi</strong>.</li>
+                <li>La app encuentra tu PC automáticamente (UDP <code>4748</code>) y se conecta en 1 toque.</li>
+              </ol>
+            </article>
+            <article class="donate-card">
+              <h3>Fuera de casa con Tailscale (sin abrir puertos)</h3>
+              <ol class="steps-list">
+                <li>Instalá <strong>Tailscale</strong> (gratis) en tu PC principal y en tu celular con la misma cuenta.</li>
+                <li>Copiá la dirección que empieza con <code>100.</code> de tu PC (también aparece en <strong>Settings → Acceso Remoto</strong>).</li>
+                <li>En la app Android pegá <code>http://100.x.x.x:4747</code>. Listo: escuchás desde cualquier lugar.</li>
+              </ol>
+            </article>
+            <article class="donate-card">
+              <h3>Offline, Android Auto y Bridge</h3>
+              <ol class="steps-list">
+                <li>En cualquier álbum o tema tocá <strong>Descargar</strong>: guarda audio, carátula y letras <code>.lrc</code> sincronizadas para usar sin señal.</li>
+                <li>Conectá el celular al auto y abrí <strong>Sonora</strong> en <strong>Android Auto</strong>.</li>
+                <li>Para otra habitación, usá <strong>Sonora Bridge</strong> o <strong>Sonora Appliance</strong> (<code>http://sonora.local:4747</code>).</li>
+              </ol>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. IA, Idiomas y Backups -->
+      <section class="section" id="ia">
+        <div class="wrap" style="display: grid; gap: 24px;">
+          <h2>6. Metadatos auto-proveídos, Modelos de IA, Idiomas y Backups</h2>
+          <div class="donate-grid">
+            <article class="donate-card">
+              <h3>¿Por qué es gratis y cómo funciona la IA?</h3>
+              <p style="margin: 0; color: var(--text-muted);">Sonora no usa servidores centrales pagos. Los <strong>metadatos son auto-proveídos</strong> desde tus tags locales y bases abiertas (MusicBrainz, Wikipedia, LRCLIB). Para reseñas editoriales y traducción única de la interfaz, <strong>la experiencia depende del modelo que asignes</strong>: <strong>Ollama local ($0)</strong>, <strong>FreeLLMAPI ($0)</strong> o tu propia API key (Gemini, GPT, Grok o Claude).</p>
+            </article>
+            <article class="donate-card">
+              <h3>Traducir Sonora a tu idioma (1 sola vez)</h3>
+              <ol class="steps-list">
+                <li>Abrí <strong>Settings → Idioma / Language</strong>.</li>
+                <li><strong>Español</strong> e <strong>Inglés</strong> son nativos e instantáneos ($0).</li>
+                <li>Para cualquier otro idioma (ej. Português, Français, Italiano, 日本語), tocá <strong>Traducir con IA (1 sola vez)</strong>.</li>
+                <li>La traducción queda guardada en tu SQLite y sincronizada con todos tus dispositivos.</li>
+              </ol>
+            </article>
+            <article class="donate-card">
+              <h3>Backups y recuperación</h3>
+              <ol class="steps-list">
+                <li>Todos tus datos viven en <code>data/sonora.db</code> y <code>data/enrichment_snapshot.json</code>.</li>
+                <li>En <strong>Sistema → Guía rápida</strong> tenés botones para guardar y restaurar tu snapshot en 1 clic.</li>
+              </ol>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. FAQs -->
+      <section class="section" id="faq">
+        <div class="wrap" style="display: grid; gap: 14px;">
+          <h2>7. Preguntas Frecuentes (FAQs)</h2>
+          <details class="donate-card" open>
+            <summary style="cursor: pointer; font-weight: 600; font-size: 1.05rem;">¿Sonora es realmente gratis? ¿Qué pasa si se queda sin soporte?</summary>
+            <p style="color: var(--text-muted); margin: 12px 0 0;">Sí, 100% gratis, sin funciones bloqueadas y bajo licencia <strong>GPL-3.0</strong>. Se sostiene por donaciones voluntarias. Si el proyecto alguna vez queda sin soporte oficial, todo el código permanece abierto con licencia gratuita para uso particular.</p>
+          </details>
+          <details class="donate-card">
+            <summary style="cursor: pointer; font-weight: 600; font-size: 1.05rem;">Windows muestra un cartel azul “Windows protegió su PC”. ¿Es seguro?</summary>
+            <p style="color: var(--text-muted); margin: 12px 0 0;">Sí. Ese aviso aparece porque Sonora no paga un certificado comercial anual (~$300/año). El código es público y cada release incluye <code>SHA256SUMS.txt</code>. Tocá <strong>Más información → Ejecutar de todas formas</strong>.</p>
+          </details>
+          <details class="donate-card">
+            <summary style="cursor: pointer; font-weight: 600; font-size: 1.05rem;">Se escucha con ruido o cortes en mi DAC USB en Windows.</summary>
+            <p style="color: var(--text-muted); margin: 12px 0 0;">Asegurate de estar en <strong>Sonora v1.2.0 o superior</strong> (ya incluye el buffer de hardware WASAPI Exclusivo de 75 ms que elimina underruns). Si el DAC sigue cortando, probá cambiar de puerto USB directo a la placa madre o desactivar temporalmente WASAPI Exclusivo para verificar.</p>
+          </details>
+          <details class="donate-card">
+            <summary style="cursor: pointer; font-weight: 600; font-size: 1.05rem;">Android no encuentra mi PC con “Buscar Sonora en mi Wi-Fi”.</summary>
+            <p style="color: var(--text-muted); margin: 12px 0 0;">Verificá que ambos dispositivos estén en la misma red Wi-Fi (no red de invitados) y permití Sonora en el Firewall de Windows (puerto TCP <code>4747</code> y UDP <code>4748</code>). Si seguís sin verlo, tocá <strong>Cambiar URL del servidor</strong> e ingresá la dirección que aparece en <strong>Settings → Acceso Remoto</strong>.</p>
+          </details>
+          <details class="donate-card">
+            <summary style="cursor: pointer; font-weight: 600; font-size: 1.05rem;">¿Cómo actualizo Sonora sin perder mi biblioteca ni reseñas?</summary>
+            <p style="color: var(--text-muted); margin: 12px 0 0;">Descargá la nueva versión desde <a href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer" style="color: var(--lossless); text-decoration: underline;">GitHub Releases</a> e instalala encima. Tus archivos de base de datos (<code>data/sonora.db</code>) y respaldos no se borran.</p>
+          </details>
+          <details class="donate-card">
+            <summary style="cursor: pointer; font-weight: 600; font-size: 1.05rem;">¿Cómo pido una función nueva o reporto un error?</summary>
+            <p style="color: var(--text-muted); margin: 12px 0 0;">Dentro de Sonora abrí <strong>Sistema → Roadmap y Feedback</strong> para votar pedidos o enviar el tuyo, o abrí un issue en <a href="https://github.com/fbarberis/sonora/issues/new" target="_blank" rel="noreferrer" style="color: var(--lossless); text-decoration: underline;">GitHub Issues</a>.</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap footer">
+      <span>Sonora Audio Project</span>
+      <span>GPL-3.0 · Gratuito, local-first y sostenido por la comunidad.</span>
+    </footer>
+
+    <script>
+      const WIKI_I18N = {
+        es: {
+          'hero.title': 'Wiki y FAQs paso a paso',
+          'hero.lead': 'Manual claro y sin jerga técnica para instalar, configurar y resolver cualquier duda en Sonora.',
+        },
+        en: {
+          'hero.title': 'Step-by-Step Wiki & FAQs',
+          'hero.lead': 'Clear, jargon-free manual to install, configure, and troubleshoot everything in Sonora.',
+        },
+      };
+      const applyLang = (lang) => {
+        const d = WIKI_I18N[lang] || WIKI_I18N.es;
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const v = d[el.getAttribute('data-i18n')];
+          if (v) el.textContent = v;
+        });
+        document.querySelectorAll('.lang-btn').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+        });
+      };
+      document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => applyLang(b.dataset.lang)));
+    </script>
+  </body>
+</html>

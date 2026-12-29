@@ -60,6 +60,24 @@ export const GuideView: React.FC = () => {
             'Todo lo que necesitás para escuchar en calidad real bit-perfect, explorar tu biblioteca como una revista y conectar tus dispositivos sin complicaciones.'
           )}
         </p>
+        <div className="pt-2 flex flex-wrap gap-2">
+          <a
+            href="https://fbarberis.github.io/sonora/wiki.html"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold"
+          >
+            <BookOpen className="w-3.5 h-3.5" /> Abrir Wiki y FAQs completas
+          </a>
+          <a
+            href="https://fbarberis.github.io/sonora/onboarding.html"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-card hover:bg-elevated border border-border text-xs font-medium"
+          >
+            Ver videos tutoriales (5 idiomas)
+          </a>
+        </div>
       </div>
 
       {/* Quick actions */}

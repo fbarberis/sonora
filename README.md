@@ -4,7 +4,7 @@
 
 > *La experiencia editorial y bit-perfect de los grandes gestores audiófilos. Tu música, tu hardware, sin suscripciones ni licencias de $830.*
 
-[Página de presentación (GitHub Pages)](https://fbarberis.github.io/sonora/) · [Guía rápida dentro de la app](#onboarding-en-3-minutos) · [Apoyar con una donación](#donaciones)
+[Página de presentación (GitHub Pages)](https://fbarberis.github.io/sonora/) · [Wiki y FAQs paso a paso](https://fbarberis.github.io/sonora/wiki.html) · [Guía Visual + Videos](https://fbarberis.github.io/sonora/onboarding.html) · [Apoyar con una donación](#donaciones)
 
 ---
 
