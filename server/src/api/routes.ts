@@ -1599,20 +1599,29 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   const GITHUB_REPO = 'https://github.com/fbarberis/sonora';
   const OFFICIAL_ROADMAP = {
     workingOn: [
-      { id: 'rm-1', title: 'Instructivo de onboarding a prueba de balas', detail: 'Guía visual paso a paso con capturas reales para PC, Android USB-C y Raspberry Pi.' },
-      { id: 'rm-2', title: 'Multi-room sincronizado (Agrupación de zonas)', detail: 'Reproducción simultánea entre WASAPI, Sonora Bridge y Chromecast.' },
-      { id: 'rm-3', title: 'Capa 3 Android USB Audio (UAC1/UAC2 directo)', detail: 'Bypass total para DACs y versiones de Android anteriores a 14.' },
+      { id: 'rm-1', title: 'Navegación por carpetas reales (Folder Browsing)', detail: 'Vista directa de tus carpetas y archivos del disco para música clásica, box-sets sin tags y audiolibros.' },
+      { id: 'rm-2', title: 'Auto-descubrimiento en red local (sonora.local / mDNS)', detail: 'Android y Sonora Bridge encuentran tu Core automáticamente, sin escribir direcciones IP.' },
+      { id: 'rm-3', title: 'Instructivo visual de onboarding a prueba de balas', detail: 'Guía visual paso a paso pensada para audiófilos sin experiencia técnica en Windows, Mac, Android y Raspberry Pi.' },
+      { id: 'rm-4', title: 'Multi-room sincronizado (Agrupación de zonas)', detail: 'Reproducción simultánea entre WASAPI, Sonora Bridge y parlantes de red.' },
     ],
     planned: [
-      { id: 'rm-4', title: 'Modo Android TV y Apple TV', detail: 'Navegación con control remoto (D-pad) y pantalla Now Playing para TV.' },
-      { id: 'rm-5', title: 'Instalador 1-clic Windows (.exe) y macOS (.dmg)', detail: 'Empaquetado firmado con actualizaciones automáticas.' },
-      { id: 'rm-6', title: 'Tarjeta compartible de Signal Path', detail: 'Genera una imagen editorial limpia para compartir tu cadena Hi-Fi.' },
+      { id: 'rm-5', title: 'Playlists Inteligentes (Smart Playlists)', detail: 'Convertí cualquier combinación de filtros de Focus en una playlist viva que se actualiza sola al sumar discos.' },
+      { id: 'rm-6', title: 'Perfiles familiares independientes (Multi-User)', detail: 'Favoritos, historial, colas y cuentas de streaming separadas para cada integrante del hogar.' },
+      { id: 'rm-7', title: 'Letras sincronizadas 100% offline', detail: 'Guardá las letras .lrc cacheadas junto con tus álbumes descargados para leerlas sin internet.' },
+      { id: 'rm-8', title: 'Android Auto + descarga de álbumes en 1 toque', detail: 'Control seguro desde la pantalla del auto y modo viaje sin señal.' },
+      { id: 'rm-9', title: 'Sonora Appliance (Mini PC / Raspberry Pi dedicada)', detail: 'Script 1-línea para convertir cualquier mini PC o RPi 5 en servidor audiófilo headless (http://sonora.local).' },
+      { id: 'rm-10', title: 'Plantillas 1-clic para NAS (Synology, QNAP, TrueNAS, Unraid)', detail: 'Guías y stacks listos para correr Sonora Core 24/7 en tu NAS.' },
+      { id: 'rm-11', title: 'Capa 3 Android USB Audio (UAC1/UAC2 directo)', detail: 'Bypass total de hardware para DACs y versiones de Android anteriores a 14.' },
+      { id: 'rm-12', title: 'Editor integrado de tags, carátulas y exportación .m3u/CSV', detail: 'Corregí metadatos locales y exportá tus playlists sin depender de programas externos.' },
+      { id: 'rm-13', title: 'Modo Android TV / Apple TV + Tarjeta compartible de Signal Path', detail: 'Navegación con control remoto para TV y tarjeta visual de tu cadena Hi-Fi.' },
     ],
     shipped: [
-      { id: 'rm-7', title: 'Grafo cruzado de metadatos y sellos', detail: 'Compositores, productores, músicos, estudios, obras y limpieza automática.' },
-      { id: 'rm-8', title: 'Signal Path veraz con telemetría en vivo', detail: 'Lee audio-params y audio-out-params reales desde mpv / WASAPI.' },
-      { id: 'rm-9', title: 'Android 14+ Bit-Perfect USB DAC', detail: 'MIXER_BEHAVIOR_BIT_PERFECT + MediaSession en segundo plano.' },
-      { id: 'rm-10', title: 'Letras reactivas a 60 FPS', detail: 'Barrido karaoke impulsado por el waveform real del tema.' },
+      { id: 'rm-14', title: 'Instaladores multiplataforma + Windows 0-dependencias', detail: 'Ejecutables para Windows (con mpv/ffmpeg), macOS, Linux, Android APK y Docker multi-arch.' },
+      { id: 'rm-15', title: 'Multilenguaje + traducción única con LLM', detail: 'Español e Inglés nativos + traducción cacheada en SQLite para cualquier idioma.' },
+      { id: 'rm-16', title: 'Grafo cruzado de metadatos y sellos', detail: 'Compositores, productores, músicos, estudios, obras y limpieza automática.' },
+      { id: 'rm-17', title: 'Signal Path veraz con telemetría en vivo', detail: 'Lee audio-params y audio-out-params reales desde mpv / WASAPI.' },
+      { id: 'rm-18', title: 'Android 14+ Bit-Perfect USB DAC', detail: 'MIXER_BEHAVIOR_BIT_PERFECT + MediaSession en segundo plano.' },
+      { id: 'rm-19', title: 'Letras reactivas a 60 FPS', detail: 'Barrido karaoke impulsado por el waveform real del tema.' },
     ],
   };
 
