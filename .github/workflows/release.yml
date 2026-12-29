@@ -69,7 +69,7 @@ jobs:
           Write-Host "Downloading ffmpeg essentials..."
           Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "$env:TEMP\ffmpeg.zip" -UseBasicParsing
           Expand-Archive -Path "$env:TEMP\ffmpeg.zip" -DestinationPath "$env:TEMP\ffmpeg_ext" -Force
-          Get-ChildItem "$env:TEMP\ffmpeg_ext" -Recurse -Include ffmpeg.exe, ffprobe.exe | ForEach-Object {
+          Get-ChildItem "$env:TEMP\ffmpeg_ext" -Recurse -Filter ffmpeg.exe | Select-Object -First 1 | ForEach-Object {
             Copy-Item $_.FullName desktop/resources-stage/bin/ -Force
           }
 
@@ -117,7 +117,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - name: Accept preinstalled Android SDK licenses
+        run: |
+          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          fi
 
       - uses: gradle/actions/setup-gradle@v4
         with:

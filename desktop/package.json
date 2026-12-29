@@ -1,6 +1,8 @@
 {
   "name": "@sonora/desktop",
   "version": "1.0.0",
+  "description": "Sonora Hi-Fi editorial & bit-perfect music library",
+  "author": "fbarberis",
   "private": true,
   "main": "dist/main.js",
   "scripts": {
@@ -10,13 +12,14 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "electron": "^35.2.0",
+    "electron": "35.2.0",
     "electron-builder": "^25.1.8",
     "typescript": "^5.7.2"
   },
   "build": {
     "appId": "app.sonora.desktop",
     "productName": "Sonora",
+    "electronVersion": "35.2.0",
     "directories": {
       "output": "../dist-release"
     },
