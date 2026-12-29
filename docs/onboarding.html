@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sonora Visual Onboarding Guide (Step by Step)</title>
+    <meta name="description" content="Illustrated step-by-step onboarding guide for Sonora with real screenshots, designed for effortless setup on Windows, Mac, Linux, Android, and Raspberry Pi." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="./index.html"><span class="brand-mark" aria-hidden="true"></span>Sonora</a>
+        <nav class="nav-links" aria-label="Main">
+          <a href="./index.html">Overview</a>
+          <a href="./downloads.html">Downloads</a>
+          <a href="#steps">Guide</a>
+          <a href="./index.html#donaciones">Donations</a>
+        </nav>
+        <div class="nav-actions">
+          <div class="lang-toggle" role="group" aria-label="Language">
+            <button type="button" class="lang-btn" data-lang="en" aria-pressed="true">EN</button>
+            <button type="button" class="lang-btn" data-lang="es" aria-pressed="false">ES</button>
+          </div>
+          <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer" data-i18n="cta">Download</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="section">
+        <div class="wrap">
+          <h1 style="font-family: var(--font-display); font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 600; line-height: 1.05; margin: 0 0 12px;" data-i18n="hero.title">Visual Onboarding Guide</h1>
+          <p class="section-lead" data-i18n="hero.lead">Step-by-step setup using real screenshots. No coding required on Windows, Mac, or Android.</p>
+        </div>
+      </section>
+
+      <section class="section" id="steps">
+        <div class="wrap" style="display: grid; gap: 48px;">
+          <article class="donate-card" style="display: grid; gap: 16px;">
+            <h2 style="font-family: var(--font-display); font-size: 2rem; margin: 0;" data-i18n="s1.title">1. Open Sonora and meet your library</h2>
+            <p class="section-lead" style="margin: 0;" data-i18n="s1.desc">Point Sonora to your music folder (FLAC, DSD, MP3, WAV, ALAC). Covers, bios, credits, and daily mixes appear automatically.</p>
+            <img src="./assets/onboarding/01_home.png" alt="Sonora Home Library view" style="width: 100%; border-radius: 12px; border: 1px solid var(--border);" />
+          </article>
+
+          <article class="donate-card" style="display: grid; gap: 16px;">
+            <h2 style="font-family: var(--font-display); font-size: 2rem; margin: 0;" data-i18n="s2.title">2. Browse Albums with Focus &amp; Smart Playlists</h2>
+            <p class="section-lead" style="margin: 0;" data-i18n="s2.desc">Filter by Hi-Res, DSD, decade, genre, or record label. Save any filter combination as a live Smart Playlist.</p>
+            <img src="./assets/onboarding/02_albums.png" alt="Sonora Albums grid view" style="width: 100%; border-radius: 12px; border: 1px solid var(--border);" />
+          </article>
+
+          <article class="donate-card" style="display: grid; gap: 16px;">
+            <h2 style="font-family: var(--font-display); font-size: 2rem; margin: 0;" data-i18n="s3.title">3. Cross-linked Credits &amp; Album Detail</h2>
+            <p class="section-lead" style="margin: 0;" data-i18n="s3.desc">Click any composer, producer, musician, or record label to discover everything connected in your collection.</p>
+            <img src="./assets/onboarding/03_album_detail.png" alt="Sonora Album Detail view" style="width: 100%; border-radius: 12px; border: 1px solid var(--border);" />
+          </article>
+
+          <article class="donate-card" style="display: grid; gap: 16px;">
+            <h2 style="font-family: var(--font-display); font-size: 2rem; margin: 0;" data-i18n="s4.title">4. Browse your exact disk hierarchy (Folders)</h2>
+            <p class="section-lead" style="margin: 0;" data-i18n="s4.desc">Ideal for classical box sets, audiobooks, or un-tagged rips. Click Play folder to listen immediately.</p>
+            <img src="./assets/onboarding/04_folders.png" alt="Sonora Folders browsing view" style="width: 100%; border-radius: 12px; border: 1px solid var(--border);" />
+          </article>
+
+          <article class="donate-card" style="display: grid; gap: 16px;">
+            <h2 style="font-family: var(--font-display); font-size: 2rem; margin: 0;" data-i18n="s5.title">5. Choose your Language &amp; AI model</h2>
+            <p class="section-lead" style="margin: 0;" data-i18n="s5.desc">English and Spanish are built in ($0). Any other language translates once with your configured LLM and stays cached forever.</p>
+            <img src="./assets/onboarding/05_settings.png" alt="Sonora Settings Language view" style="width: 100%; border-radius: 12px; border: 1px solid var(--border);" />
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap footer">
+      <span>Sonora Audio Project</span>
+      <span>GPL-3.0 · Free, local-first, and community-supported.</span>
+    </footer>
+
+    <script>
+      const I18N = {
+        en: {
+          cta: 'Download',
+          'hero.title': 'Visual Onboarding Guide',
+          'hero.lead': 'Step-by-step setup using real screenshots. No coding required on Windows, Mac, or Android.',
+          's1.title': '1. Open Sonora and meet your library',
+          's1.desc': 'Point Sonora to your music folder (FLAC, DSD, MP3, WAV, ALAC). Covers, bios, credits, and daily mixes appear automatically.',
+          's2.title': '2. Browse Albums with Focus & Smart Playlists',
+          's2.desc': 'Filter by Hi-Res, DSD, decade, genre, or record label. Save any filter combination as a live Smart Playlist.',
+          's3.title': '3. Cross-linked Credits & Album Detail',
+          's3.desc': 'Click any composer, producer, musician, or record label to discover everything connected in your collection.',
+          's4.title': '4. Browse your exact disk hierarchy (Folders)',
+          's4.desc': 'Ideal for classical box sets, audiobooks, or un-tagged rips. Click Play folder to listen immediately.',
+          's5.title': '5. Choose your Language & AI model',
+          's5.desc': 'English and Spanish are built in ($0). Any other language translates once with your configured LLM and stays cached forever.',
+        },
+        es: {
+          cta: 'Descargar',
+          'hero.title': 'Guía Visual de Onboarding',
+          'hero.lead': 'Configuración paso a paso con capturas reales. Sin escribir comandos en Windows, Mac ni Android.',
+          's1.title': '1. Abrí Sonora y conocé tu biblioteca',
+          's1.desc': 'Indicá tu carpeta de música (FLAC, DSD, MP3, WAV, ALAC). Carátulas, biografías, créditos y mixes diarios aparecen solos.',
+          's2.title': '2. Explorá Álbumes con Focus y Smart Playlists',
+          's2.desc': 'Filtrá por Hi-Res, DSD, década, género o sello. Guardá cualquier filtro como una Smart Playlist viva.',
+          's3.title': '3. Créditos cruzados y detalle de álbum',
+          's3.desc': 'Hacé clic en cualquier compositor, productor, músico o sello para descubrir todo lo conectado en tu colección.',
+          's4.title': '4. Navegá tus carpetas reales del disco (Carpetas)',
+          's4.desc': 'Ideal para música clásica, box-sets o audiolibros. Tocá Reproducir carpeta para escuchar al instante.',
+          's5.title': '5. Elegí tu idioma y modelo de IA',
+          's5.desc': 'Inglés y Español son nativos ($0). Cualquier otro idioma se traduce una sola vez con tu LLM y queda guardado para siempre.',
+        },
+      };
+
+      const applyLang = (lang) => {
+        const d = I18N[lang] || I18N.en;
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const v = d[el.getAttribute('data-i18n')];
+          if (v) el.textContent = v;
+        });
+        document.querySelectorAll('.lang-btn').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+        });
+      };
+      document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => applyLang(b.dataset.lang)));
+    </script>
+  </body>
+</html>
