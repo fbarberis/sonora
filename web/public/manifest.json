@@ -1,0 +1,18 @@
+{
+  "name": "Sonora — Hi-Fi Companion",
+  "short_name": "Sonora",
+  "description": "Control remoto, streaming y descargas offline de tu biblioteca Sonora",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#181818",
+  "theme_color": "#181818",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

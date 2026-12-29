@@ -1,0 +1,1834 @@
+import { FastifyInstance } from 'fastify';
+import fs from 'node:fs';
+import { spawn } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import { getDb, getSetting, setSetting, rebuildFtsIndex, ARTWORK_DIR } from '../db/index.js';
+import { runLibraryScan, getScanProgress } from '../library/scanner.js';
+import { getAnalysisProgress, enqueueMissingAnalysis, enqueueTrackAnalysis } from '../library/analyzer.js';
+import { BUILTIN_AUTOEQ_PRESETS, parseAutoEqTxt } from '../audio/autoeqPresets.js';
+import { buildLavfiFilterChain, computeFrequencyResponse } from '../audio/dspEngine.js';
+import { ZoneManager } from '../zones/zoneManager.js';
+import { enrichAlbum, enrichArtist, fetchTrackLyrics, cleanSpamCredits } from '../metadata/enricher.js';
+import { emitMetadataUpdated } from '../metadata/metadataEvents.js';
+import {
+  listLanguages,
+  getLanguageBundle,
+  translateLanguageOnce,
+  selectActiveLanguage,
+  deleteCachedLanguage,
+} from '../i18n/translations.js';
+import { saveEnrichmentSnapshot, restoreEnrichmentSnapshot } from '../metadata/enrichmentBackup.js';
+import { saveTrackLyrics } from '../metadata/lyricsService.js';
+import { startBatchEnrichment, stopBatchEnrichment, getBatchEnrichStatus } from '../metadata/batchEnricher.js';
+import { fetchAllMissingCovers, fetchAllMissingArtistImages } from '../metadata/coverFetcher.js';
+import { AI_PROVIDERS, generateAlbumEditorialReview, testLlmConnection } from '../metadata/aiEditorial.js';
+import {
+  getDirectStreamingStatus,
+  ytSearch,
+  ytResolveStreamUrl,
+  saveSpotifyClientId,
+  getSpotifyAuthUrl,
+  handleSpotifyCallback,
+  spotifySearch,
+  spotifyUserPlaylists,
+} from '../integrations/directStreaming.js';
+import { applyRadioFeedback, generateDailyMixes, pickNextRadioTrack } from '../radio/roonRadio.js';
+import {
+  getAlbumRecommendations,
+  getArtistRecommendations,
+  getTrackRecommendations,
+  getHomeRecommendations,
+} from '../radio/recommendations.js';
+import { normalizeGenres } from '../library/genreNormalizer.js';
+import {
+  getMaStatus,
+  saveMaConfig,
+  maSearch,
+  maLibraryItems,
+  maAlbumTracks,
+  maPlaylistTracks,
+  maListPlayers,
+  maPlayMedia,
+  maPlayerCmd,
+  fetchMaImage,
+} from '../integrations/musicAssistant.js';
+import { sendspinBridge, SENDSPIN_CLIENT_ID } from '../integrations/sendspinBridge.js';
+
+function getNetworkUrls(port: number) {
+  const urls: Array<{ label: string; url: string }> = [{ label: 'Localhost', url: `http://127.0.0.1:${port}` }];
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal) {
+        if (net.address.startsWith('100.')) {
+          urls.push({ label: `Tailscale (${name})`, url: `http://${net.address}:${port}` });
+        } else {
+          urls.push({ label: `LAN (${name})`, url: `http://${net.address}:${port}` });
+        }
+      }
+    }
+  }
+  return urls;
+}
+
+function getMimeType(filePath: string): string {
+  const ext = path.extname(filePath).toLowerCase();
+  switch (ext) {
+    case '.flac': return 'audio/flac';
+    case '.mp3': return 'audio/mpeg';
+    case '.wav': return 'audio/wav';
+    case '.m4a':
+    case '.alac': return 'audio/mp4';
+    case '.ogg': return 'audio/ogg';
+    case '.opus': return 'audio/opus';
+    case '.aiff':
+    case '.aif': return 'audio/aiff';
+    default: return 'application/octet-stream';
+  }
+}
+
+export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager, port: number) {
+  // Health
+  app.get('/api/health', async () => ({
+    status: 'ok',
+    name: 'Sonora Core',
+    version: '1.0.0',
+    networkUrls: getNetworkUrls(port),
+    scan: getScanProgress(),
+    analysis: getAnalysisProgress(),
+  }));
+
+  // Library stats
+  app.get('/api/library/stats', async () => {
+    const db = getDb();
+    const albums = (db.prepare('SELECT COUNT(*) as c FROM albums').get() as any).c;
+    const artists = (db.prepare('SELECT COUNT(*) as c FROM artists').get() as any).c;
+    const tracks = (db.prepare('SELECT COUNT(*) as c FROM tracks').get() as any).c;
+    const totalHours = (db.prepare('SELECT COALESCE(SUM(duration_sec), 0) / 3600.0 as h FROM tracks').get() as any).h;
+    const hiresAlbums = (db.prepare('SELECT COUNT(*) as c FROM albums WHERE is_hires = 1').get() as any).c;
+    const dsdAlbums = (db.prepare('SELECT COUNT(*) as c FROM albums WHERE is_dsd = 1').get() as any).c;
+    const losslessTracks = (db.prepare('SELECT COUNT(*) as c FROM tracks WHERE is_lossless = 1').get() as any).c;
+    const unsupportedIso = (db.prepare('SELECT COUNT(*) as c FROM unsupported_files').get() as any).c;
+    const folders = db.prepare('SELECT * FROM watched_folders ORDER BY id').all();
+    const withReview = (db.prepare('SELECT COUNT(*) as c FROM albums WHERE review_es IS NOT NULL').get() as any).c;
+    const withBio = (db.prepare('SELECT COUNT(*) as c FROM artists WHERE bio_es IS NOT NULL OR bio_en IS NOT NULL').get() as any).c;
+    const withArtistImg = (db.prepare('SELECT COUNT(*) as c FROM artists WHERE image_path IS NOT NULL').get() as any).c;
+    const withLyrics = (db.prepare('SELECT COUNT(*) as c FROM tracks WHERE lyrics_lrc IS NOT NULL OR lyrics_plain IS NOT NULL').get() as any).c;
+    const creditsCount = (db.prepare('SELECT COUNT(*) as c FROM credits').get() as any).c;
+    return {
+      albums,
+      artists,
+      tracks,
+      totalHours: Number(totalHours.toFixed(1)),
+      hiresAlbums,
+      dsdAlbums,
+      losslessTracks,
+      unsupportedIso,
+      folders,
+      metadataCoverage: {
+        albumsWithReview: withReview,
+        artistsWithBio: withBio,
+        artistsWithImage: withArtistImg,
+        tracksWithLyrics: withLyrics,
+        creditsCount,
+      },
+      scan: getScanProgress(),
+      analysis: getAnalysisProgress(),
+      enrichment: getBatchEnrichStatus(),
+    };
+  });
+
+  // Trigger scan
+  app.post('/api/library/scan', async (req) => {
+    const body = (req.body as any) || {};
+    const maxFiles = typeof body.maxFiles === 'number' ? body.maxFiles : undefined;
+    // Start async so UI doesn't block
+    runLibraryScan(undefined, maxFiles)
+      .then(() => {
+        if (getSetting('auto_analyze', 'true') === 'true') {
+          enqueueMissingAnalysis(250);
+        }
+      })
+      .catch(() => {});
+    return { started: true, scan: getScanProgress() };
+  });
+
+  app.post('/api/library/analyze', async (req) => {
+    const body = (req.body as any) || {};
+    enqueueMissingAnalysis(body.limit || 200);
+    return { started: true, analysis: getAnalysisProgress() };
+  });
+
+  app.get('/api/library/unsupported', async () => {
+    const db = getDb();
+    return db.prepare('SELECT * FROM unsupported_files ORDER BY file_path').all();
+  });
+
+  // Watched folders management
+  app.post('/api/library/folders', async (req) => {
+    const { path: folderPath } = req.body as { path: string };
+    if (!folderPath) return { error: 'Path required' };
+    const db = getDb();
+    db.prepare('INSERT OR IGNORE INTO watched_folders (path, enabled) VALUES (?, 1)').run(folderPath);
+    return db.prepare('SELECT * FROM watched_folders ORDER BY id').all();
+  });
+
+  app.delete('/api/library/folders/:id', async (req) => {
+    const { id } = req.params as { id: string };
+    const db = getDb();
+    db.prepare('DELETE FROM watched_folders WHERE id = ?').run(Number(id));
+    return { ok: true };
+  });
+
+  // Albums + Focus filters
+  app.get('/api/albums', async (req) => {
+    const q = req.query as Record<string, string>;
+    const db = getDb();
+    const where: string[] = [];
+    const params: any[] = [];
+
+    if (q.format) {
+      where.push('UPPER(a.primary_codec) LIKE ?');
+      params.push(`%${q.format.toUpperCase()}%`);
+    }
+    if (q.hires === '1') where.push('a.is_hires = 1');
+    if (q.dsd === '1') where.push('a.is_dsd = 1');
+    if (q.lossless === '1') where.push('a.is_lossless = 1');
+    if (q.favorite === '1') where.push('a.is_favorite = 1');
+    if (q.unplayed === '1') where.push('a.play_count = 0');
+    if (q.decade) {
+      const start = parseInt(q.decade, 10);
+      if (start >= 1900 && start <= 2030) {
+        where.push('a.year >= ? AND a.year <= ?');
+        params.push(start, start + 9);
+      }
+    }
+    if (q.genre) {
+      where.push(
+        'EXISTS (SELECT 1 FROM album_genres ag JOIN genres g ON g.id = ag.genre_id WHERE ag.album_id = a.id AND g.name = ?)'
+      );
+      params.push(q.genre);
+    }
+    if (q.label) {
+      where.push('LOWER(a.label) = LOWER(?)');
+      params.push(q.label);
+    }
+    if (q.mood) {
+      where.push('LOWER(COALESCE(a.moods_json, \'\')) LIKE ?');
+      params.push(`%${q.mood.toLowerCase()}%`);
+    }
+    if (q.studio) {
+      where.push('LOWER(COALESCE(a.recording_studio, \'\')) LIKE ?');
+      params.push(`%${q.studio.toLowerCase()}%`);
+    }
+    if (q.creditPerson) {
+      where.push('EXISTS (SELECT 1 FROM credits c WHERE c.album_id = a.id AND LOWER(c.person_name) = LOWER(?))');
+      params.push(q.creditPerson);
+    }
+    if (q.search) {
+      where.push('(a.title LIKE ? OR a.album_artist LIKE ?)');
+      params.push(`%${q.search}%`, `%${q.search}%`);
+    }
+
+    let orderBy = 'a.added_at DESC';
+    switch (q.sort) {
+      case 'artist': orderBy = 'a.album_artist ASC, a.year ASC'; break;
+      case 'title': orderBy = 'a.title ASC'; break;
+      case 'year_desc': orderBy = 'COALESCE(a.year, 0) DESC, a.title ASC'; break;
+      case 'year_asc': orderBy = 'COALESCE(a.year, 9999) ASC, a.title ASC'; break;
+      case 'plays': orderBy = 'a.play_count DESC, a.title ASC'; break;
+      case 'recent_played': orderBy = 'COALESCE(a.last_played_at, "") DESC'; break;
+    }
+
+    const limit = Math.min(500, Math.max(1, parseInt(q.limit || '120', 10)));
+    const offset = Math.max(0, parseInt(q.offset || '0', 10));
+    const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+
+    const rows = db
+      .prepare(
+        `SELECT a.*,
+                (SELECT GROUP_CONCAT(g.name, ', ') FROM album_genres ag JOIN genres g ON g.id = ag.genre_id WHERE ag.album_id = a.id) as genres
+         FROM albums a
+         ${whereSql}
+         ORDER BY ${orderBy}
+         LIMIT ? OFFSET ?`
+      )
+      .all(...params, limit, offset);
+
+    const total = (db.prepare(`SELECT COUNT(*) as c FROM albums a ${whereSql}`).get(...params) as any).c;
+    return { items: rows, total };
+  });
+
+  // Album detail (tracks + grouped credits + similar)
+  app.get('/api/albums/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const albumId = Number(id);
+    const db = getDb();
+    const album = db
+      .prepare(
+        `SELECT a.*, ar.bio_es as artist_bio_es, ar.image_path as artist_image_path,
+                (SELECT GROUP_CONCAT(g.name, ', ') FROM album_genres ag JOIN genres g ON g.id = ag.genre_id WHERE ag.album_id = a.id) as genres
+         FROM albums a
+         LEFT JOIN artists ar ON ar.id = a.artist_id
+         WHERE a.id = ?`
+      )
+      .get(albumId) as any;
+
+    if (!album) return reply.code(404).send({ error: 'Album not found' });
+
+    const tracks = db
+      .prepare('SELECT * FROM tracks WHERE album_id = ? ORDER BY disc_number ASC, track_number ASC, title ASC')
+      .all(albumId);
+
+    const rawCredits = db
+      .prepare(
+        `SELECT MIN(id) as id, person_name, role_name, role_category, source, COUNT(*) as appearances
+         FROM credits WHERE album_id = ?
+         GROUP BY person_name, role_name, role_category
+         ORDER BY role_category, role_name, person_name`
+      )
+      .all(albumId) as any[];
+
+    const creditsByCategory: Record<string, any[]> = {
+      Performer: [],
+      Composer: [],
+      Production: [],
+      Ensemble: [],
+      Conductor: [],
+    };
+    for (const cr of rawCredits) {
+      if (!creditsByCategory[cr.role_category]) creditsByCategory[cr.role_category] = [];
+      creditsByCategory[cr.role_category].push(cr);
+    }
+
+    const trackCreditRows = db
+      .prepare(
+        `SELECT track_id, person_name, role_name, role_category
+         FROM credits
+         WHERE album_id = ? AND track_id IS NOT NULL
+         ORDER BY CASE role_category WHEN 'Composer' THEN 1 WHEN 'Production' THEN 2 WHEN 'Conductor' THEN 3 WHEN 'Performer' THEN 4 ELSE 5 END, person_name`
+      )
+      .all(albumId) as Array<{ track_id: number; person_name: string; role_name: string; role_category: string }>;
+    const trackCredits: Record<number, Array<{ person_name: string; role_name: string; role_category: string }>> = {};
+    for (const row of trackCreditRows) {
+      if (!trackCredits[row.track_id]) trackCredits[row.track_id] = [];
+      const exists = trackCredits[row.track_id].some(
+        (c) => c.person_name === row.person_name && c.role_name === row.role_name
+      );
+      if (!exists) {
+        trackCredits[row.track_id].push({
+          person_name: row.person_name,
+          role_name: row.role_name,
+          role_category: row.role_category,
+        });
+      }
+    }
+
+    const similar = getAlbumRecommendations(albumId, 6);
+
+    // Non-blocking auto-enrich if not enriched yet
+    if (!album.enriched_at && getSetting('auto_enrich', 'true') === 'true') {
+      setImmediate(() => {
+        enrichAlbum(albumId).catch(() => {});
+      });
+    }
+
+    return { album, tracks, creditsByCategory, trackCredits, similar };
+  });
+
+  app.post('/api/albums/:id/credits', async (req, reply) => {
+    const albumId = Number((req.params as any).id);
+    const body = (req.body as {
+      person_name?: string;
+      role_name?: string;
+      role_category?: string;
+      track_id?: number | null;
+    }) || {};
+    const personName = String(body.person_name || '').trim();
+    const roleName = String(body.role_name || '').trim();
+    const allowedCats = new Set(['Performer', 'Composer', 'Production', 'Ensemble', 'Conductor']);
+    const roleCategory = allowedCats.has(String(body.role_category || '')) ? String(body.role_category) : 'Performer';
+    if (!personName || !roleName) return reply.code(400).send({ error: 'person_name and role_name required' });
+
+    const db = getDb();
+    const exists = db.prepare('SELECT id FROM albums WHERE id = ?').get(albumId);
+    if (!exists) return reply.code(404).send({ error: 'Album not found' });
+
+    const info = db
+      .prepare(
+        `INSERT OR IGNORE INTO credits (album_id, track_id, person_name, role_name, role_category, source)
+         VALUES (?, ?, ?, ?, ?, 'manual')`
+      )
+      .run(albumId, body.track_id ? Number(body.track_id) : null, personName, roleName, roleCategory);
+    emitMetadataUpdated({ kind: 'album', id: albumId });
+    return { ok: true, id: Number(info.lastInsertRowid) };
+  });
+
+  app.delete('/api/credits/:id', async (req) => {
+    const creditId = Number((req.params as any).id);
+    const db = getDb();
+    db.prepare('DELETE FROM credits WHERE id = ?').run(creditId);
+    emitMetadataUpdated({ kind: 'batch' });
+    return { ok: true };
+  });
+
+  app.patch('/api/albums/:id', async (req, reply) => {
+    const albumId = Number((req.params as any).id);
+    const body = (req.body as Record<string, any>) || {};
+    const db = getDb();
+    const existing = db.prepare('SELECT id FROM albums WHERE id = ?').get(albumId);
+    if (!existing) return reply.code(404).send({ error: 'Album not found' });
+
+    const allowed = ['title', 'album_artist', 'year', 'label', 'catalog_number', 'review_es', 'review_source', 'release_type'];
+    const sets: string[] = [];
+    const params: any[] = [];
+    for (const key of allowed) {
+      if (key in body) {
+        sets.push(`${key} = ?`);
+        params.push(body[key] === '' ? null : body[key]);
+      }
+    }
+    if (Array.isArray(body.moods)) {
+      sets.push('moods_json = ?');
+      params.push(JSON.stringify(body.moods));
+    }
+    if (sets.length > 0) {
+      db.prepare(`UPDATE albums SET ${sets.join(', ')} WHERE id = ?`).run(...params, albumId);
+    }
+    if (typeof body.genres === 'string') {
+      db.prepare('DELETE FROM album_genres WHERE album_id = ?').run(albumId);
+      const tokens = body.genres.split(/[,;/|]+/).map((g: string) => g.trim()).filter(Boolean);
+      for (const g of tokens) {
+        db.prepare('INSERT OR IGNORE INTO genres (name) VALUES (?)').run(g);
+        const gRow = db.prepare('SELECT id FROM genres WHERE LOWER(name) = LOWER(?)').get(g) as { id: number };
+        db.prepare('INSERT OR IGNORE INTO album_genres (album_id, genre_id) VALUES (?, ?)').run(albumId, gRow.id);
+      }
+    }
+    rebuildFtsIndex();
+    emitMetadataUpdated({ kind: 'album', id: albumId });
+    return db.prepare('SELECT * FROM albums WHERE id = ?').get(albumId);
+  });
+
+  app.post('/api/albums/:id/favorite', async (req) => {
+    const albumId = Number((req.params as any).id);
+    const db = getDb();
+    db.prepare('UPDATE albums SET is_favorite = CASE WHEN is_favorite = 1 THEN 0 ELSE 1 END WHERE id = ?').run(albumId);
+    const row = db.prepare('SELECT is_favorite FROM albums WHERE id = ?').get(albumId) as any;
+    return { is_favorite: row?.is_favorite ?? 0 };
+  });
+
+  // Artists
+  app.get('/api/artists', async (req) => {
+    const q = req.query as Record<string, string>;
+    const db = getDb();
+    const limit = Math.min(500, Math.max(1, parseInt(q.limit || '120', 10)));
+    const search = q.search ? `%${q.search}%` : null;
+    const rows = search
+      ? db
+          .prepare(
+            `SELECT ar.*, COUNT(a.id) as album_count
+             FROM artists ar LEFT JOIN albums a ON a.artist_id = ar.id
+             WHERE ar.name LIKE ?
+             GROUP BY ar.id ORDER BY ar.name ASC LIMIT ?`
+          )
+          .all(search, limit)
+      : db
+          .prepare(
+            `SELECT ar.*, COUNT(a.id) as album_count
+             FROM artists ar LEFT JOIN albums a ON a.artist_id = ar.id
+             GROUP BY ar.id HAVING album_count > 0 ORDER BY ar.name ASC LIMIT ?`
+          )
+          .all(limit);
+    return { items: rows };
+  });
+
+  app.get('/api/artists/:id', async (req, reply) => {
+    const artistId = Number((req.params as any).id);
+    const db = getDb();
+    const artist = db.prepare('SELECT * FROM artists WHERE id = ?').get(artistId) as any;
+    if (!artist) return reply.code(404).send({ error: 'Artist not found' });
+
+    const albums = db.prepare('SELECT * FROM albums WHERE artist_id = ? ORDER BY COALESCE(year, 9999) ASC').all(artistId);
+    const appearsOn = db
+      .prepare(
+        `SELECT DISTINCT a.*, c.role_name, c.role_category
+         FROM credits c JOIN albums a ON a.id = c.album_id
+         WHERE LOWER(c.person_name) = LOWER(?) AND COALESCE(a.artist_id, -1) != ?
+         LIMIT 24`
+      )
+      .all(artist.name, artistId);
+
+    const topTracks = db
+      .prepare(
+        `SELECT t.*, a.title as album_title, a.cover_path, a.format_summary
+         FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+         WHERE t.artist_id = ?
+         ORDER BY t.play_count DESC, t.title ASC LIMIT 12`
+      )
+      .all(artistId);
+
+    const relations = db
+      .prepare(
+        `SELECT related_name, related_artist_id, relation_type, weight
+         FROM artist_relations
+         WHERE artist_id = ?
+         ORDER BY weight DESC, related_name ASC
+         LIMIT 30`
+      )
+      .all(artistId);
+
+    const labels = db
+      .prepare(
+        `SELECT label, COUNT(*) as album_count
+         FROM albums
+         WHERE artist_id = ? AND label IS NOT NULL AND TRIM(label) != ''
+         GROUP BY label
+         ORDER BY album_count DESC, label ASC`
+      )
+      .all(artistId);
+
+    const keyCollaborators = db
+      .prepare(
+        `SELECT c.person_name,
+                GROUP_CONCAT(DISTINCT c.role_name) as roles,
+                c.role_category,
+                COUNT(DISTINCT c.album_id) as album_count
+         FROM credits c
+         JOIN albums a ON a.id = c.album_id
+         WHERE a.artist_id = ? AND LOWER(c.person_name) != LOWER(?)
+         GROUP BY c.person_name
+         ORDER BY album_count DESC,
+                  CASE c.role_category WHEN 'Production' THEN 1 WHEN 'Composer' THEN 2 WHEN 'Conductor' THEN 3 ELSE 4 END,
+                  c.person_name ASC
+         LIMIT 12`
+      )
+      .all(artistId, artist.name);
+
+    const similarArtists = getArtistRecommendations(artistId, 8);
+    if (!artist.enriched_at && getSetting('auto_enrich', 'true') === 'true') {
+      setImmediate(() => {
+        enrichArtist(artistId).catch(() => {});
+      });
+    }
+
+    return { artist, albums, appearsOn, topTracks, similarArtists, relations, labels, keyCollaborators };
+  });
+
+  app.patch('/api/artists/:id', async (req, reply) => {
+    const artistId = Number((req.params as any).id);
+    const body = (req.body as Record<string, any>) || {};
+    const db = getDb();
+    const existing = db.prepare('SELECT id FROM artists WHERE id = ?').get(artistId);
+    if (!existing) return reply.code(404).send({ error: 'Artist not found' });
+
+    const allowed = ['name', 'bio_es', 'bio_en', 'country', 'born_or_formed'];
+    const sets: string[] = [];
+    const params: any[] = [];
+    for (const key of allowed) {
+      if (key in body) {
+        sets.push(`${key} = ?`);
+        params.push(body[key] === '' ? null : body[key]);
+      }
+    }
+    if (sets.length > 0) {
+      db.prepare(`UPDATE artists SET ${sets.join(', ')} WHERE id = ?`).run(...params, artistId);
+      rebuildFtsIndex();
+      emitMetadataUpdated({ kind: 'artist', id: artistId });
+    }
+    return db.prepare('SELECT * FROM artists WHERE id = ?').get(artistId);
+  });
+
+  // Clickable credits person view (full Roon-style dossier)
+  app.get('/api/credits/:personName', async (req) => {
+    const personName = decodeURIComponent((req.params as any).personName);
+    const db = getDb();
+
+    const linkedArtist = db
+      .prepare(
+        `SELECT id, name, image_path, bio_es, bio_en, country, born_or_formed
+         FROM artists WHERE LOWER(name) = LOWER(?) LIMIT 1`
+      )
+      .get(personName) as any;
+
+    const credits = db
+      .prepare(
+        `SELECT a.id as album_id, a.title as album_title, a.album_artist, a.year, a.cover_path, a.format_summary, a.label,
+                c.role_name, c.role_category,
+                COUNT(*) as track_count,
+                GROUP_CONCAT(DISTINCT t.title) as track_titles
+         FROM credits c
+         JOIN albums a ON a.id = c.album_id
+         LEFT JOIN tracks t ON t.id = c.track_id
+         WHERE LOWER(c.person_name) = LOWER(?)
+         GROUP BY a.id, c.role_name, c.role_category
+         ORDER BY COALESCE(a.year, 0) DESC, a.title ASC`
+      )
+      .all(personName) as any[];
+
+    const catMap = new Map<string, number>();
+    const roleMap = new Map<string, number>();
+    const labelMap = new Map<string, number>();
+    const seenAlbumLabels = new Set<string>();
+    for (const row of credits) {
+      catMap.set(row.role_category, (catMap.get(row.role_category) || 0) + 1);
+      roleMap.set(row.role_name, (roleMap.get(row.role_name) || 0) + 1);
+      if (row.label && String(row.label).trim()) {
+        const key = `${row.album_id}:${row.label}`;
+        if (!seenAlbumLabels.has(key)) {
+          seenAlbumLabels.add(key);
+          labelMap.set(row.label, (labelMap.get(row.label) || 0) + 1);
+        }
+      }
+    }
+
+    const rolesSummary = {
+      byCategory: Array.from(catMap.entries()).map(([category, count]) => ({ category, count })),
+      byRole: Array.from(roleMap.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 12)
+        .map(([role, count]) => ({ role, count })),
+    };
+
+    const labels = Array.from(labelMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([name, album_count]) => ({ name, album_count }));
+
+    const collaborators = db
+      .prepare(
+        `SELECT c2.person_name,
+                c2.role_category,
+                GROUP_CONCAT(DISTINCT c2.role_name) as roles,
+                COUNT(DISTINCT c2.album_id) as shared_albums
+         FROM credits c1
+         JOIN credits c2 ON c1.album_id = c2.album_id AND LOWER(c2.person_name) != LOWER(c1.person_name)
+         WHERE LOWER(c1.person_name) = LOWER(?)
+         GROUP BY c2.person_name
+         ORDER BY shared_albums DESC, c2.person_name ASC
+         LIMIT 12`
+      )
+      .all(personName);
+
+    return { personName, linkedArtist: linkedArtist || null, rolesSummary, credits, collaborators, labels };
+  });
+
+  // Explore directory: Credits (Composers, Producers, Musicians, Conductors, Ensembles)
+  app.get('/api/explore/credits', async (req) => {
+    const q = req.query as Record<string, string>;
+    const db = getDb();
+    const limit = Math.min(300, Math.max(1, parseInt(q.limit || '120', 10)));
+    const where: string[] = [];
+    const params: any[] = [];
+
+    if (q.category && q.category !== 'all') {
+      where.push('c.role_category = ?');
+      params.push(q.category);
+    }
+    if (q.role) {
+      where.push('LOWER(c.role_name) LIKE ?');
+      params.push(`%${q.role.toLowerCase()}%`);
+    }
+    if (q.search) {
+      where.push('(LOWER(c.person_name) LIKE ? OR LOWER(c.role_name) LIKE ?)');
+      params.push(`%${q.search.toLowerCase()}%`, `%${q.search.toLowerCase()}%`);
+    }
+
+    const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+    const items = db
+      .prepare(
+        `SELECT c.person_name,
+                GROUP_CONCAT(DISTINCT c.role_name) as roles,
+                GROUP_CONCAT(DISTINCT c.role_category) as categories,
+                COUNT(DISTINCT c.album_id) as album_count,
+                COUNT(c.id) as credit_count,
+                ar.id as artist_id,
+                ar.image_path
+         FROM credits c
+         LEFT JOIN artists ar ON LOWER(ar.name) = LOWER(c.person_name)
+         ${whereSql}
+         GROUP BY LOWER(c.person_name)
+         ORDER BY album_count DESC, credit_count DESC, c.person_name ASC
+         LIMIT ?`
+      )
+      .all(...params, limit);
+
+    const roleWhere = q.category && q.category !== 'all' ? 'WHERE role_category = ?' : '';
+    const roleParams = q.category && q.category !== 'all' ? [q.category] : [];
+    const topRoles = db
+      .prepare(
+        `SELECT role_name, COUNT(DISTINCT person_name) as person_count
+         FROM credits ${roleWhere}
+         GROUP BY role_name
+         ORDER BY person_count DESC
+         LIMIT 16`
+      )
+      .all(...roleParams);
+
+    return { items, topRoles };
+  });
+
+  // Explore directory: Record Labels
+  app.get('/api/explore/labels', async (req) => {
+    const q = req.query as Record<string, string>;
+    const db = getDb();
+    const limit = Math.min(300, Math.max(1, parseInt(q.limit || '120', 10)));
+    const search = q.search?.trim();
+    const whereSql = search
+      ? "WHERE a.label IS NOT NULL AND TRIM(a.label) != '' AND LOWER(a.label) LIKE ?"
+      : "WHERE a.label IS NOT NULL AND TRIM(a.label) != ''";
+    const params = search ? [`%${search.toLowerCase()}%`, limit] : [limit];
+    const items = db
+      .prepare(
+        `SELECT a.label as name,
+                COUNT(DISTINCT a.id) as album_count,
+                COUNT(DISTINCT a.artist_id) as artist_count,
+                MIN(a.year) as year_min,
+                MAX(a.year) as year_max,
+                MAX(a.cover_path) as sample_cover
+         FROM albums a
+         ${whereSql}
+         GROUP BY a.label
+         ORDER BY album_count DESC, a.label ASC
+         LIMIT ?`
+      )
+      .all(...params);
+    return { items };
+  });
+
+  // Label detail view
+  app.get('/api/labels/:name', async (req, reply) => {
+    const labelName = decodeURIComponent((req.params as any).name);
+    const db = getDb();
+    const albums = db
+      .prepare(
+        `SELECT a.*,
+                (SELECT GROUP_CONCAT(g.name, ', ') FROM album_genres ag JOIN genres g ON g.id = ag.genre_id WHERE ag.album_id = a.id) as genres
+         FROM albums a
+         WHERE LOWER(a.label) = LOWER(?)
+         ORDER BY COALESCE(a.year, 0) DESC, a.title ASC`
+      )
+      .all(labelName) as any[];
+
+    if (albums.length === 0) return reply.code(404).send({ error: 'Label not found' });
+
+    const artists = db
+      .prepare(
+        `SELECT ar.id, ar.name, ar.image_path, COUNT(a.id) as album_count
+         FROM albums a
+         JOIN artists ar ON ar.id = a.artist_id
+         WHERE LOWER(a.label) = LOWER(?)
+         GROUP BY ar.id
+         ORDER BY album_count DESC, ar.name ASC`
+      )
+      .all(labelName);
+
+    const keyCredits = db
+      .prepare(
+        `SELECT c.person_name,
+                c.role_category,
+                GROUP_CONCAT(DISTINCT c.role_name) as roles,
+                COUNT(DISTINCT c.album_id) as album_count
+         FROM credits c
+         JOIN albums a ON a.id = c.album_id
+         WHERE LOWER(a.label) = LOWER(?)
+         GROUP BY c.person_name
+         ORDER BY album_count DESC, c.person_name ASC
+         LIMIT 16`
+      )
+      .all(labelName);
+
+    const genres = db
+      .prepare(
+        `SELECT g.name, COUNT(DISTINCT a.id) as album_count
+         FROM albums a
+         JOIN album_genres ag ON ag.album_id = a.id
+         JOIN genres g ON g.id = ag.genre_id
+         WHERE LOWER(a.label) = LOWER(?)
+         GROUP BY g.id
+         ORDER BY album_count DESC
+         LIMIT 12`
+      )
+      .all(labelName);
+
+    const years = albums.map((a) => a.year).filter((y) => typeof y === 'number' && y > 1900) as number[];
+    const yearRange = years.length > 0 ? { min: Math.min(...years), max: Math.max(...years) } : null;
+
+    return { label: labelName, albums, artists, keyCredits, genres, yearRange };
+  });
+
+  // Tracks list with quality / format Focus filters
+  app.get('/api/tracks', async (req) => {
+    const q = req.query as Record<string, string>;
+    const db = getDb();
+    const limit = Math.min(500, Math.max(1, parseInt(q.limit || '100', 10)));
+    const offset = Math.max(0, parseInt(q.offset || '0', 10));
+    const where: string[] = [];
+    const params: any[] = [];
+    if (q.favorite === '1') where.push('t.is_favorite = 1');
+    if (q.hires === '1') where.push('t.is_hires = 1');
+    if (q.dsd === '1') where.push('t.is_dsd = 1');
+    if (q.lossless === '1') where.push('t.is_lossless = 1');
+    if (q.hasLyrics === '1') where.push('(t.lyrics_lrc IS NOT NULL OR t.lyrics_plain IS NOT NULL)');
+    if (q.format) {
+      where.push('UPPER(COALESCE(t.codec, \'\')) LIKE ?');
+      params.push(`%${q.format.toUpperCase()}%`);
+    }
+    if (q.minSampleRate) {
+      const sr = parseInt(q.minSampleRate, 10);
+      if (sr > 0) {
+        where.push('COALESCE(t.sample_rate, 0) >= ?');
+        params.push(sr);
+      }
+    }
+    if (q.search) {
+      where.push('(t.title LIKE ? OR t.artist_name LIKE ?)');
+      params.push(`%${q.search}%`, `%${q.search}%`);
+    }
+    let orderBy = 't.play_count DESC, t.artist_name ASC, t.title ASC';
+    switch (q.sort) {
+      case 'sample_rate': orderBy = 'COALESCE(t.sample_rate, 0) DESC, COALESCE(t.bit_depth, 0) DESC, t.title ASC'; break;
+      case 'duration': orderBy = 'COALESCE(t.duration_sec, 0) DESC'; break;
+      case 'title': orderBy = 't.title ASC'; break;
+      case 'artist': orderBy = 't.artist_name ASC, t.title ASC'; break;
+      case 'recent': orderBy = 't.added_at DESC'; break;
+    }
+    const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+    const items = db
+      .prepare(
+        `SELECT t.*, a.title as album_title, a.cover_path, a.year, a.format_summary
+         FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+         ${whereSql}
+         ORDER BY ${orderBy}
+         LIMIT ? OFFSET ?`
+      )
+      .all(...params, limit, offset);
+    const total = (db.prepare(`SELECT COUNT(*) as c FROM tracks t ${whereSql}`).get(...params) as any).c;
+    const formats = db
+      .prepare(
+        `SELECT UPPER(codec) as format, COUNT(*) as count
+         FROM tracks WHERE codec IS NOT NULL AND codec != ''
+         GROUP BY UPPER(codec) ORDER BY count DESC LIMIT 12`
+      )
+      .all();
+    return { items, total, formats };
+  });
+
+  app.get('/api/tracks/:id', async (req, reply) => {
+    const trackId = Number((req.params as any).id);
+    const db = getDb();
+    const track = db
+      .prepare(
+        `SELECT t.*, a.title as album_title, a.cover_path, a.year, a.format_summary, a.album_artist, a.label
+         FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+         WHERE t.id = ?`
+      )
+      .get(trackId) as any;
+    if (!track) return reply.code(404).send({ error: 'Track not found' });
+
+    const credits = db
+      .prepare(
+        `SELECT DISTINCT person_name, role_name, role_category, source
+         FROM credits
+         WHERE track_id = ? OR (album_id = ? AND track_id IS NULL)
+         ORDER BY role_category, role_name, person_name`
+      )
+      .all(trackId, track.album_id || -1);
+
+    const recommendations = getTrackRecommendations(trackId, 10);
+    return { track, credits, recommendations };
+  });
+
+  app.patch('/api/tracks/:id', async (req, reply) => {
+    const trackId = Number((req.params as any).id);
+    const body = (req.body as Record<string, any>) || {};
+    const db = getDb();
+    const existing = db.prepare('SELECT id FROM tracks WHERE id = ?').get(trackId);
+    if (!existing) return reply.code(404).send({ error: 'Track not found' });
+
+    const allowed = ['title', 'artist_name', 'notes_es', 'bpm', 'musical_key'];
+    const sets: string[] = [];
+    const params: any[] = [];
+    for (const key of allowed) {
+      if (key in body) {
+        sets.push(`${key} = ?`);
+        params.push(body[key] === '' ? null : body[key]);
+      }
+    }
+    if (Array.isArray(body.moods)) {
+      sets.push('moods_json = ?');
+      params.push(JSON.stringify(body.moods));
+    }
+    if (sets.length > 0) {
+      db.prepare(`UPDATE tracks SET ${sets.join(', ')} WHERE id = ?`).run(...params, trackId);
+      rebuildFtsIndex();
+      emitMetadataUpdated({ kind: 'track', id: trackId });
+    }
+    return db.prepare('SELECT * FROM tracks WHERE id = ?').get(trackId);
+  });
+
+  app.get('/api/tracks/:id/lyrics', async (req) => {
+    const trackId = Number((req.params as any).id);
+    const refresh = (req.query as any)?.refresh === '1';
+    return fetchTrackLyrics(trackId, refresh);
+  });
+
+  app.put('/api/tracks/:id/lyrics', async (req) => {
+    const trackId = Number((req.params as any).id);
+    const body = (req.body as any) || {};
+    const saved = saveTrackLyrics(trackId, {
+      synced: body.synced,
+      plain: body.plain,
+      source: body.source || 'manual',
+    });
+    emitMetadataUpdated({ kind: 'track', id: trackId });
+    return saved;
+  });
+
+  app.post('/api/tracks/:id/favorite', async (req) => {
+    const trackId = Number((req.params as any).id);
+    const db = getDb();
+    db.prepare('UPDATE tracks SET is_favorite = CASE WHEN is_favorite = 1 THEN 0 ELSE 1 END WHERE id = ?').run(trackId);
+    const row = db.prepare('SELECT is_favorite FROM tracks WHERE id = ?').get(trackId) as any;
+    return { is_favorite: row?.is_favorite ?? 0 };
+  });
+
+  app.post('/api/tracks/:id/analyze', async (req) => {
+    const trackId = Number((req.params as any).id);
+    enqueueTrackAnalysis(trackId, true);
+    return { queued: true };
+  });
+
+  // Genres & Decades for Focus bar
+  app.get('/api/genres', async () => {
+    const db = getDb();
+    const genres = db
+      .prepare(
+        `SELECT g.id, g.name, COUNT(ag.album_id) as album_count
+         FROM genres g JOIN album_genres ag ON ag.genre_id = g.id
+         GROUP BY g.id ORDER BY album_count DESC, g.name ASC`
+      )
+      .all();
+    const decades = db
+      .prepare(
+        `SELECT (year / 10) * 10 as decade, COUNT(*) as album_count
+         FROM albums WHERE year IS NOT NULL AND year >= 1900
+         GROUP BY decade ORDER BY decade DESC`
+      )
+      .all();
+    const formats = db
+      .prepare(
+        `SELECT UPPER(primary_codec) as format, COUNT(*) as album_count
+         FROM albums WHERE primary_codec IS NOT NULL
+         GROUP BY UPPER(primary_codec) ORDER BY album_count DESC`
+      )
+      .all();
+    const labels = db
+      .prepare(
+        `SELECT label as name, COUNT(*) as album_count
+         FROM albums
+         WHERE label IS NOT NULL AND TRIM(label) != ''
+         GROUP BY label
+         ORDER BY album_count DESC, label ASC
+         LIMIT 20`
+      )
+      .all();
+    const moodRows = db
+      .prepare("SELECT moods_json FROM albums WHERE moods_json IS NOT NULL AND moods_json != '[]'")
+      .all() as Array<{ moods_json: string }>;
+    const moodCounts = new Map<string, number>();
+    for (const r of moodRows) {
+      try {
+        const arr = JSON.parse(r.moods_json);
+        if (Array.isArray(arr)) {
+          for (const m of arr) {
+            const name = String(m || '').trim();
+            if (!name) continue;
+            moodCounts.set(name, (moodCounts.get(name) || 0) + 1);
+          }
+        }
+      } catch {
+        // ignore invalid json
+      }
+    }
+    const moods = Array.from(moodCounts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 20)
+      .map(([name, album_count]) => ({ name, album_count }));
+    return { genres, decades, formats, labels, moods };
+  });
+
+  // Playlists
+  app.get('/api/playlists', async () => {
+    const db = getDb();
+    return db
+      .prepare(
+        `SELECT p.*, COUNT(pt.track_id) as track_count
+         FROM playlists p LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id
+         GROUP BY p.id ORDER BY p.name ASC`
+      )
+      .all();
+  });
+
+  app.get('/api/playlists/:id', async (req, reply) => {
+    const id = Number((req.params as any).id);
+    const db = getDb();
+    const playlist = db.prepare('SELECT * FROM playlists WHERE id = ?').get(id);
+    if (!playlist) return reply.code(404).send({ error: 'Playlist not found' });
+    const tracks = db
+      .prepare(
+        `SELECT t.*, a.title as album_title, a.cover_path, a.format_summary
+         FROM playlist_tracks pt
+         JOIN tracks t ON t.id = pt.track_id
+         LEFT JOIN albums a ON a.id = t.album_id
+         WHERE pt.playlist_id = ?
+         ORDER BY pt.position ASC`
+      )
+      .all(id);
+    return { playlist, tracks };
+  });
+
+  app.post('/api/playlists', async (req) => {
+    const { name, description, trackIds } = req.body as {
+      name: string;
+      description?: string;
+      trackIds?: number[];
+    };
+    const db = getDb();
+    const info = db.prepare('INSERT INTO playlists (name, description) VALUES (?, ?)').run(name, description || '');
+    const playlistId = Number(info.lastInsertRowid);
+    if (Array.isArray(trackIds) && trackIds.length > 0) {
+      const stmt = db.prepare('INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position) VALUES (?, ?, ?)');
+      trackIds.forEach((tid, idx) => stmt.run(playlistId, tid, idx));
+    }
+    return db.prepare('SELECT * FROM playlists WHERE id = ?').get(playlistId);
+  });
+
+  app.post('/api/playlists/:id/tracks', async (req) => {
+    const id = Number((req.params as any).id);
+    const { trackId } = req.body as { trackId: number };
+    const db = getDb();
+    const pos = ((db.prepare('SELECT COALESCE(MAX(position), -1) as m FROM playlist_tracks WHERE playlist_id = ?').get(id) as any).m) + 1;
+    db.prepare('INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position) VALUES (?, ?, ?)').run(id, trackId, pos);
+    return { ok: true };
+  });
+
+  // Bookmarks (saved Focus filters)
+  app.get('/api/bookmarks', async () => {
+    const db = getDb();
+    return db.prepare('SELECT * FROM bookmarks ORDER BY id DESC').all();
+  });
+
+  app.post('/api/bookmarks', async (req) => {
+    const { name, filters } = req.body as { name: string; filters: any };
+    const db = getDb();
+    const info = db.prepare('INSERT INTO bookmarks (name, filters_json) VALUES (?, ?)').run(name, JSON.stringify(filters));
+    return db.prepare('SELECT * FROM bookmarks WHERE id = ?').get(Number(info.lastInsertRowid));
+  });
+
+  app.delete('/api/bookmarks/:id', async (req) => {
+    const db = getDb();
+    db.prepare('DELETE FROM bookmarks WHERE id = ?').run(Number((req.params as any).id));
+    return { ok: true };
+  });
+
+  // History
+  app.get('/api/history', async () => {
+    const db = getDb();
+    return db
+      .prepare(
+        `SELECT h.id, h.played_at, h.zone_id, t.id as track_id, t.title, t.artist_name, t.codec, t.sample_rate, t.bit_depth,
+                a.id as album_id, a.title as album_title, a.cover_path
+         FROM play_history h
+         JOIN tracks t ON t.id = h.track_id
+         LEFT JOIN albums a ON a.id = h.album_id
+         ORDER BY h.played_at DESC LIMIT 100`
+      )
+      .all();
+  });
+
+  // Global FTS5 Search (Ctrl+K)
+  app.get('/api/search', async (req) => {
+    const raw = ((req.query as any)?.q || '').trim();
+    if (!raw) return { albums: [], artists: [], tracks: [], credits: [] };
+    const safe = raw.replace(/['"*^()]/g, ' ').trim();
+    if (!safe) return { albums: [], artists: [], tracks: [], credits: [] };
+    const ftsQuery = safe
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((tok: string) => `${tok}*`)
+      .join(' ');
+
+    const db = getDb();
+    try {
+      const albums = db
+        .prepare(
+          `SELECT a.* FROM search_albums sa JOIN albums a ON a.id = sa.album_id
+           WHERE search_albums MATCH ? LIMIT 12`
+        )
+        .all(ftsQuery);
+      const artists = db
+        .prepare(
+          `SELECT ar.* FROM search_artists sa JOIN artists ar ON ar.id = sa.artist_id
+           WHERE search_artists MATCH ? LIMIT 10`
+        )
+        .all(ftsQuery);
+      const tracks = db
+        .prepare(
+          `SELECT t.*, a.title as album_title, a.cover_path, a.format_summary
+           FROM search_tracks st JOIN tracks t ON t.id = st.track_id
+           LEFT JOIN albums a ON a.id = t.album_id
+           WHERE search_tracks MATCH ? LIMIT 20`
+        )
+        .all(ftsQuery);
+      const credits = db
+        .prepare(
+          `SELECT person_name, role_category, COUNT(DISTINCT album_id) as album_count
+           FROM credits WHERE person_name LIKE ?
+           GROUP BY person_name, role_category ORDER BY album_count DESC LIMIT 10`
+        )
+        .all(`%${safe}%`);
+      const labels = db
+        .prepare(
+          `SELECT label as name, COUNT(*) as album_count
+           FROM albums
+           WHERE label IS NOT NULL AND TRIM(label) != '' AND label LIKE ?
+           GROUP BY label ORDER BY album_count DESC LIMIT 8`
+        )
+        .all(`%${safe}%`);
+
+      return { albums, artists, tracks, credits, labels };
+    } catch {
+      return { albums: [], artists: [], tracks: [], credits: [], labels: [] };
+    }
+  });
+
+  // Daily Mixes, Recommendations & Radio
+  app.get('/api/daily-mixes', async () => generateDailyMixes());
+
+  app.get('/api/recommendations/home', async () => getHomeRecommendations());
+  app.get('/api/albums/:id/recommendations', async (req) => getAlbumRecommendations(Number((req.params as any).id), 8));
+  app.get('/api/artists/:id/recommendations', async (req) => getArtistRecommendations(Number((req.params as any).id), 8));
+  app.get('/api/tracks/:id/recommendations', async (req) => getTrackRecommendations(Number((req.params as any).id), 10));
+
+  app.post('/api/library/normalize-genres', async () => normalizeGenres());
+  app.post('/api/library/clean-credits', async () => {
+    const res = cleanSpamCredits();
+    emitMetadataUpdated({ kind: 'batch' });
+    return res;
+  });
+
+  app.post('/api/metadata/snapshot', async () => saveEnrichmentSnapshot());
+
+  app.post('/api/metadata/restore', async () => {
+    const res = restoreEnrichmentSnapshot();
+    if (res.ok) {
+      rebuildFtsIndex();
+      emitMetadataUpdated({ kind: 'batch' });
+    }
+    return res;
+  });
+
+  // Onboarding: auto-detect existing music folders with quick audio count
+  app.get('/api/onboarding/suggest-folders', async () => {
+    const candidates = [
+      path.join(os.homedir(), 'Music'),
+      'H:\\Music',
+      'D:\\Music',
+      'E:\\Music',
+      '/music',
+    ];
+    const audioExts = new Set(['.flac', '.mp3', '.wav', '.m4a', '.alac', '.dsf', '.dff', '.ogg', '.opus', '.aiff']);
+    const seen = new Set<string>();
+    const folders: Array<{ path: string; audioFiles: number; truncated: boolean }> = [];
+
+    const countQuick = (dir: string, limit = 500): { count: number; truncated: boolean } => {
+      let count = 0;
+      const stack = [dir];
+      while (stack.length > 0 && count < limit) {
+        const cur = stack.pop()!;
+        let entries: fs.Dirent[];
+        try {
+          entries = fs.readdirSync(cur, { withFileTypes: true });
+        } catch {
+          continue;
+        }
+        for (const e of entries) {
+          if (e.isDirectory()) {
+            stack.push(path.join(cur, e.name));
+          } else if (e.isFile() && audioExts.has(path.extname(e.name).toLowerCase())) {
+            count++;
+            if (count >= limit) return { count, truncated: true };
+          }
+        }
+      }
+      return { count, truncated: false };
+    };
+
+    for (const raw of candidates) {
+      const norm = path.normalize(raw);
+      if (seen.has(norm.toLowerCase())) continue;
+      seen.add(norm.toLowerCase());
+      try {
+        if (fs.existsSync(norm) && fs.statSync(norm).isDirectory()) {
+          const { count, truncated } = countQuick(norm);
+          folders.push({ path: norm, audioFiles: count, truncated });
+        }
+      } catch {
+        // ignore inaccessible paths
+      }
+    }
+    return { folders };
+  });
+
+  // Companion Android APK direct download (for QR setup without ADB)
+  app.get('/api/companion/download', async (_req, reply) => {
+    const candidates = [
+      path.resolve(process.cwd(), 'sonora-mobile.apk'),
+      path.resolve(process.cwd(), '..', 'sonora-mobile.apk'),
+    ];
+    const apkPath = candidates.find((p) => fs.existsSync(p));
+    if (!apkPath) return reply.code(404).send({ error: 'sonora-mobile.apk not found' });
+    const stat = fs.statSync(apkPath);
+    reply.header('Content-Type', 'application/vnd.android.package-archive');
+    reply.header('Content-Length', stat.size);
+    reply.header('Content-Disposition', 'attachment; filename="sonora-mobile.apk"');
+    return reply.send(fs.createReadStream(apkPath));
+  });
+
+  // Batch Enrichment ($0)
+  app.get('/api/enrich/status', async () => getBatchEnrichStatus());
+
+  app.post('/api/enrich/batch', async (req) => {
+    const body = (req.body as any) || {};
+    startBatchEnrichment({
+      artistsLimit: typeof body.artistsLimit === 'number' ? body.artistsLimit : 25,
+      albumsLimit: typeof body.albumsLimit === 'number' ? body.albumsLimit : 25,
+      lyricsLimit: typeof body.lyricsLimit === 'number' ? body.lyricsLimit : 40,
+      includeAiReviews: Boolean(body.includeAiReviews),
+      deepCredits: Boolean(body.deepCredits),
+    }).catch(() => {});
+    return getBatchEnrichStatus();
+  });
+
+  app.post('/api/enrich/batch/stop', async () => stopBatchEnrichment());
+
+  app.post('/api/enrich/missing-covers', async () => fetchAllMissingCovers());
+
+  app.post('/api/enrich/missing-artist-images', async () => fetchAllMissingArtistImages());
+
+  app.post('/api/radio/feedback', async (req) => {
+    const { trackId, liked } = req.body as { trackId: number; liked: boolean };
+    return applyRadioFeedback(trackId, liked);
+  });
+
+  app.get('/api/radio/next', async (req) => {
+    const seedId = Number((req.query as any)?.seedId);
+    return pickNextRadioTrack(seedId);
+  });
+
+  // Metadata Enrichment & AI Editorial
+  app.post('/api/enrich/album/:id', async (req) => {
+    const albumId = Number((req.params as any).id);
+    const enriched = await enrichAlbum(albumId, true);
+    emitMetadataUpdated({ kind: 'album', id: albumId });
+    return { album: enriched };
+  });
+
+  app.post('/api/enrich/album/:id/review', async (req) => {
+    const albumId = Number((req.params as any).id);
+    const result = await generateAlbumEditorialReview(albumId);
+    if (!result) {
+      return { error: 'No se pudo generar la reseña (verificá que Ollama o FreeLLMAPI esté activo en Settings).' };
+    }
+    emitMetadataUpdated({ kind: 'album', id: albumId });
+    return result;
+  });
+
+  app.post('/api/enrich/artist/:id', async (req) => {
+    const artistId = Number((req.params as any).id);
+    const artist = await enrichArtist(artistId);
+    emitMetadataUpdated({ kind: 'artist', id: artistId });
+    return { artist };
+  });
+
+  // DSP Presets & Curve
+  app.get('/api/dsp/presets', async () => {
+    const db = getDb();
+    const custom = db.prepare('SELECT * FROM dsp_presets ORDER BY name').all();
+    return { builtin: BUILTIN_AUTOEQ_PRESETS, custom };
+  });
+
+  app.post('/api/dsp/parse-autoeq', async (req) => {
+    const { text } = req.body as { text: string };
+    return parseAutoEqTxt(text || '');
+  });
+
+  app.post('/api/dsp/curve', async (req) => {
+    const { bands, sampleRate } = req.body as { bands: any[]; sampleRate?: number };
+    return { points: computeFrequencyResponse(bands || [], sampleRate || 48000, 128) };
+  });
+
+  // Zones
+  app.get('/api/zones', async () => zoneManager.listZones());
+
+  app.post('/api/zones/refresh', async () => {
+    zoneManager.refreshLocalDevices();
+    return zoneManager.listZones();
+  });
+
+  app.post('/api/zones/:id/control', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const { action, payload } = req.body as { action: string; payload?: any };
+    const zone = await zoneManager.control(id, action, payload || {});
+    if (!zone) return reply.code(404).send({ error: 'Zone not found' });
+    return zone;
+  });
+
+  app.post('/api/zones/:id/dsp', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const dsp = req.body as any;
+    const zone = await zoneManager.updateDsp(id, dsp);
+    if (!zone) return reply.code(404).send({ error: 'Zone not found' });
+    return zone;
+  });
+
+  app.post('/api/zones/transfer', async (req, reply) => {
+    const { fromZoneId, toZoneId } = req.body as { fromZoneId: string; toZoneId: string };
+    const res = await zoneManager.transferZone(fromZoneId, toZoneId);
+    if (!res) return reply.code(400).send({ error: 'Transfer failed' });
+    return res;
+  });
+
+  // Soft 440 Hz verification tone for Onboarding DAC check
+  app.post('/api/zones/:id/test-tone', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    const zone = zoneManager.getZone(id);
+    if (!zone) return reply.code(404).send({ error: 'Zone not found' });
+    if (zone.type !== 'wasapi') {
+      return { ok: true, mode: 'browser', message: 'Zona remota/web: reproducí cualquier track para probar audio.' };
+    }
+    try {
+      await zoneManager.playDirectUrl(zone.id, {
+        title: 'Tono de prueba (440 Hz)',
+        artist_name: 'Sonora DAC Check',
+        album_title: 'Diagnóstico',
+        duration_sec: 1,
+        streamUrl: 'av://lavfi:sine=frequency=440:duration=0.8,volume=-18dB,afade=t=in:d=0.08,afade=t=out:st=0.65:d=0.15',
+        codec: 'PCM',
+      });
+      return { ok: true, mode: 'wasapi', zoneName: zone.name };
+    } catch (err: any) {
+      return reply.code(500).send({ error: err?.message || 'No se pudo emitir el tono de prueba' });
+    }
+  });
+
+  // Audio HTTP Streaming (for Web/PWA, Chromecast & DLNA)
+  app.get('/api/stream/:trackId', async (req, reply) => {
+    const trackId = Number((req.params as any).trackId);
+    const q = req.query as Record<string, string>;
+    const db = getDb();
+    const track = db.prepare('SELECT * FROM tracks WHERE id = ?').get(trackId) as any;
+    if (!track || !fs.existsSync(track.file_path)) {
+      return reply.code(404).send({ error: 'Track file not found' });
+    }
+
+    const useDsp = q.dsp === '1';
+    const forceMp3 = q.format === 'mp3';
+    const isDsd = track.is_dsd === 1 || track.file_path.toLowerCase().endsWith('.dsf') || track.file_path.toLowerCase().endsWith('.dff');
+    const zone = q.zone ? zoneManager.getZone(q.zone) : undefined;
+    const chain = useDsp && zone ? buildLavfiFilterChain(zone.dsp, track) : null;
+
+    // Transcode on the fly if DSD, DSP active, or mobile requested MP3 320k
+    if (isDsd || forceMp3 || (chain && chain.hasActiveProcessing)) {
+      const format = forceMp3 ? 'mp3' : 'flac';
+      const args = ['-hide_banner', '-loglevel', 'error', '-i', track.file_path];
+      if (chain && chain.filters.length > 0) {
+        args.push('-af', chain.filters.join(','));
+      }
+      if (format === 'mp3') {
+        args.push('-c:a', 'libmp3lame', '-b:a', '320k', '-f', 'mp3', 'pipe:1');
+        reply.header('Content-Type', 'audio/mpeg');
+      } else {
+        args.push('-c:a', 'flac', '-compression_level', '2', '-f', 'flac', 'pipe:1');
+        reply.header('Content-Type', 'audio/flac');
+      }
+      const proc = spawn('ffmpeg', args, { windowsHide: true });
+      req.raw.on('close', () => proc.kill());
+      return reply.send(proc.stdout);
+    }
+
+    // Direct Range streaming for bit-exact original file
+    const stat = fs.statSync(track.file_path);
+    const mime = getMimeType(track.file_path);
+    const range = req.headers.range;
+
+    if (range) {
+      const match = range.match(/bytes=(\d+)-(\d*)/);
+      const start = match ? parseInt(match[1], 10) : 0;
+      const end = match && match[2] ? parseInt(match[2], 10) : stat.size - 1;
+      const chunkSize = end - start + 1;
+      reply.code(206);
+      reply.header('Content-Range', `bytes ${start}-${end}/${stat.size}`);
+      reply.header('Accept-Ranges', 'bytes');
+      reply.header('Content-Length', chunkSize);
+      reply.header('Content-Type', mime);
+      return reply.send(fs.createReadStream(track.file_path, { start, end }));
+    }
+
+    reply.header('Accept-Ranges', 'bytes');
+    reply.header('Content-Length', stat.size);
+    reply.header('Content-Type', mime);
+    return reply.send(fs.createReadStream(track.file_path));
+  });
+
+  // Offline Download endpoint (original file or MP3 320k for mobile/ARC)
+  app.get('/api/download/:trackId', async (req, reply) => {
+    const trackId = Number((req.params as any).trackId);
+    const q = req.query as Record<string, string>;
+    const quality = q.quality === 'mp3_320' ? 'mp3_320' : 'original';
+    const db = getDb();
+    const track = db.prepare('SELECT * FROM tracks WHERE id = ?').get(trackId) as any;
+    if (!track || !fs.existsSync(track.file_path)) {
+      return reply.code(404).send({ error: 'Track file not found' });
+    }
+
+    const safeName = String(track.title || `track-${trackId}`)
+      .replace(/[<>:"/\\|?*]+/g, '_')
+      .slice(0, 80);
+
+    if (quality === 'mp3_320') {
+      const args = ['-hide_banner', '-loglevel', 'error', '-i', track.file_path, '-c:a', 'libmp3lame', '-b:a', '320k', '-f', 'mp3', 'pipe:1'];
+      const proc = spawn('ffmpeg', args, { windowsHide: true });
+      req.raw.on('close', () => proc.kill());
+      reply.header('Content-Type', 'audio/mpeg');
+      reply.header('Content-Disposition', `attachment; filename="${safeName}.mp3"`);
+      return reply.send(proc.stdout);
+    }
+
+    const stat = fs.statSync(track.file_path);
+    const ext = path.extname(track.file_path) || '.flac';
+    reply.header('Content-Type', getMimeType(track.file_path));
+    reply.header('Content-Length', stat.size);
+    reply.header('Content-Disposition', `attachment; filename="${safeName}${ext}"`);
+    return reply.send(fs.createReadStream(track.file_path));
+  });
+
+  const sanitizeWinSegment = (s: string, fallback: string) =>
+    String(s || fallback)
+      .replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_')
+      .replace(/\.+$/g, '')
+      .trim()
+      .slice(0, 80) || fallback;
+
+  // Save tracks directly to configured download_dir on disk
+  app.post('/api/downloads/save-to-disk', async (req, reply) => {
+    const body = (req.body as { trackIds?: number[]; quality?: 'original' | 'mp3_320' }) || {};
+    const trackIds = Array.isArray(body.trackIds) ? body.trackIds.map(Number).filter((n) => n > 0) : [];
+    if (trackIds.length === 0) {
+      return reply.code(400).send({ error: 'trackIds required' });
+    }
+    const quality = body.quality === 'mp3_320' ? 'mp3_320' : 'original';
+    const downloadDir = getSetting('download_dir', 'D:\\SonoraDownloads').trim() || 'D:\\SonoraDownloads';
+    fs.mkdirSync(downloadDir, { recursive: true });
+
+    const db = getDb();
+    const files: string[] = [];
+
+    for (const trackId of trackIds) {
+      const track = db
+        .prepare(
+          `SELECT t.id, t.title, t.artist_name, t.track_number, t.file_path, a.title as album_title, a.album_artist
+           FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+           WHERE t.id = ?`
+        )
+        .get(trackId) as any;
+      if (!track || !fs.existsSync(track.file_path)) continue;
+
+      const artistFolder = sanitizeWinSegment(track.album_artist || track.artist_name, 'Desconocido');
+      const albumFolder = sanitizeWinSegment(track.album_title, 'Singles');
+      const targetDir = path.join(downloadDir, artistFolder, albumFolder);
+      fs.mkdirSync(targetDir, { recursive: true });
+
+      const trackPrefix = track.track_number ? `${String(track.track_number).padStart(2, '0')} - ` : '';
+      const baseName = sanitizeWinSegment(`${trackPrefix}${track.title || `track-${trackId}`}`, `track-${trackId}`);
+
+      if (quality === 'mp3_320') {
+        const destPath = path.join(targetDir, `${baseName}.mp3`);
+        await new Promise<void>((resolve, reject) => {
+          const proc = spawn(
+            'ffmpeg',
+            ['-hide_banner', '-loglevel', 'error', '-y', '-i', track.file_path, '-c:a', 'libmp3lame', '-b:a', '320k', destPath],
+            { windowsHide: true }
+          );
+          proc.on('error', reject);
+          proc.on('close', (code) => (code === 0 ? resolve() : reject(new Error(`ffmpeg exited ${code}`))));
+        });
+        files.push(destPath);
+      } else {
+        const ext = path.extname(track.file_path) || '.flac';
+        const destPath = path.join(targetDir, `${baseName}${ext}`);
+        fs.copyFileSync(track.file_path, destPath);
+        files.push(destPath);
+      }
+    }
+
+    return { ok: true, downloadDir, savedCount: files.length, files };
+  });
+
+  app.post('/api/downloads/open-folder', async (_req, reply) => {
+    const downloadDir = getSetting('download_dir', 'D:\\SonoraDownloads').trim() || 'D:\\SonoraDownloads';
+    try {
+      fs.mkdirSync(downloadDir, { recursive: true });
+      const proc = spawn('explorer.exe', [downloadDir], { detached: true, stdio: 'ignore' });
+      proc.unref();
+      return { ok: true, downloadDir };
+    } catch (err: any) {
+      return reply.code(500).send({ error: err?.message || 'No se pudo abrir la carpeta' });
+    }
+  });
+
+  // Settings (mask secrets so raw API keys/tokens are never exposed to browser)
+  app.get('/api/settings', async () => {
+    const db = getDb();
+    const rows = db.prepare('SELECT key, value FROM settings').all() as Array<{ key: string; value: string }>;
+    const secretKeys = new Set(['ai_api_key', 'ma_token', 'freellm_key', 'spotify_access_token', 'spotify_refresh_token']);
+    const obj: Record<string, string> = {};
+    for (const r of rows) {
+      if (secretKeys.has(r.key)) {
+        obj[`has_${r.key}`] = r.value && r.value.trim().length > 0 ? 'true' : 'false';
+      } else {
+        obj[r.key] = r.value;
+      }
+    }
+    return { settings: obj, networkUrls: getNetworkUrls(port), artworkDir: ARTWORK_DIR };
+  });
+
+  // AI Providers & Connection Tester
+  app.get('/api/ai/providers', async () => ({ providers: AI_PROVIDERS }));
+  app.post('/api/ai/test', async () => testLlmConnection());
+
+  // Direct Streaming Integrations (YouTube Music $0 + Spotify PKCE)
+  app.get('/api/streaming/direct/status', async () => getDirectStreamingStatus());
+
+  app.get('/api/streaming/yt/search', async (req, reply) => {
+    const q = String((req.query as any)?.q || '').trim();
+    const limit = Math.min(20, Math.max(1, Number((req.query as any)?.limit || 12)));
+    try {
+      return { items: await ytSearch(q, limit) };
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'yt-dlp search failed', items: [] });
+    }
+  });
+
+  app.post('/api/streaming/yt/play', async (req, reply) => {
+    const body = (req.body as any) || {};
+    if (!body.videoUrl) return reply.code(400).send({ error: 'videoUrl required' });
+    try {
+      const streamUrl = await ytResolveStreamUrl(body.videoUrl);
+      const zone = await zoneManager.playDirectUrl(body.zoneId || 'wasapi-default', {
+        title: body.title || 'YouTube Music',
+        artist_name: body.artist || 'YouTube Music',
+        album_title: 'YouTube Music',
+        cover_path: body.thumbnail || null,
+        duration_sec: Number(body.duration_sec) || 0,
+        streamUrl,
+        codec: 'OPUS/AAC',
+      });
+      return { ok: true, zone };
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'Failed to play YouTube Music track' });
+    }
+  });
+
+  app.post('/api/streaming/spotify/config', async (req) => {
+    const { clientId } = (req.body as { clientId?: string }) || {};
+    if (clientId) saveSpotifyClientId(clientId);
+    return getDirectStreamingStatus();
+  });
+
+  app.get('/api/streaming/spotify/auth', async (_req, reply) => {
+    try {
+      return { url: getSpotifyAuthUrl() };
+    } catch (err: any) {
+      return reply.code(400).send({ error: err?.message || 'Spotify Client ID not configured' });
+    }
+  });
+
+  app.get('/api/streaming/spotify/callback', async (req, reply) => {
+    const code = String((req.query as any)?.code || '');
+    if (!code) return reply.redirect('/?spotify=error');
+    try {
+      await handleSpotifyCallback(code);
+      return reply.redirect('/?spotify=connected');
+    } catch {
+      return reply.redirect('/?spotify=error');
+    }
+  });
+
+  app.get('/api/streaming/spotify/search', async (req, reply) => {
+    const q = String((req.query as any)?.q || '').trim();
+    try {
+      return { items: await spotifySearch(q, 12) };
+    } catch (err: any) {
+      return reply.code(401).send({ error: err?.message || 'Spotify not connected', items: [] });
+    }
+  });
+
+  app.get('/api/streaming/spotify/playlists', async (_req, reply) => {
+    try {
+      return { items: await spotifyUserPlaylists() };
+    } catch (err: any) {
+      return reply.code(401).send({ error: err?.message || 'Spotify not connected', items: [] });
+    }
+  });
+
+  app.post('/api/settings', async (req) => {
+    const body = (req.body as Record<string, string>) || {};
+    for (const [k, v] of Object.entries(body)) {
+      setSetting(k, String(v));
+    }
+    return { ok: true };
+  });
+
+  app.post('/api/library/rebuild-fts', async () => {
+    rebuildFtsIndex();
+    return { ok: true };
+  });
+
+  // Roadmap ("Working On") & Community Feedback / Feature Requests
+  const GITHUB_REPO = 'https://github.com/fbarberis/sonora';
+  const OFFICIAL_ROADMAP = {
+    workingOn: [
+      { id: 'rm-1', title: 'Instructivo de onboarding a prueba de balas', detail: 'Guía visual paso a paso con capturas reales para PC, Android USB-C y Raspberry Pi.' },
+      { id: 'rm-2', title: 'Multi-room sincronizado (Agrupación de zonas)', detail: 'Reproducción simultánea entre WASAPI, Sonora Bridge y Chromecast.' },
+      { id: 'rm-3', title: 'Capa 3 Android USB Audio (UAC1/UAC2 directo)', detail: 'Bypass total para DACs y versiones de Android anteriores a 14.' },
+    ],
+    planned: [
+      { id: 'rm-4', title: 'Modo Android TV y Apple TV', detail: 'Navegación con control remoto (D-pad) y pantalla Now Playing para TV.' },
+      { id: 'rm-5', title: 'Instalador 1-clic Windows (.exe) y macOS (.dmg)', detail: 'Empaquetado firmado con actualizaciones automáticas.' },
+      { id: 'rm-6', title: 'Tarjeta compartible de Signal Path', detail: 'Genera una imagen editorial limpia para compartir tu cadena Hi-Fi.' },
+    ],
+    shipped: [
+      { id: 'rm-7', title: 'Grafo cruzado de metadatos y sellos', detail: 'Compositores, productores, músicos, estudios, obras y limpieza automática.' },
+      { id: 'rm-8', title: 'Signal Path veraz con telemetría en vivo', detail: 'Lee audio-params y audio-out-params reales desde mpv / WASAPI.' },
+      { id: 'rm-9', title: 'Android 14+ Bit-Perfect USB DAC', detail: 'MIXER_BEHAVIOR_BIT_PERFECT + MediaSession en segundo plano.' },
+      { id: 'rm-10', title: 'Letras reactivas a 60 FPS', detail: 'Barrido karaoke impulsado por el waveform real del tema.' },
+    ],
+  };
+
+  app.get('/api/roadmap', async () => {
+    const db = getDb();
+    const feedback = db
+      .prepare('SELECT * FROM feedback_items ORDER BY votes DESC, created_at DESC LIMIT 100')
+      .all();
+    return { roadmap: OFFICIAL_ROADMAP, feedback, githubRepo: GITHUB_REPO };
+  });
+
+  app.post('/api/feedback', async (req, reply) => {
+    const body = (req.body as {
+      kind?: string;
+      title?: string;
+      description?: string;
+      clientInfo?: string;
+    }) || {};
+    const title = String(body.title || '').trim();
+    if (!title) return reply.code(400).send({ error: 'title required' });
+    const kind = body.kind === 'bug' || body.kind === 'idea' ? body.kind : 'feature';
+    const description = String(body.description || '').trim();
+    const clientInfo = String(body.clientInfo || '').trim().slice(0, 120);
+
+    const db = getDb();
+    const info = db
+      .prepare('INSERT INTO feedback_items (kind, title, description, client_info) VALUES (?, ?, ?, ?)')
+      .run(kind, title.slice(0, 140), description.slice(0, 2000), clientInfo || null);
+    const item = db.prepare('SELECT * FROM feedback_items WHERE id = ?').get(Number(info.lastInsertRowid));
+
+    const label = kind === 'bug' ? 'bug' : kind === 'idea' ? 'enhancement' : 'feature-request';
+    const issueBody = `${description || '(sin descripción adicional)'}\n\n---\nCliente: ${clientInfo || 'Sonora'}\nEnviado desde Sonora App`;
+    const githubIssueUrl = `${GITHUB_REPO}/issues/new?labels=${encodeURIComponent(label)}&title=${encodeURIComponent(title)}&body=${encodeURIComponent(issueBody)}`;
+
+    return { item, githubIssueUrl };
+  });
+
+  app.post('/api/feedback/:id/vote', async (req, reply) => {
+    const id = Number((req.params as any).id);
+    const db = getDb();
+    const existing = db.prepare('SELECT id FROM feedback_items WHERE id = ?').get(id);
+    if (!existing) return reply.code(404).send({ error: 'Feedback item not found' });
+    db.prepare('UPDATE feedback_items SET votes = votes + 1 WHERE id = ?').run(id);
+    return db.prepare('SELECT * FROM feedback_items WHERE id = ?').get(id);
+  });
+
+  app.patch('/api/feedback/:id', async (req, reply) => {
+    const id = Number((req.params as any).id);
+    const body = (req.body as { status?: string }) || {};
+    const allowed = new Set(['open', 'planned', 'working_on', 'done']);
+    if (!allowed.has(String(body.status || ''))) {
+      return reply.code(400).send({ error: 'Invalid status' });
+    }
+    const db = getDb();
+    const existing = db.prepare('SELECT id FROM feedback_items WHERE id = ?').get(id);
+    if (!existing) return reply.code(404).send({ error: 'Feedback item not found' });
+    db.prepare('UPDATE feedback_items SET status = ? WHERE id = ?').run(body.status, id);
+    return db.prepare('SELECT * FROM feedback_items WHERE id = ?').get(id);
+  });
+
+  // Music Assistant Bridge (Tidal · Spotify · YouTube Music)
+  app.get('/api/ma/status', async () => getMaStatus());
+
+  app.post('/api/ma/config', async (req) => {
+    const body = (req.body as { url?: string; token?: string }) || {};
+    saveMaConfig(body);
+    sendspinBridge.reconnect();
+    return getMaStatus();
+  });
+
+  app.get('/api/ma/search', async (req) => {
+    const q = String((req.query as any)?.q || '');
+    const limit = Math.min(40, Math.max(1, Number((req.query as any)?.limit || 15)));
+    try {
+      return await maSearch(q, limit);
+    } catch (err: any) {
+      return { tracks: [], albums: [], artists: [], playlists: [], error: err?.message || 'MA unavailable' };
+    }
+  });
+
+  app.get('/api/ma/library/:kind', async (req, reply) => {
+    const kind = String((req.params as any)?.kind);
+    if (!['albums', 'artists', 'playlists', 'tracks'].includes(kind)) {
+      return reply.code(400).send({ error: 'Invalid kind' });
+    }
+    const limit = Math.min(100, Math.max(1, Number((req.query as any)?.limit || 48)));
+    try {
+      return { items: await maLibraryItems(kind as any, limit) };
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'MA unavailable' });
+    }
+  });
+
+  app.get('/api/ma/album-tracks', async (req, reply) => {
+    const q = req.query as { itemId?: string; provider?: string };
+    if (!q.itemId || !q.provider) return reply.code(400).send({ error: 'itemId and provider required' });
+    try {
+      return { items: await maAlbumTracks(q.itemId, q.provider) };
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'MA unavailable' });
+    }
+  });
+
+  app.get('/api/ma/playlist-tracks', async (req, reply) => {
+    const q = req.query as { itemId?: string; provider?: string };
+    if (!q.itemId || !q.provider) return reply.code(400).send({ error: 'itemId and provider required' });
+    try {
+      return { items: await maPlaylistTracks(q.itemId, q.provider) };
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'MA unavailable' });
+    }
+  });
+
+  app.get('/api/ma/players', async () => {
+    try {
+      const items = await maListPlayers();
+      return { items: items.filter((p) => p.player_id !== SENDSPIN_CLIENT_ID) };
+    } catch (err: any) {
+      return { items: [], error: err?.message || 'MA unavailable' };
+    }
+  });
+
+  app.post('/api/ma/play', async (req, reply) => {
+    const { playerId, uri, option } = (req.body as { playerId?: string; uri?: string; option?: string }) || {};
+    if (!playerId || !uri) return reply.code(400).send({ error: 'playerId and uri required' });
+    try {
+      if (playerId.startsWith('local:')) {
+        const localZoneId = playerId.slice(6);
+        const zone = zoneManager.getZone(localZoneId);
+        if (!zone) return reply.code(404).send({ error: 'Local zone not found' });
+        await zoneManager.control(zone.id, 'stop');
+        sendspinBridge.setTargetZone(zone);
+        const ok = await sendspinBridge.ensureConnected(5000);
+        if (!ok) return reply.code(502).send({ error: 'No se pudo conectar el puente de audio local (Sendspin :8927)' });
+        await maPlayMedia(SENDSPIN_CLIENT_ID, uri, option || 'play');
+        return { ok: true, routedTo: zone.name };
+      }
+      await maPlayMedia(playerId, uri, option || 'play');
+      return { ok: true };
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'MA playback failed' });
+    }
+  });
+
+  app.post('/api/ma/player-cmd', async (req, reply) => {
+    const { playerId, cmd, volume } = (req.body as { playerId?: string; cmd?: string; volume?: number }) || {};
+    if (!playerId || !cmd) return reply.code(400).send({ error: 'playerId and cmd required' });
+    try {
+      if (playerId.startsWith('local:')) {
+        const localZoneId = playerId.slice(6);
+        if (cmd === 'volume_set' && typeof volume === 'number') {
+          await zoneManager.control(localZoneId, 'volume', { volume });
+          sendspinBridge.setVolume(volume);
+        }
+        await maPlayerCmd(SENDSPIN_CLIENT_ID, cmd, volume);
+        return { ok: true };
+      }
+      await maPlayerCmd(playerId, cmd, volume);
+      return { ok: true };
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'MA command failed' });
+    }
+  });
+
+  app.get('/api/ma/image', async (req, reply) => {
+    const rawUrl = String((req.query as any)?.url || '');
+    if (!rawUrl) return reply.code(400).send({ error: 'url required' });
+    const img = await fetchMaImage(rawUrl);
+    if (!img) return reply.code(404).send({ error: 'Image not found' });
+    reply.header('Content-Type', img.contentType);
+    reply.header('Cache-Control', 'public, max-age=86400');
+    return reply.send(img.buffer);
+  });
+
+  // ---- Multi-language i18n (Native es/en + One-Time LLM Translation Cache) ----
+  app.get('/api/i18n/languages', async () => {
+    return listLanguages();
+  });
+
+  app.get('/api/i18n/:lang', async (req) => {
+    const { lang } = req.params as { lang: string };
+    return getLanguageBundle(lang);
+  });
+
+  app.post('/api/i18n/select', async (req, reply) => {
+    const { lang } = (req.body as { lang?: string }) || {};
+    if (!lang) return reply.code(400).send({ error: 'lang required' });
+    try {
+      return selectActiveLanguage(lang);
+    } catch (err: any) {
+      return reply.code(400).send({ error: err?.message || 'Could not select language' });
+    }
+  });
+
+  app.post('/api/i18n/translate', async (req, reply) => {
+    const { lang, label, force, activate } =
+      (req.body as { lang?: string; label?: string; force?: boolean; activate?: boolean }) || {};
+    if (!lang) return reply.code(400).send({ error: 'lang required' });
+    try {
+      const bundle = await translateLanguageOnce(lang, label, Boolean(force));
+      if (activate !== false) {
+        setSetting('ui_language', bundle.lang);
+        emitMetadataUpdated({ kind: 'i18n' });
+      }
+      return bundle;
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'Translation failed' });
+    }
+  });
+
+  app.delete('/api/i18n/:lang', async (req, reply) => {
+    const { lang } = req.params as { lang: string };
+    try {
+      return deleteCachedLanguage(lang);
+    } catch (err: any) {
+      return reply.code(400).send({ error: err?.message || 'Could not delete language' });
+    }
+  });
+}

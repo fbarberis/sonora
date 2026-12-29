@@ -1,0 +1,20 @@
+services:
+  sonora-core:
+    build: .
+    container_name: sonora-core
+    restart: unless-stopped
+    ports:
+      - "4747:4747"
+    environment:
+      - TZ=America/Argentina/Buenos_Aires
+      - SONORA_PORT=4747
+      - SONORA_HOST=0.0.0.0
+      - SONORA_DATA_DIR=/data
+    volumes:
+      - ./data:/data
+      - ${MUSIC_DIR:-./music}:/music:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

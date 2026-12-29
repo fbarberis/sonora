@@ -1,0 +1,22 @@
+{
+  "name": "sonora",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Clean-room open-source Roon replica for Windows Desktop + LAN/Tailscale Web/PWA",
+  "workspaces": [
+    "server",
+    "web",
+    "desktop"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev --workspace=server",
+    "dev:web": "npm run dev --workspace=web",
+    "build": "npm run build --workspace=server && npm run build --workspace=web && npm run build --workspace=desktop",
+    "build:server": "npm run build --workspace=server",
+    "build:web": "npm run build --workspace=web",
+    "build:desktop": "npm run build --workspace=desktop",
+    "start:server": "npm run start --workspace=server",
+    "start": "npm run start --workspace=desktop",
+    "test": "npm test --workspace=server"
+  }
+}

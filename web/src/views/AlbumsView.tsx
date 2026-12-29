@@ -1,0 +1,319 @@
+import React, { useEffect, useState } from 'react';
+import { SlidersHorizontal, BookmarkPlus, X, Heart } from 'lucide-react';
+import { apiGet, apiPost } from '../api';
+import { useSonoraStore } from '../store';
+import { Album } from '../types';
+import { Artwork } from '../components/Artwork';
+import { useI18n } from '../i18n/useI18n';
+
+export const AlbumsView: React.FC = () => {
+  const { focus, setFocus, navigate } = useSonoraStore();
+  const { t } = useI18n();
+  const [albums, setAlbums] = useState<Album[]>([]);
+  const [total, setTotal] = useState(0);
+  const [facets, setFacets] = useState<{ genres: any[]; decades: any[]; formats: any[]; labels: any[]; moods: any[] }>({
+    genres: [],
+    decades: [],
+    formats: [],
+    labels: [],
+    moods: [],
+  });
+  const [focusOpen, setFocusOpen] = useState(false);
+
+  useEffect(() => {
+    apiGet('/api/genres').then(setFacets).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const p = new URLSearchParams();
+    p.set('limit', '180');
+    if (focus.format) p.set('format', focus.format);
+    if (focus.hires) p.set('hires', '1');
+    if (focus.dsd) p.set('dsd', '1');
+    if (focus.lossless) p.set('lossless', '1');
+    if (focus.favorite) p.set('favorite', '1');
+    if (focus.unplayed) p.set('unplayed', '1');
+    if (focus.decade) p.set('decade', focus.decade);
+    if (focus.genre) p.set('genre', focus.genre);
+    if (focus.label) p.set('label', focus.label);
+    if (focus.mood) p.set('mood', focus.mood);
+    if (focus.sort) p.set('sort', focus.sort);
+
+    apiGet(`/api/albums?${p.toString()}`)
+      .then((d) => {
+        setAlbums(d.items || []);
+        setTotal(d.total || 0);
+      })
+      .catch(() => {});
+  }, [focus]);
+
+  const saveBookmark = async () => {
+    const name = window.prompt('Nombre para este Bookmark de Focus:');
+    if (!name?.trim()) return;
+    await apiPost('/api/bookmarks', { name: name.trim(), filters: focus });
+  };
+
+  const clearFocus = () => setFocus({ sort: focus.sort || 'recent' });
+
+  const activeFilters: Array<{ key: string; label: string; clear: () => void }> = [];
+  if (focus.hires) activeFilters.push({ key: 'hires', label: 'Hi-Res', clear: () => setFocus({ ...focus, hires: false }) });
+  if (focus.dsd) activeFilters.push({ key: 'dsd', label: 'DSD', clear: () => setFocus({ ...focus, dsd: false }) });
+  if (focus.lossless) activeFilters.push({ key: 'lossless', label: 'Lossless', clear: () => setFocus({ ...focus, lossless: false }) });
+  if (focus.favorite) activeFilters.push({ key: 'fav', label: 'Favoritos', clear: () => setFocus({ ...focus, favorite: false }) });
+  if (focus.unplayed) activeFilters.push({ key: 'unplayed', label: 'Sin escuchar', clear: () => setFocus({ ...focus, unplayed: false }) });
+  if (focus.decade) activeFilters.push({ key: 'decade', label: `${focus.decade}s`, clear: () => setFocus({ ...focus, decade: undefined }) });
+  if (focus.genre) activeFilters.push({ key: 'genre', label: focus.genre, clear: () => setFocus({ ...focus, genre: undefined }) });
+  if (focus.label) activeFilters.push({ key: 'label', label: `Sello: ${focus.label}`, clear: () => setFocus({ ...focus, label: undefined }) });
+  if (focus.mood) activeFilters.push({ key: 'mood', label: focus.mood, clear: () => setFocus({ ...focus, mood: undefined }) });
+  if (focus.format) activeFilters.push({ key: 'format', label: focus.format, clear: () => setFocus({ ...focus, format: undefined }) });
+
+  return (
+    <div className="p-4 sm:p-6 md:p-8 space-y-4 sm:space-y-5 max-w-7xl mx-auto min-w-0 pb-12">
+      {/* Compact Header */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-none">{t('albums.title', 'Álbumes')}</h1>
+          <div className="text-xs text-secondary mt-1">{total} álbumes</div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setFocusOpen(!focusOpen)}
+            className={`flex items-center gap-2 px-3.5 min-h-[40px] rounded-xl border text-xs font-semibold transition ${
+              focusOpen || activeFilters.length > 0
+                ? 'bg-accent text-white border-accent'
+                : 'bg-card border-border text-primary hover:bg-elevated'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            <span>Focus</span>
+            {activeFilters.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] font-mono leading-none">
+                {activeFilters.length}
+              </span>
+            )}
+          </button>
+          <select
+            value={focus.sort || 'recent'}
+            onChange={(e) => setFocus({ ...focus, sort: e.target.value })}
+            className="bg-card border border-border rounded-xl px-3 min-h-[40px] text-xs text-primary"
+          >
+            <option value="recent">Recientes</option>
+            <option value="artist">Artista (A–Z)</option>
+            <option value="title">Título (A–Z)</option>
+            <option value="year_desc">Año (Nuevo)</option>
+            <option value="year_asc">Año (Antiguo)</option>
+            <option value="plays">Más escuchados</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Single-line horizontal strip of ACTIVE filters only */}
+      {activeFilters.length > 0 && !focusOpen && (
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          {activeFilters.map((f) => (
+            <button
+              key={f.key}
+              onClick={f.clear}
+              className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent/15 border border-accent/40 text-accent text-xs font-medium hover:bg-accent/25 transition"
+            >
+              <span>{f.label}</span>
+              <X className="w-3 h-3" />
+            </button>
+          ))}
+          <button
+            onClick={saveBookmark}
+            className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full bg-card border border-border text-xs text-secondary hover:text-primary"
+          >
+            <BookmarkPlus className="w-3.5 h-3.5" /> Guardar
+          </button>
+          <button
+            onClick={clearFocus}
+            className="shrink-0 px-2.5 py-1.5 text-xs text-secondary hover:text-primary"
+          >
+            Limpiar
+          </button>
+        </div>
+      )}
+
+      {/* Focus Drawer / Bottom Sheet on mobile, clean horizontal rows on desktop */}
+      {focusOpen && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/60 md:static md:bg-transparent md:z-auto flex items-end md:block"
+          onClick={() => setFocusOpen(false)}
+        >
+          <div
+            className="w-full md:w-auto bg-panel border border-border rounded-t-2xl md:rounded-2xl shadow-2xl md:shadow-none p-4 sm:p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:pb-4 space-y-3.5 max-h-[78dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-border/50 pb-2.5">
+              <div className="text-sm font-semibold flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-accent" />
+                Filtros Focus
+                {activeFilters.length > 0 && (
+                  <span className="text-[11px] text-secondary font-normal">({activeFilters.length} activos)</span>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                {activeFilters.length > 0 && (
+                  <>
+                    <button onClick={saveBookmark} className="flex items-center gap-1 text-xs text-accent hover:underline">
+                      <BookmarkPlus className="w-3.5 h-3.5" /> Bookmark
+                    </button>
+                    <button onClick={clearFocus} className="text-xs text-secondary hover:text-primary">
+                      Limpiar
+                    </button>
+                  </>
+                )}
+                <button
+                  onClick={() => setFocusOpen(false)}
+                  className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl text-secondary hover:text-primary hover:bg-card"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <FilterRow label="Calidad">
+              <Chip active={Boolean(focus.hires)} onClick={() => setFocus({ ...focus, hires: !focus.hires })}>
+                Hi-Res 24-bit+
+              </Chip>
+              <Chip active={Boolean(focus.dsd)} onClick={() => setFocus({ ...focus, dsd: !focus.dsd })}>
+                DSD
+              </Chip>
+              <Chip active={Boolean(focus.lossless)} onClick={() => setFocus({ ...focus, lossless: !focus.lossless })}>
+                Lossless
+              </Chip>
+              <Chip active={Boolean(focus.favorite)} onClick={() => setFocus({ ...focus, favorite: !focus.favorite })}>
+                <Heart className="w-3 h-3 inline mr-1" /> Favoritos
+              </Chip>
+              <Chip active={Boolean(focus.unplayed)} onClick={() => setFocus({ ...focus, unplayed: !focus.unplayed })}>
+                Sin escuchar
+              </Chip>
+            </FilterRow>
+
+            {facets.decades.length > 0 && (
+              <FilterRow label="Década">
+                {facets.decades.slice(0, 8).map((d) => (
+                  <Chip
+                    key={d.decade}
+                    active={focus.decade === String(d.decade)}
+                    onClick={() =>
+                      setFocus({ ...focus, decade: focus.decade === String(d.decade) ? undefined : String(d.decade) })
+                    }
+                  >
+                    {d.decade}s
+                  </Chip>
+                ))}
+              </FilterRow>
+            )}
+
+            {facets.genres.length > 0 && (
+              <FilterRow label="Género">
+                {facets.genres.slice(0, 14).map((g) => (
+                  <Chip
+                    key={g.id}
+                    active={focus.genre === g.name}
+                    onClick={() => setFocus({ ...focus, genre: focus.genre === g.name ? undefined : g.name })}
+                  >
+                    {g.name}
+                  </Chip>
+                ))}
+              </FilterRow>
+            )}
+
+            {(facets.labels || []).length > 0 && (
+              <FilterRow label="Sello">
+                {(facets.labels || []).slice(0, 10).map((lb) => (
+                  <Chip
+                    key={`lb-${lb.name}`}
+                    active={focus.label === lb.name}
+                    onClick={() => setFocus({ ...focus, label: focus.label === lb.name ? undefined : lb.name })}
+                  >
+                    {lb.name}
+                  </Chip>
+                ))}
+              </FilterRow>
+            )}
+
+            {(facets.moods || []).length > 0 && (
+              <FilterRow label="Estilo">
+                {(facets.moods || []).slice(0, 10).map((m) => (
+                  <Chip
+                    key={`md-${m.name}`}
+                    active={focus.mood === m.name}
+                    onClick={() => setFocus({ ...focus, mood: focus.mood === m.name ? undefined : m.name })}
+                  >
+                    {m.name}
+                  </Chip>
+                ))}
+              </FilterRow>
+            )}
+
+            <button
+              onClick={() => setFocusOpen(false)}
+              className="md:hidden w-full py-2.5 min-h-[44px] rounded-xl bg-accent text-white text-xs font-semibold"
+            >
+              Ver {total} álbumes
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
+        {albums.map((a) => (
+          <button
+            key={a.id}
+            onClick={() => navigate({ view: 'album', id: a.id })}
+            className="group text-left space-y-2 min-w-0"
+          >
+            <div className="aspect-square rounded-md overflow-hidden bg-panel shadow-sm group-hover:shadow-lg transition relative">
+              <Artwork src={a.cover_path} alt={a.title} rounded="rounded-md" />
+              {a.is_favorite === 1 && (
+                <Heart className="w-3.5 h-3.5 text-lowq fill-lowq absolute top-2 right-2 drop-shadow" />
+              )}
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="text-[13px] font-medium truncate group-hover:text-accent transition">{a.title}</div>
+              <div className="text-xs text-secondary truncate">
+                {a.album_artist} {a.year ? `· ${a.year}` : ''}
+              </div>
+              {a.format_summary && (
+                <div className="flex items-center gap-1.5 text-[10px] font-mono text-secondary/65 truncate">
+                  {(a.is_dsd === 1 || a.is_hires === 1) && (
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${a.is_dsd === 1 ? 'bg-lossless' : 'bg-highq'}`} />
+                  )}
+                  <span>{a.format_summary}</span>
+                </div>
+              )}
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+const FilterRow: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 min-w-0">
+    <span className="text-[10px] uppercase tracking-wider font-semibold text-secondary w-16 shrink-0">{label}</span>
+    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 min-w-0 flex-1">{children}</div>
+  </div>
+);
+
+const Chip: React.FC<{ active: boolean; onClick: () => void; children: React.ReactNode }> = ({
+  active,
+  onClick,
+  children,
+}) => (
+  <button
+    onClick={onClick}
+    className={`shrink-0 px-3 py-1.5 min-h-[34px] rounded-full text-xs font-medium border transition whitespace-nowrap ${
+      active
+        ? 'bg-accent text-white border-accent'
+        : 'bg-canvas/70 text-secondary border-border hover:text-primary hover:border-border-light'
+    }`}
+  >
+    {children}
+  </button>
+);

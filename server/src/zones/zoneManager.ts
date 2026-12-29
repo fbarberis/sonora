@@ -1,0 +1,873 @@
+import { EventEmitter } from 'node:events';
+import os from 'node:os';
+import { getDb } from '../db/index.js';
+import { buildLavfiFilterChain, DEFAULT_DSP_CONFIG, DspConfig } from '../audio/dspEngine.js';
+import { computeSignalPath, LiveAudioTelemetry, SignalPathReport } from '../audio/signalPath.js';
+import { listWindowsAudioDevices, MpvAudioFormat, MpvAudioParams, MpvZonePlayer } from '../audio/mpvController.js';
+import { NetworkDeviceDiscovery, DiscoveredDevice } from './discovery.js';
+import { pickNextRadioTrack } from '../radio/roonRadio.js';
+import { enqueueTrackAnalysis } from '../library/analyzer.js';
+
+export interface ZoneState {
+  id: string;
+  name: string;
+  type: 'wasapi' | 'web' | 'cast' | 'dlna' | 'bridge';
+  deviceId?: string;
+  host?: string;
+  location?: string;
+  exclusive: boolean;
+  audioBufferSec: number;
+  audioFormat: MpvAudioFormat;
+  volume: number; // 0..100
+  isPlaying: boolean;
+  isPaused: boolean;
+  positionSec: number;
+  durationSec: number;
+  currentTrack: any | null;
+  queue: any[];
+  queueIndex: number;
+  radioEnabled: boolean;
+  repeatMode: 'off' | 'all' | 'one';
+  shuffle: boolean;
+  dsp: DspConfig;
+  signalPath: SignalPathReport | null;
+}
+
+function getLanIp(): string {
+  const nets = os.networkInterfaces();
+  for (const name of Object.keys(nets)) {
+    for (const net of nets[name] || []) {
+      if (net.family === 'IPv4' && !net.internal && !net.address.startsWith('100.')) {
+        return net.address;
+      }
+    }
+  }
+  return '127.0.0.1';
+}
+
+export class ZoneManager extends EventEmitter {
+  private zones = new Map<string, ZoneState>();
+  private mpvPlayers = new Map<string, MpvZonePlayer>();
+  private bridgeSockets = new Map<string, any>();
+  private liveTelemetry = new Map<string, LiveAudioTelemetry>();
+  private discovery = new NetworkDeviceDiscovery();
+  private serverPort = 4747;
+  private lastBroadcast = 0;
+
+  public setPort(port: number) {
+    this.serverPort = port;
+  }
+
+  public refreshLocalDevices(): number {
+    const db = getDb();
+    const winDevices = listWindowsAudioDevices();
+    let added = 0;
+    for (const dev of winDevices) {
+      const id = dev.id === 'auto' ? 'wasapi-default' : `wasapi-${dev.id.replace(/[^a-zA-Z0-9]/g, '').slice(-12)}`;
+      if (this.zones.has(id)) continue;
+      const saved = db.prepare('SELECT * FROM zones_config WHERE zone_id = ?').get(id) as any;
+      const zone: ZoneState = {
+        id,
+        name: saved?.name || dev.name,
+        type: 'wasapi',
+        deviceId: dev.id,
+        exclusive: saved ? Boolean(saved.exclusive) : false,
+        audioBufferSec: 0.5,
+        audioFormat: 'auto',
+        volume: saved?.volume ?? 85,
+        isPlaying: false,
+        isPaused: false,
+        positionSec: 0,
+        durationSec: 0,
+        currentTrack: null,
+        queue: [],
+        queueIndex: -1,
+        radioEnabled: saved ? Boolean(saved.radio_enabled) : true,
+        repeatMode: 'off',
+        shuffle: false,
+        dsp: saved?.dsp_json ? { ...DEFAULT_DSP_CONFIG, ...JSON.parse(saved.dsp_json) } : structuredClone(DEFAULT_DSP_CONFIG),
+        signalPath: null,
+      };
+      this.zones.set(id, zone);
+      added++;
+    }
+    if (added > 0) this.broadcastState(true);
+    return winDevices.length;
+  }
+
+  public init(): void {
+    const db = getDb();
+
+    // 1. Enumerate local Windows WASAPI devices
+    const foundCount = this.refreshLocalDevices();
+    if (foundCount <= 1) {
+      setTimeout(() => this.refreshLocalDevices(), 3000);
+    }
+
+    // 2. Virtual Web / PWA Browser zone
+    const webSaved = db.prepare('SELECT * FROM zones_config WHERE zone_id = ?').get('web-browser') as any;
+    this.zones.set('web-browser', {
+      id: 'web-browser',
+      name: 'Navegador Web / Móvil',
+      type: 'web',
+      exclusive: false,
+      audioBufferSec: 0.5,
+      audioFormat: 'auto',
+      volume: webSaved?.volume ?? 90,
+      isPlaying: false,
+      isPaused: false,
+      positionSec: 0,
+      durationSec: 0,
+      currentTrack: null,
+      queue: [],
+      queueIndex: -1,
+      radioEnabled: webSaved ? Boolean(webSaved.radio_enabled) : true,
+      repeatMode: 'off',
+      shuffle: false,
+      dsp: webSaved?.dsp_json ? { ...DEFAULT_DSP_CONFIG, ...JSON.parse(webSaved.dsp_json) } : structuredClone(DEFAULT_DSP_CONFIG),
+      signalPath: null,
+    });
+
+    // 3. Network discovery (Chromecast & DLNA)
+    this.discovery.on('discovered', (dev: DiscoveredDevice) => {
+      if (this.zones.has(dev.id)) return;
+      const saved = db.prepare('SELECT * FROM zones_config WHERE zone_id = ?').get(dev.id) as any;
+      const zone: ZoneState = {
+        id: dev.id,
+        name: saved?.name || dev.name,
+        type: dev.type,
+        host: dev.host,
+        location: dev.location,
+        exclusive: false,
+        audioBufferSec: 0.5,
+        audioFormat: 'auto',
+        volume: saved?.volume ?? 80,
+        isPlaying: false,
+        isPaused: false,
+        positionSec: 0,
+        durationSec: 0,
+        currentTrack: null,
+        queue: [],
+        queueIndex: -1,
+        radioEnabled: saved ? Boolean(saved.radio_enabled) : true,
+        repeatMode: 'off',
+        shuffle: false,
+        dsp: saved?.dsp_json ? { ...DEFAULT_DSP_CONFIG, ...JSON.parse(saved.dsp_json) } : structuredClone(DEFAULT_DSP_CONFIG),
+        signalPath: null,
+      };
+      this.zones.set(dev.id, zone);
+      this.broadcastState(true);
+    });
+    this.discovery.start().catch(() => {});
+  }
+
+  public registerBridge(
+    bridgeId: string,
+    name: string,
+    socket: any,
+    info?: { platform?: string; audioDevice?: string }
+  ): ZoneState {
+    const id = bridgeId.startsWith('bridge-') ? bridgeId : `bridge-${bridgeId}`;
+    this.bridgeSockets.set(id, socket);
+    const db = getDb();
+    const saved = db.prepare('SELECT * FROM zones_config WHERE zone_id = ?').get(id) as any;
+    const zone: ZoneState = {
+      id,
+      name: saved?.name || name || 'Sonora Bridge',
+      type: 'bridge',
+      deviceId: info?.audioDevice || 'auto',
+      exclusive: saved ? Boolean(saved.exclusive) : true,
+      audioBufferSec: 0.5,
+      audioFormat: 'auto',
+      volume: saved?.volume ?? 100,
+      isPlaying: false,
+      isPaused: false,
+      positionSec: 0,
+      durationSec: 0,
+      currentTrack: null,
+      queue: [],
+      queueIndex: -1,
+      radioEnabled: saved ? Boolean(saved.radio_enabled) : true,
+      repeatMode: 'off',
+      shuffle: false,
+      dsp: saved?.dsp_json ? { ...DEFAULT_DSP_CONFIG, ...JSON.parse(saved.dsp_json) } : structuredClone(DEFAULT_DSP_CONFIG),
+      signalPath: null,
+    };
+    this.zones.set(id, zone);
+    this.broadcastState(true);
+    return zone;
+  }
+
+  public unregisterBridge(bridgeId: string): void {
+    const id = bridgeId.startsWith('bridge-') ? bridgeId : `bridge-${bridgeId}`;
+    this.bridgeSockets.delete(id);
+    if (this.zones.delete(id)) {
+      this.broadcastState(true);
+    }
+  }
+
+  public handleBridgeMessage(bridgeId: string, msg: any): void {
+    const id = bridgeId.startsWith('bridge-') ? bridgeId : `bridge-${bridgeId}`;
+    const zone = this.zones.get(id);
+    if (!zone || !msg) return;
+    if (msg.type === 'position' && typeof msg.positionSec === 'number') {
+      zone.positionSec = msg.positionSec;
+      if (typeof msg.durationSec === 'number' && msg.durationSec > 0) zone.durationSec = msg.durationSec;
+      this.broadcastState(false);
+    } else if (msg.type === 'pause' && typeof msg.paused === 'boolean') {
+      zone.isPaused = msg.paused;
+      zone.isPlaying = !msg.paused && zone.currentTrack !== null;
+      this.broadcastState(true);
+    } else if (msg.type === 'ended') {
+      this.handleTrackEnd(id).catch(() => {});
+    }
+  }
+
+  private sendBridgeCmd(zoneId: string, cmd: Record<string, any>): void {
+    const sock = this.bridgeSockets.get(zoneId);
+    if (!sock || sock.readyState !== 1) return;
+    try {
+      sock.send(JSON.stringify(cmd));
+    } catch {
+      // ignore send errors
+    }
+  }
+
+  public listZones(): ZoneState[] {
+    return Array.from(this.zones.values());
+  }
+
+  public getZone(zoneId: string): ZoneState | undefined {
+    return this.zones.get(zoneId) || this.zones.get('wasapi-default') || this.zones.values().next().value;
+  }
+
+  private persistZone(zone: ZoneState) {
+    const db = getDb();
+    db.prepare(
+      `INSERT INTO zones_config (zone_id, name, exclusive, volume, dsp_json, radio_enabled, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(zone_id) DO UPDATE SET
+         name = excluded.name,
+         exclusive = excluded.exclusive,
+         volume = excluded.volume,
+         dsp_json = excluded.dsp_json,
+         radio_enabled = excluded.radio_enabled,
+         updated_at = datetime('now')`
+    ).run(zone.id, zone.name, zone.exclusive ? 1 : 0, zone.volume, JSON.stringify(zone.dsp), zone.radioEnabled ? 1 : 0);
+  }
+
+  private refreshSignalPath(zone: ZoneState) {
+    if (!zone.currentTrack) {
+      zone.signalPath = null;
+      return;
+    }
+    const telemetry = this.liveTelemetry.get(zone.id);
+    zone.signalPath = computeSignalPath(
+      zone.currentTrack,
+      zone.dsp,
+      {
+        id: zone.id,
+        name: zone.name,
+        type: zone.type,
+        exclusive: zone.exclusive,
+        deviceId: zone.deviceId,
+      },
+      {
+        ...telemetry,
+        volume: zone.volume,
+      }
+    );
+  }
+
+  private broadcastState(force = false) {
+    const now = Date.now();
+    if (!force && now - this.lastBroadcast < 200) return;
+    this.lastBroadcast = now;
+    this.emit('state', this.listZones());
+  }
+
+  private getOrCreateMpv(zone: ZoneState): MpvZonePlayer {
+    let player = this.mpvPlayers.get(zone.id);
+    if (!player) {
+      player = new MpvZonePlayer(
+        zone.id,
+        zone.deviceId || 'auto',
+        zone.exclusive,
+        zone.audioBufferSec,
+        zone.audioFormat
+      );
+      player.on('position', (pos: number) => {
+        zone.positionSec = pos;
+        this.broadcastState(false);
+      });
+      player.on('duration', (dur: number) => {
+        if (dur > 0) zone.durationSec = dur;
+        this.broadcastState(false);
+      });
+      player.on('pause', (paused: boolean) => {
+        zone.isPaused = paused;
+        zone.isPlaying = !paused && zone.currentTrack !== null;
+        this.broadcastState(true);
+      });
+      player.on('track-end', () => {
+        this.handleTrackEnd(zone.id).catch(() => {});
+      });
+      player.on('audio-params', (p: MpvAudioParams) => {
+        const prev = this.liveTelemetry.get(zone.id) || {};
+        this.liveTelemetry.set(zone.id, {
+          ...prev,
+          decodedRate: p.samplerate ?? prev.decodedRate,
+          decodedFormat: p.format ?? prev.decodedFormat,
+        });
+        this.refreshSignalPath(zone);
+        this.broadcastState(true);
+      });
+      player.on('audio-out-params', (p: MpvAudioParams) => {
+        const prev = this.liveTelemetry.get(zone.id) || {};
+        this.liveTelemetry.set(zone.id, {
+          ...prev,
+          outputRate: p.samplerate ?? prev.outputRate,
+          outputFormat: p.format ?? prev.outputFormat,
+        });
+        this.refreshSignalPath(zone);
+        this.broadcastState(true);
+      });
+      this.mpvPlayers.set(zone.id, player);
+    }
+    return player;
+  }
+
+  private loadFullTrack(trackId: number): any | null {
+    const db = getDb();
+    return (
+      db
+        .prepare(
+          `SELECT t.*, a.title as album_title, a.cover_path, a.year, a.format_summary, a.album_artist
+           FROM tracks t
+           LEFT JOIN albums a ON a.id = t.album_id
+           WHERE t.id = ?`
+        )
+        .get(trackId) || null
+    );
+  }
+
+  private recordPlay(zone: ZoneState, track: any) {
+    const db = getDb();
+    db.prepare("UPDATE tracks SET play_count = play_count + 1, last_played_at = datetime('now') WHERE id = ?").run(track.id);
+    if (track.album_id) {
+      db.prepare("UPDATE albums SET play_count = play_count + 1, last_played_at = datetime('now') WHERE id = ?").run(track.album_id);
+    }
+    db.prepare('INSERT INTO play_history (track_id, album_id, zone_id) VALUES (?, ?, ?)').run(
+      track.id,
+      track.album_id || null,
+      zone.id
+    );
+  }
+
+  public async playTracks(zoneId: string, trackIds: number[], startIndex = 0, startSec = 0): Promise<ZoneState | null> {
+    const zone = this.getZone(zoneId);
+    if (!zone || trackIds.length === 0) return null;
+
+    const loaded = trackIds.map((id) => this.loadFullTrack(id)).filter(Boolean);
+    if (loaded.length === 0) return null;
+
+    zone.queue = loaded;
+    zone.queueIndex = Math.max(0, Math.min(startIndex, loaded.length - 1));
+    await this.startCurrentTrack(zone, startSec);
+    return zone;
+  }
+
+  public async enqueueTracks(zoneId: string, trackIds: number[], mode: 'next' | 'end' = 'end'): Promise<ZoneState | null> {
+    const zone = this.getZone(zoneId);
+    if (!zone) return null;
+    const loaded = trackIds.map((id) => this.loadFullTrack(id)).filter(Boolean);
+    if (loaded.length === 0) return zone;
+
+    if (zone.queue.length === 0) {
+      return this.playTracks(zone.id, trackIds, 0);
+    }
+    if (mode === 'next') {
+      zone.queue.splice(zone.queueIndex + 1, 0, ...loaded);
+    } else {
+      zone.queue.push(...loaded);
+    }
+    this.broadcastState(true);
+    return zone;
+  }
+
+  private async stopOtherLocalZones(keepZoneId: string): Promise<void> {
+    for (const z of this.zones.values()) {
+      if (z.id === keepZoneId || z.type !== 'wasapi') continue;
+      const player = this.mpvPlayers.get(z.id);
+      if (!z.isPlaying && !player) continue;
+
+      if (z.isPlaying) {
+        await this.control(z.id, 'stop').catch(() => {});
+      }
+      if (z.exclusive && player) {
+        try {
+          player.destroy();
+        } catch {
+          // ignore pipe close errors
+        }
+        this.mpvPlayers.delete(z.id);
+      }
+    }
+  }
+
+  private async startCurrentTrack(zone: ZoneState, startSec = 0): Promise<void> {
+    const track = zone.queue[zone.queueIndex];
+    if (!track) return;
+
+    if (zone.type === 'wasapi') {
+      await this.stopOtherLocalZones(zone.id);
+    }
+
+    zone.currentTrack = track;
+    zone.positionSec = startSec;
+    zone.durationSec = track.duration_sec || 0;
+    zone.isPlaying = true;
+    zone.isPaused = false;
+    this.liveTelemetry.delete(zone.id);
+    this.refreshSignalPath(zone);
+    this.recordPlay(zone, track);
+
+    // Prioritize waveform & LUFS analysis after playback starts so ffmpeg doesn't contend with mpv on HDD
+    if (!track.waveform_peaks_json || track.lufs === null) {
+      const tid = track.id;
+      setTimeout(() => enqueueTrackAnalysis(tid, true), 3500);
+    }
+
+    if (zone.type === 'wasapi') {
+      const mpv = this.getOrCreateMpv(zone);
+      const chain = buildLavfiFilterChain(zone.dsp, track);
+      await mpv.playFile(track.file_path, chain.lavfiArg, startSec);
+      await mpv.setVolume(zone.volume).catch(() => {});
+    } else if (zone.type === 'bridge') {
+      const ip = getLanIp();
+      const url = `http://${ip}:${this.serverPort}/api/stream/${track.id}?zone=${encodeURIComponent(zone.id)}&dsp=${zone.dsp.enabled ? 1 : 0}`;
+      this.sendBridgeCmd(zone.id, { type: 'play', url, startSec, volume: zone.volume });
+    } else if (zone.type === 'cast' && zone.host) {
+      this.playOnCast(zone, track).catch(() => {});
+    } else if (zone.type === 'dlna' && zone.location) {
+      this.playOnDlna(zone, track).catch(() => {});
+    }
+
+    this.broadcastState(true);
+  }
+
+  private async playOnCast(zone: ZoneState, track: any): Promise<void> {
+    try {
+      const castv2: any = await import('castv2-client');
+      const Client = castv2.Client || castv2.default?.Client;
+      const DefaultMediaReceiver = castv2.DefaultMediaReceiver || castv2.default?.DefaultMediaReceiver;
+      const ip = getLanIp();
+      const url = `http://${ip}:${this.serverPort}/api/stream/${track.id}?zone=${encodeURIComponent(zone.id)}&dsp=${zone.dsp.enabled ? 1 : 0}`;
+      const client = new Client();
+      client.connect(zone.host, () => {
+        client.launch(DefaultMediaReceiver, (err: any, player: any) => {
+          if (err) return;
+          const media = {
+            contentId: url,
+            contentType: track.is_lossless ? 'audio/flac' : 'audio/mpeg',
+            streamType: 'BUFFERED',
+            metadata: {
+              type: 0,
+              metadataType: 3,
+              title: track.title,
+              artist: track.artist_name || '',
+              albumName: track.album_title || '',
+              images: track.cover_path ? [{ url: `http://${ip}:${this.serverPort}${track.cover_path}` }] : [],
+            },
+          };
+          player.load(media, { autoplay: true }, () => {});
+        });
+      });
+    } catch {
+      // cast unavailable
+    }
+  }
+
+  private async playOnDlna(zone: ZoneState, track: any): Promise<void> {
+    try {
+      const mod: any = await import('upnp-mediarenderer-client');
+      const MediaRendererClient = mod.default || mod;
+      const ip = getLanIp();
+      const url = `http://${ip}:${this.serverPort}/api/stream/${track.id}?zone=${encodeURIComponent(zone.id)}&dsp=${zone.dsp.enabled ? 1 : 0}`;
+      const client = new MediaRendererClient(zone.location);
+      client.load(
+        url,
+        {
+          autoplay: true,
+          contentType: track.is_lossless ? 'audio/flac' : 'audio/mpeg',
+          metadata: {
+            title: track.title,
+            creator: track.artist_name || '',
+            type: 'audio',
+          },
+        },
+        () => {}
+      );
+    } catch {
+      // dlna unavailable
+    }
+  }
+
+  public async handleTrackEnd(zoneId: string): Promise<void> {
+    const zone = this.zones.get(zoneId);
+    if (!zone) return;
+
+    if (zone.repeatMode === 'one' && zone.currentTrack) {
+      await this.startCurrentTrack(zone, 0);
+      return;
+    }
+
+    if (zone.queueIndex + 1 < zone.queue.length) {
+      zone.queueIndex++;
+      await this.startCurrentTrack(zone, 0);
+      return;
+    }
+
+    if (zone.repeatMode === 'all' && zone.queue.length > 0) {
+      zone.queueIndex = 0;
+      await this.startCurrentTrack(zone, 0);
+      return;
+    }
+
+    // Sonora Radio auto-pick when queue finishes
+    if (zone.radioEnabled && zone.currentTrack) {
+      const recentIds = zone.queue.slice(-15).map((t) => t.id);
+      const next = pickNextRadioTrack(zone.currentTrack.id, recentIds);
+      if (next) {
+        zone.queue.push(next);
+        zone.queueIndex = zone.queue.length - 1;
+        await this.startCurrentTrack(zone, 0);
+        return;
+      }
+    }
+
+    zone.isPlaying = false;
+    zone.isPaused = false;
+    zone.positionSec = 0;
+    this.broadcastState(true);
+  }
+
+  public async control(zoneId: string, action: string, payload: any = {}): Promise<ZoneState | null> {
+    const zone = this.getZone(zoneId);
+    if (!zone) return null;
+
+    switch (action) {
+      case 'play':
+        if (payload.trackIds) {
+          return this.playTracks(zone.id, payload.trackIds, payload.startIndex || 0, payload.startSec || 0);
+        }
+        if (zone.type === 'wasapi' && zone.currentTrack) {
+          await this.getOrCreateMpv(zone).setPaused(false);
+        } else if (zone.type === 'bridge' && zone.currentTrack) {
+          this.sendBridgeCmd(zone.id, { type: 'resume' });
+        }
+        zone.isPaused = false;
+        zone.isPlaying = zone.currentTrack !== null;
+        break;
+      case 'pause':
+        if (zone.type === 'wasapi') await this.mpvPlayers.get(zone.id)?.setPaused(true);
+        else if (zone.type === 'bridge') this.sendBridgeCmd(zone.id, { type: 'pause' });
+        zone.isPaused = true;
+        zone.isPlaying = false;
+        break;
+      case 'toggle':
+        if (zone.isPlaying) {
+          return this.control(zone.id, 'pause');
+        } else if (zone.currentTrack) {
+          return this.control(zone.id, 'play');
+        }
+        break;
+      case 'stop':
+        if (zone.type === 'wasapi') await this.mpvPlayers.get(zone.id)?.stop();
+        else if (zone.type === 'bridge') this.sendBridgeCmd(zone.id, { type: 'stop' });
+        zone.isPlaying = false;
+        zone.isPaused = false;
+        zone.positionSec = 0;
+        break;
+      case 'next':
+        await this.handleTrackEnd(zone.id);
+        return zone;
+      case 'prev':
+        if (zone.positionSec > 5) {
+          return this.control(zone.id, 'seek', { positionSec: 0 });
+        }
+        if (zone.queueIndex > 0) {
+          zone.queueIndex--;
+          await this.startCurrentTrack(zone, 0);
+          return zone;
+        }
+        break;
+      case 'seek': {
+        const pos = Number(payload.positionSec) || 0;
+        zone.positionSec = pos;
+        if (zone.type === 'wasapi') await this.mpvPlayers.get(zone.id)?.seek(pos);
+        else if (zone.type === 'bridge') this.sendBridgeCmd(zone.id, { type: 'seek', positionSec: pos });
+        break;
+      }
+      case 'volume': {
+        const vol = Math.max(0, Math.min(100, Number(payload.volume) ?? 80));
+        zone.volume = vol;
+        this.refreshSignalPath(zone);
+        if (zone.type === 'wasapi') await this.mpvPlayers.get(zone.id)?.setVolume(vol);
+        else if (zone.type === 'bridge') this.sendBridgeCmd(zone.id, { type: 'volume', volume: vol });
+        this.persistZone(zone);
+        break;
+      }
+      case 'exclusive': {
+        zone.exclusive = Boolean(payload.exclusive);
+        this.persistZone(zone);
+        this.refreshSignalPath(zone);
+        if (zone.type === 'wasapi' && this.mpvPlayers.has(zone.id)) {
+          const mpv = this.mpvPlayers.get(zone.id)!;
+          const wasPlaying = zone.isPlaying;
+          const pos = zone.positionSec;
+          await mpv.updateOptions({ exclusive: zone.exclusive });
+          if (wasPlaying && zone.currentTrack) {
+            await this.startCurrentTrack(zone, pos);
+          }
+        }
+        break;
+      }
+      case 'audio_options': {
+        if (typeof payload.audioBufferSec === 'number') {
+          zone.audioBufferSec = Math.max(0.2, Math.min(2.0, payload.audioBufferSec));
+        }
+        if (payload.audioFormat === 'auto' || payload.audioFormat === 's32' || payload.audioFormat === 'float') {
+          zone.audioFormat = payload.audioFormat;
+        }
+        if (typeof payload.exclusive === 'boolean') {
+          zone.exclusive = payload.exclusive;
+        }
+        this.persistZone(zone);
+        this.refreshSignalPath(zone);
+        if (zone.type === 'wasapi' && this.mpvPlayers.has(zone.id)) {
+          const mpv = this.mpvPlayers.get(zone.id)!;
+          const wasPlaying = zone.isPlaying;
+          const pos = zone.positionSec;
+          const changed = await mpv.updateOptions({
+            exclusive: zone.exclusive,
+            audioBufferSec: zone.audioBufferSec,
+            audioFormat: zone.audioFormat,
+          });
+          if (changed && wasPlaying && zone.currentTrack) {
+            await this.startCurrentTrack(zone, pos);
+          }
+        }
+        break;
+      }
+      case 'radio':
+        zone.radioEnabled = Boolean(payload.enabled);
+        this.persistZone(zone);
+        break;
+      case 'repeat':
+        zone.repeatMode = payload.mode || (zone.repeatMode === 'off' ? 'all' : zone.repeatMode === 'all' ? 'one' : 'off');
+        break;
+      case 'enqueue_next':
+        return this.enqueueTracks(zone.id, payload.trackIds || [], 'next');
+      case 'enqueue_end':
+        return this.enqueueTracks(zone.id, payload.trackIds || [], 'end');
+      case 'jump':
+        if (typeof payload.index === 'number' && payload.index >= 0 && payload.index < zone.queue.length) {
+          zone.queueIndex = payload.index;
+          await this.startCurrentTrack(zone, 0);
+          return zone;
+        }
+        break;
+      case 'clear_queue':
+        zone.queue = zone.currentTrack ? [zone.currentTrack] : [];
+        zone.queueIndex = zone.currentTrack ? 0 : -1;
+        break;
+      case 'remove_queue_item': {
+        const idx = Number(payload.index);
+        if (Number.isInteger(idx) && idx >= 0 && idx < zone.queue.length && idx !== zone.queueIndex) {
+          zone.queue.splice(idx, 1);
+          if (idx < zone.queueIndex) zone.queueIndex--;
+        }
+        break;
+      }
+      case 'move_queue_item': {
+        const fromIdx = Number(payload.fromIndex);
+        const toIdx = Number(payload.toIndex);
+        if (
+          Number.isInteger(fromIdx) &&
+          Number.isInteger(toIdx) &&
+          fromIdx >= 0 &&
+          toIdx >= 0 &&
+          fromIdx < zone.queue.length &&
+          toIdx < zone.queue.length &&
+          fromIdx !== toIdx
+        ) {
+          const [item] = zone.queue.splice(fromIdx, 1);
+          zone.queue.splice(toIdx, 0, item);
+          if (zone.queueIndex === fromIdx) {
+            zone.queueIndex = toIdx;
+          } else if (fromIdx < zone.queueIndex && toIdx >= zone.queueIndex) {
+            zone.queueIndex--;
+          } else if (fromIdx > zone.queueIndex && toIdx <= zone.queueIndex) {
+            zone.queueIndex++;
+          }
+        }
+        break;
+      }
+      case 'web_position':
+        zone.positionSec = Number(payload.positionSec) || 0;
+        if (payload.durationSec) zone.durationSec = Number(payload.durationSec);
+        this.broadcastState(false);
+        return zone;
+      case 'web_ended':
+        await this.handleTrackEnd(zone.id);
+        return zone;
+    }
+
+    this.broadcastState(true);
+    return zone;
+  }
+
+  public async updateDsp(zoneId: string, dsp: DspConfig): Promise<ZoneState | null> {
+    const zone = this.getZone(zoneId);
+    if (!zone) return null;
+
+    zone.dsp = { ...DEFAULT_DSP_CONFIG, ...dsp };
+    this.persistZone(zone);
+    this.refreshSignalPath(zone);
+
+    if (zone.type === 'wasapi' && this.mpvPlayers.has(zone.id)) {
+      const chain = buildLavfiFilterChain(zone.dsp, zone.currentTrack || {});
+      await this.mpvPlayers.get(zone.id)?.setAudioFilter(chain.lavfiArg);
+    }
+
+    this.broadcastState(true);
+    return zone;
+  }
+
+  public async playDirectUrl(
+    zoneId: string,
+    item: {
+      title: string;
+      artist_name: string;
+      album_title?: string;
+      cover_path?: string | null;
+      duration_sec?: number;
+      streamUrl: string;
+      codec?: string;
+    }
+  ): Promise<ZoneState | null> {
+    const zone = this.getZone(zoneId);
+    if (!zone) return null;
+
+    const syntheticTrack = {
+      id: -Date.now(),
+      album_id: 0,
+      artist_id: 0,
+      title: item.title,
+      artist_name: item.artist_name,
+      album_title: item.album_title || 'YouTube Music',
+      cover_path: item.cover_path || null,
+      disc_number: 1,
+      track_number: 1,
+      duration_sec: item.duration_sec || 0,
+      file_path: item.streamUrl,
+      codec: item.codec || 'OPUS/AAC',
+      sample_rate: 48000,
+      bit_depth: 16,
+      channels: 2,
+      bitrate: 160000,
+      is_lossless: 0,
+      is_hires: 0,
+      is_dsd: 0,
+      lufs: null,
+      peak_db: null,
+      waveform_peaks_json: null,
+      play_count: 0,
+      is_favorite: 0,
+      format_summary: 'YT MUSIC',
+    };
+
+    zone.queue = [syntheticTrack];
+    zone.queueIndex = 0;
+    zone.currentTrack = syntheticTrack;
+    zone.positionSec = 0;
+    zone.durationSec = item.duration_sec || 0;
+    zone.isPlaying = true;
+    zone.isPaused = false;
+    this.liveTelemetry.delete(zone.id);
+    this.refreshSignalPath(zone);
+
+    if (zone.type === 'wasapi') {
+      await this.stopOtherLocalZones(zone.id);
+      const mpv = this.getOrCreateMpv(zone);
+      const chain = buildLavfiFilterChain(zone.dsp, syntheticTrack);
+      await mpv.playFile(item.streamUrl, chain.lavfiArg, 0);
+      await mpv.setVolume(zone.volume).catch(() => {});
+    } else if (zone.type === 'bridge') {
+      this.sendBridgeCmd(zone.id, { type: 'play', url: item.streamUrl, startSec: 0, volume: zone.volume });
+    }
+
+    this.broadcastState(true);
+    return zone;
+  }
+
+  public async transferZone(fromZoneId: string, toZoneId: string): Promise<{ from: ZoneState; to: ZoneState } | null> {
+    const from = this.zones.get(fromZoneId);
+    const to = this.zones.get(toZoneId);
+    if (!from || !to || from.id === to.id) return null;
+
+    const currentTrack = from.currentTrack;
+    const trackIds = from.queue.map((t) => t.id);
+    const idx = Math.max(0, from.queueIndex);
+    const pos = from.positionSec;
+    const wasPlaying = from.isPlaying && !from.isPaused;
+
+    await this.control(from.id, 'stop').catch(() => {});
+    if (from.type === 'wasapi') {
+      const player = this.mpvPlayers.get(from.id);
+      if (player) {
+        try {
+          player.destroy();
+        } catch {
+          // ignore pipe close errors
+        }
+        this.mpvPlayers.delete(from.id);
+      }
+    }
+
+    from.queue = [];
+    from.queueIndex = -1;
+    from.currentTrack = null;
+    from.isPlaying = false;
+    from.isPaused = false;
+    from.signalPath = null;
+
+    if (currentTrack && currentTrack.id < 0 && (currentTrack as any).file_path) {
+      await this.playDirectUrl(to.id, {
+        title: currentTrack.title,
+        artist_name: currentTrack.artist_name || '',
+        album_title: currentTrack.album_title,
+        cover_path: currentTrack.cover_path,
+        duration_sec: currentTrack.duration_sec,
+        streamUrl: (currentTrack as any).file_path,
+        codec: currentTrack.codec,
+      });
+      if (!wasPlaying) await this.control(to.id, 'pause').catch(() => {});
+    } else if (trackIds.length > 0) {
+      await this.playTracks(to.id, trackIds, idx, pos);
+      if (!wasPlaying) await this.control(to.id, 'pause').catch(() => {});
+    }
+
+    this.broadcastState(true);
+    return { from, to };
+  }
+
+  public destroy(): void {
+    this.discovery.stop();
+    for (const p of this.mpvPlayers.values()) {
+      p.destroy();
+    }
+    this.mpvPlayers.clear();
+  }
+}

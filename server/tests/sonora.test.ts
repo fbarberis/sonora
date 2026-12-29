@@ -1,0 +1,203 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { initDb, closeDb, rebuildFtsIndex } from '../src/db/index.js';
+import { parseAutoEqTxt } from '../src/audio/autoeqPresets.js';
+import { buildLavfiFilterChain, computeFrequencyResponse, DEFAULT_DSP_CONFIG } from '../src/audio/dspEngine.js';
+import { computeSignalPath } from '../src/audio/signalPath.js';
+import { scanSingleFile } from '../src/library/scanner.js';
+import { pickNextRadioTrack, applyRadioFeedback } from '../src/radio/roonRadio.js';
+import { splitGenreTokens } from '../src/library/genreNormalizer.js';
+import { saveTrackLyrics, stripLrcTimestamps } from '../src/metadata/lyricsService.js';
+import { getAlbumRecommendations, getTrackRecommendations } from '../src/radio/recommendations.js';
+import { normalizeMaItem } from '../src/integrations/musicAssistant.js';
+import fs from 'node:fs';
+import path from 'node:path';
+
+function findSampleFiles(root: string, exts: string[], limitPerExt = 1): string[] {
+  const found: Record<string, string[]> = {};
+  for (const e of exts) found[e] = [];
+
+  const walk = (dir: string) => {
+    if (exts.every((e) => found[e].length >= limitPerExt)) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const ent of entries) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) walk(full);
+      else if (ent.isFile()) {
+        const ext = path.extname(ent.name).toLowerCase();
+        if (found[ext] && found[ext].length < limitPerExt) {
+          found[ext].push(full);
+        }
+      }
+    }
+  };
+  if (fs.existsSync(root)) walk(root);
+  return exts.flatMap((e) => found[e]);
+}
+
+describe('Sonora MUSE DSP & AutoEQ', () => {
+  it('parses AutoEQ ParametricEQ.txt cleanly', () => {
+    const txt = `
+Preamp: -5.4 dB
+Filter 1: ON LSC Fc 105 Hz Gain 5.2 dB Q 0.70
+Filter 2: ON PK Fc 1450 Hz Gain -0.7 dB Q 1.80
+Filter 3: OFF PK Fc 3000 Hz Gain 2.0 dB Q 1.00
+`;
+    const res = parseAutoEqTxt(txt);
+    expect(res.preampDb).toBe(-5.4);
+    expect(res.bands).toHaveLength(3);
+    expect(res.bands[0].type).toBe('lowshelf');
+    expect(res.bands[1].type).toBe('peaking');
+    expect(res.bands[2].enabled).toBe(false);
+  });
+
+  it('builds valid lavfi filter chain with headroom, PEQ, crossfeed and SoXR resampling', () => {
+    const dsp = {
+      ...DEFAULT_DSP_CONFIG,
+      enabled: true,
+      headroomDb: -3,
+      peqEnabled: true,
+      peqBands: [{ id: '1', enabled: true, type: 'peaking' as const, freq: 1000, gain: 3.5, q: 1.4 }],
+      crossfeed: 'jmeier' as const,
+      resampling: 'power_of_2' as const,
+      targetSampleRate: 192000,
+    };
+    const chain = buildLavfiFilterChain(dsp, { sample_rate: 44100, bit_depth: 16 });
+    expect(chain.hasActiveProcessing).toBe(true);
+    expect(chain.lavfiArg).toContain('volume=-3.00dB');
+    expect(chain.lavfiArg).toContain('equalizer=f=1000');
+    expect(chain.lavfiArg).toContain('bs2b=profile=jmeier');
+    expect(chain.lavfiArg).toContain('aresample=176400:resampler=soxr');
+  });
+
+  it('computes biquad frequency response curve', () => {
+    const pts = computeFrequencyResponse(
+      [{ id: '1', enabled: true, type: 'peaking', freq: 1000, gain: 6, q: 1.0 }],
+      48000,
+      64
+    );
+    expect(pts).toHaveLength(64);
+    const maxDb = Math.max(...pts.map((p) => p.db));
+    expect(maxDb).toBeGreaterThan(5.0);
+  });
+});
+
+describe('Sonora Signal Path classification', () => {
+  it('classifies Lossless for FLAC + WASAPI Exclusive + no DSP', () => {
+    const sp = computeSignalPath(
+      { codec: 'FLAC', sample_rate: 96000, bit_depth: 24, channels: 2 },
+      DEFAULT_DSP_CONFIG,
+      { id: 'w', name: 'Traktor Audio 2', type: 'wasapi', exclusive: true }
+    );
+    expect(sp.quality).toBe('lossless');
+    expect(sp.color).toBe('#9797F6');
+  });
+
+  it('classifies Enhanced for FLAC + WASAPI Exclusive + active PEQ', () => {
+    const sp = computeSignalPath(
+      { codec: 'FLAC', sample_rate: 44100, bit_depth: 16, channels: 2 },
+      {
+        ...DEFAULT_DSP_CONFIG,
+        enabled: true,
+        peqEnabled: true,
+        peqBands: [{ id: '1', enabled: true, type: 'peaking', freq: 200, gain: 2, q: 1 }],
+      },
+      { id: 'w', name: 'Traktor Audio 2', type: 'wasapi', exclusive: true }
+    );
+    expect(sp.quality).toBe('enhanced');
+    expect(sp.color).toBe('#5D9CE0');
+  });
+
+  it('classifies High Quality for MP3 320 kbps and Low Quality for MP3 128 kbps', () => {
+    const hi = computeSignalPath(
+      { codec: 'MP3', sample_rate: 44100, bitrate: 320000 },
+      DEFAULT_DSP_CONFIG,
+      { id: 'w', name: 'Web', type: 'web' }
+    );
+    const lo = computeSignalPath(
+      { codec: 'MP3', sample_rate: 44100, bitrate: 128000 },
+      DEFAULT_DSP_CONFIG,
+      { id: 'w', name: 'Web', type: 'web' }
+    );
+    expect(hi.quality).toBe('high_quality');
+    expect(lo.quality).toBe('low_quality');
+  });
+});
+
+describe('Sonora SQLite FTS5, real H:\\Music scan & Radio', () => {
+  beforeAll(() => {
+    initDb(':memory:');
+  });
+
+  afterAll(() => {
+    closeDb();
+  });
+
+  it('scans sample .flac, .mp3, and .dsf files from H:\\Music and supports FTS5 + Radio', async () => {
+    const samples = findSampleFiles('H:\\Music', ['.flac', '.mp3', '.dsf'], 1);
+    if (samples.length === 0) return; // skip gracefully if H:\Music unavailable
+
+    for (const file of samples) {
+      const res = await scanSingleFile(file, true);
+      expect(['added', 'updated']).toContain(res);
+    }
+
+    rebuildFtsIndex();
+    const { getDb } = await import('../src/db/index.js');
+    const handle = getDb();
+    const tracks = handle.prepare('SELECT id, title, codec, is_lossless, is_dsd FROM tracks').all() as any[];
+    expect(tracks.length).toBe(samples.length);
+
+    if (tracks.length >= 2) {
+      const fb = applyRadioFeedback(tracks[1].id, true);
+      expect(fb.radioScore).toBe(1);
+      const next = pickNextRadioTrack(tracks[0].id, []);
+      expect(next).not.toBeNull();
+
+      // Test lyrics save & timestamp stripping
+      const saved = saveTrackLyrics(tracks[0].id, {
+        synced: '[00:05.00] Hello Sonora\n[00:10.00] Second line',
+        source: 'manual',
+      });
+      expect(saved.plain).toContain('Hello Sonora');
+      expect(stripLrcTimestamps('[00:01.00] Test line')).toBe('Test line');
+
+      // Test recommendations with reasons
+      const albumRow = handle.prepare('SELECT id FROM albums LIMIT 1').get() as any;
+      if (albumRow) {
+        const alRecs = getAlbumRecommendations(albumRow.id, 5);
+        expect(Array.isArray(alRecs)).toBe(true);
+      }
+      const trRecs = getTrackRecommendations(tracks[0].id, 5);
+      expect(Array.isArray(trRecs)).toBe(true);
+    }
+
+    // Test genre normalizer splitting & noise filtering
+    expect(splitGenreTokens('Rock,Musique,Alternative adulte')).toEqual(['Rock', 'Alternative']);
+    expect(splitGenreTokens('Pop; Rock / New Wave')).toEqual(['Pop', 'Rock', 'New Wave']);
+
+    // Test Music Assistant item normalization
+    const maTrack = normalizeMaItem(
+      {
+        item_id: '123',
+        uri: 'tidal://track/123',
+        name: 'Heroes',
+        artists: [{ name: 'David Bowie' }],
+        album: { name: 'Heroes' },
+        duration: 371,
+        provider_mappings: [{ provider_domain: 'tidal--kvcXCkD7' }],
+        metadata: { images: [{ path: 'https://resources.tidal.com/images/abc.jpg' }] },
+      },
+      'track',
+      'http://192.168.68.137:8095'
+    );
+    expect(maTrack.provider).toBe('tidal');
+    expect(maTrack.uri).toBe('tidal://track/123');
+    expect(maTrack.image).toContain('/api/ma/image?url=');
+    expect(maTrack.subtitle).toBe('David Bowie · Heroes');
+  }, 20000);
+});

@@ -1,0 +1,324 @@
+import React, { useEffect } from 'react';
+import {
+  Home,
+  Disc3,
+  Users,
+  Music2,
+  Tag,
+  ListMusic,
+  Clock,
+  Settings,
+  Search,
+  Radio,
+  Globe,
+  Download,
+  Award,
+  BookOpen,
+  Lightbulb,
+} from 'lucide-react';
+import { useSonoraStore } from './store';
+import { apiGet } from './api';
+import { useI18n } from './i18n/useI18n';
+import { TransportBar } from './components/TransportBar';
+import { GlobalSearchModal } from './components/GlobalSearchModal';
+import { TrackDetailModal } from './components/TrackDetailModal';
+import { OnboardingModal } from './components/OnboardingModal';
+import { HomeView } from './views/HomeView';
+import { AlbumsView } from './views/AlbumsView';
+import { AlbumDetailView } from './views/AlbumDetailView';
+import { ArtistsView, ArtistDetailView, CreditPersonView } from './views/ArtistsView';
+import { TracksView, GenresView, PlaylistsView, HistoryView } from './views/SecondaryViews';
+import { SettingsView } from './views/SettingsView';
+import { StreamingView } from './views/StreamingView';
+import { QueueView } from './views/QueueView';
+import { DownloadsView } from './views/DownloadsView';
+import { ExploreMetadataView, LabelDetailView } from './views/ExploreMetadataView';
+import { GuideView } from './views/GuideView';
+import { RoadmapView } from './views/RoadmapView';
+
+const NAV_GROUPS = [
+  {
+    key: 'nav.explore',
+    title: 'Explorar',
+    items: [
+      { view: 'home' as const, key: 'nav.home', label: 'Home', icon: Home },
+      { view: 'queue' as const, key: 'nav.queue', label: 'Cola / Now Playing', icon: ListMusic },
+      { view: 'streaming' as const, key: 'nav.streaming', label: 'Streaming', icon: Globe },
+    ],
+  },
+  {
+    key: 'nav.library',
+    title: 'Mi Biblioteca',
+    items: [
+      { view: 'albums' as const, key: 'nav.albums', label: 'Álbumes', icon: Disc3 },
+      { view: 'artists' as const, key: 'nav.artists', label: 'Artistas', icon: Users },
+      { view: 'explore' as const, key: 'nav.creditsLabels', label: 'Créditos y Sellos', icon: Award },
+      { view: 'tracks' as const, key: 'nav.tracks', label: 'Tracks', icon: Music2 },
+      { view: 'genres' as const, key: 'nav.genres', label: 'Géneros', icon: Tag },
+      { view: 'playlists' as const, key: 'nav.playlists', label: 'Playlists', icon: ListMusic },
+    ],
+  },
+  {
+    key: 'nav.system',
+    title: 'Sistema',
+    items: [
+      { view: 'downloads' as const, key: 'nav.downloads', label: 'Descargas', icon: Download },
+      { view: 'history' as const, key: 'nav.history', label: 'Historial', icon: Clock },
+      { view: 'guide' as const, key: 'nav.guide', label: 'Guía rápida', icon: BookOpen },
+      { view: 'roadmap' as const, key: 'nav.roadmap', label: 'Roadmap y Feedback', icon: Lightbulb },
+      { view: 'settings' as const, key: 'nav.settings', label: 'Settings', icon: Settings },
+    ],
+  },
+];
+
+const MOBILE_NAV = [
+  { view: 'home' as const, key: 'nav.home', label: 'Home', icon: Home },
+  { view: 'albums' as const, key: 'nav.albums', label: 'Álbumes', icon: Disc3 },
+  { view: 'streaming' as const, key: 'nav.mobileStream', label: 'Stream', icon: Globe },
+  { view: 'queue' as const, key: 'nav.mobileQueue', label: 'Cola', icon: ListMusic },
+  { view: 'downloads' as const, key: 'nav.mobileOffline', label: 'Offline', icon: Download },
+];
+
+export const App: React.FC = () => {
+  const { t } = useI18n();
+  const {
+    route,
+    navigate,
+    zones,
+    activeZoneId,
+    setZones,
+    setScanStatus,
+    setAnalysisStatus,
+    setEnrichmentStatus,
+    bumpMetadataVersion,
+    loadLanguages,
+    setSearchOpen,
+    scanStatus,
+    enrichmentStatus,
+    trackDetailId,
+    setTrackDetailId,
+    onboardingOpen,
+    setOnboardingOpen,
+  } = useSonoraStore();
+
+  useEffect(() => {
+    loadLanguages();
+  }, []);
+
+  useEffect(() => {
+    if (localStorage.getItem('sonora-onboarding-done')) return;
+    apiGet('/api/library/stats')
+      .then((s) => {
+        if (s && s.albums === 0) setOnboardingOpen(true);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    apiGet('/api/zones').then(setZones).catch(() => {});
+
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${window.location.host}/ws`;
+    let ws: WebSocket | null = null;
+    let closed = false;
+
+    const connect = () => {
+      if (closed) return;
+      ws = new WebSocket(wsUrl);
+      ws.onmessage = (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          if (msg.type === 'zones') setZones(msg.data);
+          else if (msg.type === 'scan') setScanStatus(msg.data);
+          else if (msg.type === 'analysis') setAnalysisStatus(msg.data);
+          else if (msg.type === 'enrichment') setEnrichmentStatus(msg.data);
+          else if (msg.type === 'metadata_updated') {
+            bumpMetadataVersion();
+            if (msg.data?.kind === 'i18n') {
+              loadLanguages();
+            }
+          }
+        } catch {
+          // ignore
+        }
+      };
+      ws.onclose = () => {
+        if (!closed) setTimeout(connect, 2000);
+      };
+    };
+    connect();
+
+    return () => {
+      closed = true;
+      ws?.close();
+    };
+  }, []);
+
+  const renderView = () => {
+    switch (route.view) {
+      case 'home': return <HomeView />;
+      case 'queue': return <QueueView />;
+      case 'streaming': return <StreamingView />;
+      case 'albums': return <AlbumsView />;
+      case 'album': return <AlbumDetailView id={route.id} />;
+      case 'artists': return <ArtistsView />;
+      case 'artist': return <ArtistDetailView id={route.id} />;
+      case 'credit': return <CreditPersonView name={route.name} />;
+      case 'explore': return <ExploreMetadataView />;
+      case 'label': return <LabelDetailView name={route.name} />;
+      case 'tracks': return <TracksView />;
+      case 'genres': return <GenresView />;
+      case 'playlists': return <PlaylistsView />;
+      case 'downloads': return <DownloadsView />;
+      case 'history': return <HistoryView />;
+      case 'guide': return <GuideView />;
+      case 'roadmap': return <RoadmapView />;
+      case 'settings': return <SettingsView />;
+    }
+  };
+
+  return (
+    <div className="h-[100dvh] w-full flex flex-col bg-canvas text-primary overflow-hidden">
+      <GlobalSearchModal />
+      {trackDetailId !== null && <TrackDetailModal trackId={trackDetailId} onClose={() => setTrackDetailId(null)} />}
+      {onboardingOpen && <OnboardingModal onClose={() => setOnboardingOpen(false)} />}
+
+      {/* Mobile Top Bar (< md) */}
+      <header className="flex md:hidden items-center justify-between px-3 py-2 min-h-[56px] bg-panel/95 backdrop-blur border-b border-border/70 shrink-0 pt-[max(0.5rem,env(safe-area-inset-top))]">
+        <button onClick={() => navigate({ view: 'home' })} className="flex items-center gap-2.5 min-h-[44px] pr-2">
+          <div className="w-8 h-8 rounded-xl bg-accent flex items-center justify-center shadow">
+            <Radio className="w-4 h-4 text-white" />
+          </div>
+          <span className="font-editorial text-2xl font-bold leading-none">Sonora</span>
+        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => navigate({ view: 'explore' })}
+            className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-card/70 text-secondary hover:text-primary active:scale-95 transition"
+            title="Créditos y Sellos"
+          >
+            <Award className="w-5 h-5" />
+          </button>
+          <button
+            onClick={() => setSearchOpen(true)}
+            className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-card/70 text-secondary hover:text-primary active:scale-95 transition"
+            title="Buscar"
+          >
+            <Search className="w-5 h-5" />
+          </button>
+          <button
+            onClick={() => navigate({ view: 'settings' })}
+            className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-card/70 text-secondary hover:text-primary active:scale-95 transition"
+            title="Settings"
+          >
+            <Settings className="w-5 h-5" />
+          </button>
+        </div>
+      </header>
+
+      <div className="flex-1 flex overflow-hidden">
+        {/* Sidebar (Desktop) */}
+        <aside className="hidden md:flex w-56 bg-panel border-r border-border/70 flex-col shrink-0">
+          <div className="px-5 py-5 flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center shadow">
+              <Radio className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <div className="font-editorial text-2xl font-bold leading-none tracking-tight">Sonora</div>
+              <div className="text-[10px] text-secondary uppercase tracking-widest">Hi-Fi Library</div>
+            </div>
+          </div>
+
+          <div className="px-3 mb-4">
+            <button
+              onClick={() => setSearchOpen(true)}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-canvas/50 hover:bg-card border border-border/40 text-xs text-secondary transition"
+            >
+              <span className="flex items-center gap-2">
+                <Search className="w-3.5 h-3.5" /> {t('nav.searchPlaceholder', 'Buscar...')}
+              </span>
+              <kbd className="text-[10px] font-mono opacity-50">{t('nav.searchHint', 'Ctrl K')}</kbd>
+            </button>
+          </div>
+
+          <nav className="flex-1 px-2.5 space-y-5 overflow-y-auto pb-4">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.key} className="space-y-0.5">
+                <div className="px-3 pb-1 text-[10px] uppercase tracking-[0.16em] text-secondary/60 font-medium">
+                  {t(group.key, group.title)}
+                </div>
+                {group.items.map(({ view, key, label, icon: Icon }) => {
+                  const active =
+                    route.view === view ||
+                    (view === 'albums' && route.view === 'album') ||
+                    (view === 'artists' && (route.view === 'artist' || route.view === 'credit')) ||
+                    (view === 'explore' && route.view === 'label');
+                  return (
+                    <button
+                      key={view}
+                      onClick={() => navigate({ view } as any)}
+                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-md text-[13px] font-medium transition border-l-2 ${
+                        active
+                          ? 'bg-white/[0.06] text-primary border-accent'
+                          : 'border-transparent text-secondary hover:text-primary hover:bg-white/[0.03]'
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-accent' : ''}`} />
+                      <span className="flex-1 text-left truncate">{t(key, label)}</span>
+                      {view === 'queue' && (() => {
+                        const az = zones.find((z) => z.id === activeZoneId) || zones[0];
+                        return az && az.queue.length > 0 ? (
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-white/[0.06] text-secondary">
+                            {az.queue.length}
+                          </span>
+                        ) : null;
+                      })()}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+
+          {scanStatus?.running && (
+            <div className="m-3 p-2.5 rounded-lg bg-accent/10 border border-accent/30 text-[11px] text-accent">
+              Escaneando: {scanStatus.processedFiles}/{scanStatus.totalFiles}
+            </div>
+          )}
+          {enrichmentStatus?.running && (
+            <div className="m-3 p-2.5 rounded-lg bg-lossless/10 border border-lossless/30 text-[11px] text-lossless truncate">
+              Enriqueciendo ({enrichmentStatus.stage}): {enrichmentStatus.processed}/{enrichmentStatus.total}
+            </div>
+          )}
+        </aside>
+
+        {/* Main Content */}
+        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden">{renderView()}</main>
+      </div>
+
+      {/* Persistent Transport Bar */}
+      <TransportBar />
+
+      {/* Mobile Bottom Navigation Bar (< md) */}
+      <nav className="flex md:hidden items-center justify-around bg-panel/95 backdrop-blur border-t border-border/70 px-1.5 py-1.5 min-h-[62px] pb-[max(0.375rem,env(safe-area-inset-bottom))] shrink-0">
+        {MOBILE_NAV.map(({ view, key, label, icon: Icon }) => {
+          const active = route.view === view;
+          return (
+            <button
+              key={view}
+              onClick={() => navigate({ view } as any)}
+              className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 px-1 rounded-xl text-[11px] font-semibold transition active:scale-95 ${
+                active ? 'bg-accent/15 text-accent' : 'text-secondary hover:text-primary'
+              }`}
+            >
+              <Icon className="w-5 h-5 shrink-0" />
+              <span className="truncate max-w-full">{t(key, label)}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+};
+
+export default App;

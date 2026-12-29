@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sonora: Biblioteca Hi-Fi editorial y bit-perfect gratuita</title>
+    <meta name="description" content="Alternativa gratuita, local-first y financiada por donaciones a Roon. Metadatos cruzados, Signal Path veraz, Android 14+ Bit-Perfect y Sonora Bridge para Raspberry Pi." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>Sonora</a>
+        <nav class="nav-links" aria-label="Principal">
+          <a href="#features" data-i18n="nav.features">Funciones</a>
+          <a href="#onboarding" data-i18n="nav.onboarding">Onboarding</a>
+          <a href="#compare" data-i18n="nav.compare">Comparativa</a>
+          <a href="#roadmap" data-i18n="nav.roadmap">Roadmap</a>
+          <a href="#donaciones" data-i18n="nav.donations">Donaciones</a>
+        </nav>
+        <div class="nav-actions">
+          <div class="lang-toggle" role="group" aria-label="Language">
+            <button type="button" class="lang-btn" data-lang="es" aria-pressed="true">ES</button>
+            <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+          </div>
+          <a class="btn btn-primary" href="https://github.com/fbarberis/sonora" target="_blank" rel="noreferrer" data-i18n="nav.github">Ver en GitHub</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="wrap hero-grid">
+          <div>
+            <h1 data-i18n="hero.title">Tu música real, sin pagar $830.</h1>
+            <p class="hero-lead" data-i18n="hero.lead">Metadatos cruzados, Signal Path veraz y audio bit-perfect gratis por donaciones.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary" href="#onboarding" data-i18n="hero.ctaStart">Empezar en 3 minutos</a>
+              <a class="btn btn-ghost" href="#donaciones" data-i18n="hero.ctaDonate">Apoyar con donación</a>
+            </div>
+          </div>
+
+          <div class="signal-panel" aria-label="Demostrador interactivo de Signal Path">
+            <div class="tab-strip">
+              <button class="tab-btn sp-btn" type="button" aria-pressed="true" data-mode="lossless">Bit-Perfect</button>
+              <button class="tab-btn sp-btn" type="button" aria-pressed="false" data-mode="dsp">Ecualización</button>
+              <button class="tab-btn sp-btn" type="button" aria-pressed="false" data-mode="dsd">DSD a PCM</button>
+            </div>
+            <div class="signal-header">
+              <span class="signal-title">Signal Path en vivo</span>
+              <span class="signal-badge" id="sp-label" style="color: var(--lossless);">Lossless</span>
+            </div>
+            <ul class="signal-list" id="sp-list">
+              <li class="signal-step">
+                <span class="signal-dot" style="background: var(--lossless);"></span>
+                <div>
+                  <div class="signal-step-name">Source</div>
+                  <div class="signal-step-sub">FLAC 96 kHz 24-bit 2ch</div>
+                </div>
+              </li>
+              <li class="signal-step">
+                <span class="signal-dot" style="background: var(--lossless);"></span>
+                <div>
+                  <div class="signal-step-name">Audio Decode</div>
+                  <div class="signal-step-sub">FLAC a S32PCM nativo</div>
+                </div>
+              </li>
+              <li class="signal-step">
+                <span class="signal-dot" style="background: var(--lossless);"></span>
+                <div>
+                  <div class="signal-step-name">USB DAC Output</div>
+                  <div class="signal-step-sub">WASAPI Exclusive 96 kHz</div>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="features">
+        <div class="wrap">
+          <h2 data-i18n="features.title">Todo lo que hace especial a Sonora</h2>
+          <p class="section-lead" data-i18n="features.lead">Sin funciones bloqueadas tras un muro de pago. Todo corre localmente en tu propio hardware.</p>
+          <div class="features-grid">
+            <article class="feature">
+              <h3>Metadatos cruzados</h3>
+              <p>Explorá compositores, productores, músicos, sellos, estudios y obras conectadas en toda tu biblioteca.</p>
+            </article>
+            <article class="feature">
+              <h3>Signal Path veraz</h3>
+              <p>Telemetría real desde mpv y WASAPI: detecta resampling, volumen digital y conversión DSD a PCM.</p>
+            </article>
+            <article class="feature">
+              <h3>Android Bit-Perfect</h3>
+              <p>App nativa con soporte Android 14+ para enviar audio directo a tu DAC USB-C en primer plano.</p>
+            </article>
+            <article class="feature">
+              <h3>Letras reactivas</h3>
+              <p>Barrido karaoke a 60 FPS impulsado por los picos reales del waveform de cada tema.</p>
+            </article>
+            <article class="feature">
+              <h3>Streaming e IA opcional</h3>
+              <p>YouTube Music directo sin cuenta, Spotify, Music Assistant y reseñas con Ollama local o tu API key.</p>
+            </article>
+            <article class="feature">
+              <h3>Core sincronizado</h3>
+              <p>Los enriquecimientos se guardan en SQLite con snapshot JSON y se reflejan en vivo en todos tus clientes.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="onboarding">
+        <div class="wrap">
+          <h2>Onboarding en 3 minutos</h2>
+          <p class="section-lead">Elegí tu plataforma. Al abrir Sonora por primera vez, el asistente de 5 pasos detecta tu música, prueba tu DAC y enlaza tu celular.</p>
+          <div class="onboarding-box">
+            <div class="tab-strip" role="tablist" aria-label="Plataforma de instalación">
+              <button class="tab-btn ob-btn" type="button" aria-pressed="true" data-target="win">Windows</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="docker">Docker y NAS</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="android">Android DAC</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="bridge">Raspberry Pi</button>
+            </div>
+
+            <div class="ob-pane" id="pane-win">
+              <div class="code-block">
+                <button class="copy-btn" type="button" data-copy="git clone https://github.com/fbarberis/sonora.git && cd sonora&#10;npm install && npm run build&#10;.\start_sonora.bat">Copiar</button>
+                <pre>git clone https://github.com/fbarberis/sonora.git && cd sonora
+npm install && npm run build
+.\start_sonora.bat</pre>
+              </div>
+              <ol class="steps-list">
+                <li><strong>Paso 1:</strong> Elegí tema oscuro o claro en el asistente.</li>
+                <li><strong>Paso 2:</strong> Confirmá la carpeta auto-detectada y activá el enriquecimiento automático.</li>
+                <li><strong>Paso 3:</strong> Seleccioná tu DAC USB y tocá Probar sonido (440 Hz suave).</li>
+              </ol>
+            </div>
+
+            <div class="ob-pane" id="pane-docker" hidden>
+              <div class="code-block">
+                <button class="copy-btn" type="button" data-copy="MUSIC_DIR=/ruta/a/tu/musica docker compose up -d --build">Copiar</button>
+                <pre>MUSIC_DIR=/ruta/a/tu/musica docker compose up -d --build</pre>
+              </div>
+              <ol class="steps-list">
+                <li><strong>Acceso web:</strong> Abrí http://tu-servidor:4747 desde cualquier navegador.</li>
+                <li><strong>Persistencia:</strong> Metadatos y snapshots quedan seguros en ./data.</li>
+              </ol>
+            </div>
+
+            <div class="ob-pane" id="pane-android" hidden>
+              <div class="code-block">
+                <button class="copy-btn" type="button" data-copy="http://tu-pc:4747/api/companion/download">Copiar</button>
+                <pre>http://tu-pc:4747/api/companion/download</pre>
+              </div>
+              <ol class="steps-list">
+                <li><strong>Descargá el APK</strong> directo desde tu Sonora Core sin cables ni ADB.</li>
+                <li><strong>Conectá tu DAC USB-C:</strong> la app se auto-selecciona como salida principal y activa Bit-Perfect en Android 14+.</li>
+              </ol>
+            </div>
+
+            <div class="ob-pane" id="pane-bridge" hidden>
+              <div class="code-block">
+                <button class="copy-btn" type="button" data-copy='bash bridge/install-rpi.sh ws://192.168.1.50:4747/ws/bridge "Living RPi DAC" auto'>Copiar</button>
+                <pre>bash bridge/install-rpi.sh ws://192.168.1.50:4747/ws/bridge "Living RPi DAC" auto</pre>
+              </div>
+              <ol class="steps-list">
+                <li><strong>Sin dependencias pesadas:</strong> solo Node 22+ y mpv vía systemd.</li>
+                <li><strong>Aparece solo</strong> en el selector de zonas de Sonora Core.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="compare">
+        <div class="wrap">
+          <h2>Comparativa honesta</h2>
+          <p class="section-lead">Pensado para quienes valoran la experiencia editorial de Roon sin aceptar su precio.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Reproductor</th>
+                  <th>Costo</th>
+                  <th>Créditos y sellos</th>
+                  <th>Signal Path real</th>
+                  <th>Android USB DAC</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="col-sonora">Sonora</td>
+                  <td class="col-sonora">Gratis (donaciones)</td>
+                  <td>Sí, navegable</td>
+                  <td>Sí, telemetría DAC</td>
+                  <td>Sí, Android 14+</td>
+                </tr>
+                <tr>
+                  <td>Roon</td>
+                  <td>$14.99/mes o $829.99</td>
+                  <td>Sí</td>
+                  <td>Sí</td>
+                  <td>Parcial (ARC)</td>
+                </tr>
+                <tr>
+                  <td>Audirvana Origin</td>
+                  <td>$149.99 único</td>
+                  <td>Básico</td>
+                  <td>Sí</td>
+                  <td>No</td>
+                </tr>
+                <tr>
+                  <td>Plexamp</td>
+                  <td>$4.99/mes o $119.99+</td>
+                  <td>Limitado</td>
+                  <td>Básico</td>
+                  <td>No</td>
+                </tr>
+                <tr>
+                  <td>Navidrome</td>
+                  <td>Gratis open-source</td>
+                  <td>Básico</td>
+                  <td>No</td>
+                  <td>No</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="roadmap">
+        <div class="wrap">
+          <h2>En qué estamos trabajando</h2>
+          <p class="section-lead">El desarrollo es abierto y guiado por la comunidad. Enviá ideas o reportá errores directo desde la app o en GitHub Issues.</p>
+          <div class="donate-grid">
+            <div class="donate-card">
+              <h3>Trabajando ahora</h3>
+              <p>Instructivo visual de onboarding a prueba de balas, multi-room sincronizado y capa USB Audio UAC1/UAC2 directa en Android.</p>
+            </div>
+            <div class="donate-card">
+              <h3>Próximamente</h3>
+              <p>Modo Android TV y Apple TV, instaladores firmados para Windows y macOS, y tarjetas compartibles de Signal Path.</p>
+            </div>
+            <div class="donate-card">
+              <h3>Pedí una función</h3>
+              <p>Usá la sección Roadmap y Feedback dentro de Sonora o abrí un issue público con tu caso de uso.</p>
+              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/issues/new" target="_blank" rel="noreferrer">Abrir Issue en GitHub</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="donaciones">
+        <div class="wrap">
+          <h2>Financiado por donaciones</h2>
+          <p class="section-lead">Sonora es 100% gratuito y sin funciones bloqueadas. Tu aporte sostiene el desarrollo, el soporte de nuevos DACs y las mejoras de la comunidad.</p>
+          <div class="donate-grid">
+            <div class="donate-card">
+              <h3>GitHub Sponsors</h3>
+              <p>Apoyo mensual o único directo desde tu cuenta de GitHub sin comisiones ocultas.</p>
+              <a class="btn btn-primary" href="https://github.com/sponsors/fbarberis" target="_blank" rel="noreferrer">Apoyar en GitHub</a>
+            </div>
+            <div class="donate-card">
+              <h3>Ko-fi</h3>
+              <p>Donación rápida con tarjeta o PayPal desde cualquier país para invitar un café.</p>
+              <a class="btn btn-ghost" href="https://ko-fi.com" target="_blank" rel="noreferrer">Invitar un café</a>
+            </div>
+            <div class="donate-card">
+              <h3>Cafecito (AR)</h3>
+              <p>Opción local en pesos argentinos para sumar desde Argentina sin costos en dólares.</p>
+              <a class="btn btn-ghost" href="https://cafecito.app" target="_blank" rel="noreferrer">Sumar en Cafecito</a>
+            </div>
+          </div>
+
+          <div class="guarantee">
+            <h3>Garantía de Continuidad Perpetua</h3>
+            <p>Tu música y tus metadatos viven siempre en tu disco, sin DRM ni servidores obligatorios. <strong>Si el proyecto alguna vez queda sin soporte oficial, será publicado en código abierto con licencia gratuita para uso particular.</strong></p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap footer">
+      <span>Sonora Audio Project</span>
+      <span>Gratuito, local-first y sostenido por la comunidad.</span>
+    </footer>
+
+    <script>
+      const SP_MODES = {
+        lossless: {
+          label: 'Lossless',
+          color: 'var(--lossless)',
+          steps: [
+            ['Source', 'FLAC 96 kHz 24-bit 2ch', 'var(--lossless)'],
+            ['Audio Decode', 'FLAC a S32PCM nativo', 'var(--lossless)'],
+            ['USB DAC Output', 'WASAPI Exclusive 96 kHz', 'var(--lossless)'],
+          ],
+        },
+        dsp: {
+          label: 'Enhanced',
+          color: 'var(--enhanced)',
+          steps: [
+            ['Source', 'FLAC 44.1 kHz 16-bit 2ch', 'var(--lossless)'],
+            ['DSP 64-bit', 'AutoEQ 10 bandas y Crossfeed bs2b', 'var(--enhanced)'],
+            ['USB DAC Output', 'WASAPI Exclusive 44.1 kHz S32', 'var(--enhanced)'],
+          ],
+        },
+        dsd: {
+          label: 'High Quality',
+          color: 'var(--highq)',
+          steps: [
+            ['Source', 'DSD64 352.8 kHz 1-bit 2ch', 'var(--lossless)'],
+            ['DSD a PCM', 'Conversión FFmpeg/mpv sin DSD nativo', 'var(--highq)'],
+            ['Resampling DAC', '352.8 kHz a 96 kHz límite de hardware', 'var(--highq)'],
+          ],
+        },
+      };
+
+      const spBtns = document.querySelectorAll('.sp-btn');
+      const spLabel = document.getElementById('sp-label');
+      const spList = document.getElementById('sp-list');
+      spBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = SP_MODES[btn.dataset.mode];
+          if (!mode) return;
+          spBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          spLabel.textContent = mode.label;
+          spLabel.style.color = mode.color;
+          spList.innerHTML = mode.steps
+            .map(([t, s, c]) => `<li class="signal-step"><span class="signal-dot" style="background:${c};"></span><div><div class="signal-step-name">${t}</div><div class="signal-step-sub">${s}</div></div></li>`)
+            .join('');
+        });
+      });
+
+      const obBtns = document.querySelectorAll('.ob-btn');
+      const obPanes = document.querySelectorAll('.ob-pane');
+      obBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = 'pane-' + btn.dataset.target;
+          obBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          obPanes.forEach((p) => { p.hidden = p.id !== target; });
+        });
+      });
+
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(btn.dataset.copy);
+            const prev = btn.textContent;
+            btn.textContent = 'Copiado';
+            setTimeout(() => { btn.textContent = prev; }, 1600);
+          } catch {}
+        });
+      });
+
+      const SITE_I18N = {
+        es: {
+          'nav.features': 'Funciones',
+          'nav.onboarding': 'Onboarding',
+          'nav.compare': 'Comparativa',
+          'nav.roadmap': 'Roadmap',
+          'nav.donations': 'Donaciones',
+          'nav.github': 'Ver en GitHub',
+          'hero.title': 'Tu música real, sin pagar $830.',
+          'hero.lead': 'Metadatos cruzados, Signal Path veraz y audio bit-perfect gratis por donaciones.',
+          'hero.ctaStart': 'Empezar en 3 minutos',
+          'hero.ctaDonate': 'Apoyar con donación',
+          'features.title': 'Todo lo que hace especial a Sonora',
+          'features.lead': 'Sin funciones bloqueadas tras un muro de pago. Todo corre localmente en tu propio hardware.',
+        },
+        en: {
+          'nav.features': 'Features',
+          'nav.onboarding': 'Onboarding',
+          'nav.compare': 'Compare',
+          'nav.roadmap': 'Roadmap',
+          'nav.donations': 'Donations',
+          'nav.github': 'View on GitHub',
+          'hero.title': 'Your real music, without paying $830.',
+          'hero.lead': 'Cross-linked metadata, honest Signal Path, and bit-perfect audio funded by donations.',
+          'hero.ctaStart': 'Start in 3 minutes',
+          'hero.ctaDonate': 'Support with a donation',
+          'features.title': 'Everything that makes Sonora special',
+          'features.lead': 'No features locked behind a paywall. Everything runs locally on your own hardware.',
+        },
+      };
+
+      const applySiteLang = (lang) => {
+        const dict = SITE_I18N[lang] || SITE_I18N.es;
+        document.documentElement.lang = lang;
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+          const val = dict[el.getAttribute('data-i18n')];
+          if (val) el.textContent = val;
+        });
+        document.querySelectorAll('.lang-btn').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+        });
+        try { localStorage.setItem('sonora-site-lang', lang); } catch {}
+      };
+
+      document.querySelectorAll('.lang-btn').forEach((btn) => {
+        btn.addEventListener('click', () => applySiteLang(btn.dataset.lang));
+      });
+      try {
+        const saved = localStorage.getItem('sonora-site-lang');
+        if (saved === 'en' || saved === 'es') applySiteLang(saved);
+      } catch {}
+    </script>
+  </body>
+</html>

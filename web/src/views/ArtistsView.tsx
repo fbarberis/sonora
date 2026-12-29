@@ -1,0 +1,410 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Sparkles, User } from 'lucide-react';
+import { apiGet, apiPost } from '../api';
+import { useSonoraStore } from '../store';
+import { Artist } from '../types';
+import { Artwork, FormatBadge, resolveArtworkUrl } from '../components/Artwork';
+
+export const ArtistsView: React.FC = () => {
+  const { navigate, metadataVersion } = useSonoraStore();
+  const [artists, setArtists] = useState<Artist[]>([]);
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    const q = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
+    apiGet(`/api/artists${q}`).then((d) => setArtists(d.items || [])).catch(() => {});
+  }, [search, metadataVersion]);
+
+  return (
+    <div className="p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6 max-w-7xl mx-auto min-w-0 pb-10">
+      <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
+        <h1 className="font-editorial text-3xl sm:text-4xl font-semibold">Artistas</h1>
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Filtrar artistas..."
+          className="w-full sm:w-56 bg-card border border-border rounded-full px-4 py-2 text-xs text-primary outline-none focus:border-accent"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-4 sm:gap-6">
+        {artists.map((ar) => (
+          <button
+            key={ar.id}
+            onClick={() => navigate({ view: 'artist', id: ar.id })}
+            className="group flex flex-col items-center text-center gap-2"
+          >
+            <div className="w-32 h-32 rounded-full overflow-hidden bg-card border border-border/50 flex items-center justify-center shadow">
+              {ar.image_path ? (
+                <img src={resolveArtworkUrl(ar.image_path, metadataVersion) || ''} alt={ar.name} className="w-full h-full object-cover" />
+              ) : (
+                <User className="w-10 h-10 text-secondary opacity-40" />
+              )}
+            </div>
+            <div className="text-xs font-semibold group-hover:text-accent truncate max-w-full">{ar.name}</div>
+            <div className="text-[11px] text-secondary">{ar.album_count} álbumes</div>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
+  const { navigate, goBack, setFocus, metadataVersion } = useSonoraStore();
+  const [data, setData] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = () => {
+    apiGet(`/api/artists/${id}`).then(setData).catch(() => {});
+  };
+
+  useEffect(() => {
+    load();
+  }, [id, metadataVersion]);
+
+  if (!data) return <div className="p-8 text-sm text-secondary">Cargando artista...</div>;
+  const {
+    artist,
+    albums,
+    appearsOn,
+    similarArtists = [],
+    relations = [],
+    labels = [],
+    keyCollaborators = [],
+  } = data;
+  const bio = artist.bio_es || artist.bio_en;
+  let artistTags: string[] = [];
+  try {
+    const parsed = JSON.parse(artist.tags_json || '[]');
+    if (Array.isArray(parsed)) artistTags = parsed;
+  } catch {
+    // ignore
+  }
+
+  const enrich = async () => {
+    setBusy(true);
+    try {
+      await apiPost(`/api/enrich/artist/${id}`, {});
+      load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-8 max-w-6xl mx-auto pb-20 min-w-0">
+      <button onClick={goBack} className="flex items-center gap-1 text-xs text-secondary hover:text-primary">
+        <ArrowLeft className="w-3.5 h-3.5" /> Volver
+      </button>
+
+      <div className="flex flex-col md:flex-row gap-8 items-start">
+        <div className="w-44 h-44 rounded-full overflow-hidden bg-card border border-border shrink-0 flex items-center justify-center shadow-xl">
+          {artist.image_path ? (
+            <img src={resolveArtworkUrl(artist.image_path, metadataVersion) || ''} alt={artist.name} className="w-full h-full object-cover" />
+          ) : (
+            <User className="w-16 h-16 text-secondary opacity-40" />
+          )}
+        </div>
+        <div className="space-y-3 flex-1">
+          <h1 className="font-editorial text-5xl font-semibold">{artist.name}</h1>
+          <div className="flex flex-wrap gap-3 text-xs text-secondary">
+            {artist.country && <span>País: {artist.country}</span>}
+            {artist.born_or_formed && <span>· Origen / Inicio: {artist.born_or_formed}</span>}
+          </div>
+          {artistTags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {artistTags.slice(0, 10).map((tag) => (
+                <button
+                  key={tag}
+                  onClick={() => {
+                    setFocus({ mood: tag, sort: 'recent' });
+                    navigate({ view: 'albums' });
+                  }}
+                  className="px-2.5 py-0.5 rounded-full bg-panel border border-border hover:border-accent text-[11px] text-secondary hover:text-primary"
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
+          )}
+          {labels.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-secondary text-[11px]">Sellos:</span>
+              {labels.map((lb: any) => (
+                <button
+                  key={lb.label}
+                  onClick={() => navigate({ view: 'label', name: lb.label })}
+                  className="px-2.5 py-0.5 rounded-full bg-accent/15 text-accent hover:bg-accent/25 text-[11px] font-medium"
+                >
+                  {lb.label} ({lb.album_count})
+                </button>
+              ))}
+            </div>
+          )}
+          {bio ? (
+            <p className="text-sm leading-7 text-primary/90 max-w-3xl">{bio}</p>
+          ) : (
+            <div className="text-xs text-secondary">Sin biografía todavía.</div>
+          )}
+          <button
+            onClick={enrich}
+            disabled={busy}
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-card hover:bg-elevated border border-border text-xs font-medium"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-lossless" />
+            {busy ? 'Consultando Wikipedia y MusicBrainz...' : 'Traer biografía, foto y relaciones'}
+          </button>
+        </div>
+      </div>
+
+      {/* Relations (Members / Bands / Projects) */}
+      {relations.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-editorial text-2xl font-semibold">Integrantes y proyectos relacionados</h2>
+          <div className="flex flex-wrap gap-2">
+            {relations.map((rel: any, idx: number) => (
+              <button
+                key={`${rel.related_name}-${idx}`}
+                onClick={() =>
+                  rel.related_artist_id
+                    ? navigate({ view: 'artist', id: rel.related_artist_id })
+                    : navigate({ view: 'credit', name: rel.related_name })
+                }
+                className="px-3 py-1.5 rounded-full bg-card hover:bg-elevated border border-border/50 text-xs transition"
+              >
+                <span className="font-semibold text-primary hover:text-accent">{rel.related_name}</span>{' '}
+                <span className="text-secondary text-[11px]">· {rel.relation_type}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Key Collaborators */}
+      {keyCollaborators.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-editorial text-2xl font-semibold">Productores, compositores y colaboradores frecuentes</h2>
+          <div className="flex flex-wrap gap-2">
+            {keyCollaborators.map((c: any) => (
+              <button
+                key={c.person_name}
+                onClick={() => navigate({ view: 'credit', name: c.person_name })}
+                className="px-3 py-1.5 rounded-full bg-card hover:bg-elevated border border-border/50 text-xs transition"
+              >
+                <span className="font-semibold text-primary hover:text-accent">{c.person_name}</span>{' '}
+                <span className="text-secondary text-[11px]">· {c.roles}</span>{' '}
+                <span className="text-accent text-[10px] font-mono">({c.album_count})</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="space-y-4">
+        <h2 className="font-editorial text-2xl font-semibold">Discografía en tu biblioteca ({albums.length})</h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5">
+          {albums.map((a: any) => (
+            <button key={a.id} onClick={() => navigate({ view: 'album', id: a.id })} className="text-left group space-y-2">
+              <div className="aspect-square rounded-xl overflow-hidden bg-card relative">
+                <Artwork src={a.cover_path} alt={a.title} />
+                <div className="absolute bottom-2 left-2">
+                  <FormatBadge label={a.format_summary} isDsd={a.is_dsd} isHires={a.is_hires} />
+                </div>
+              </div>
+              <div className="text-xs font-semibold truncate group-hover:text-accent">{a.title}</div>
+              <div className="text-[11px] text-secondary">{a.year || ''}</div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {appearsOn.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="font-editorial text-2xl font-semibold">Aparece en (Créditos)</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5">
+            {appearsOn.map((a: any, i: number) => (
+              <button key={i} onClick={() => navigate({ view: 'album', id: a.id })} className="text-left group space-y-2">
+                <div className="aspect-square rounded-xl overflow-hidden bg-card">
+                  <Artwork src={a.cover_path} alt={a.title} />
+                </div>
+                <div className="text-xs font-semibold truncate group-hover:text-accent">{a.title}</div>
+                <div className="text-[11px] text-accent">{a.role_name}</div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {similarArtists.length > 0 && (
+        <section className="space-y-4">
+          <h2 className="font-editorial text-2xl font-semibold">Artistas similares en tu biblioteca</h2>
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-5">
+            {similarArtists.map((sa: any) => (
+              <button key={sa.id} onClick={() => navigate({ view: 'artist', id: sa.id })} className="group flex flex-col items-center text-center gap-1.5">
+                <div className="w-24 h-24 rounded-full overflow-hidden bg-card border border-border/50 flex items-center justify-center shadow">
+                  {sa.image_path ? (
+                    <img src={resolveArtworkUrl(sa.image_path, metadataVersion) || ''} alt={sa.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <User className="w-8 h-8 text-secondary opacity-40" />
+                  )}
+                </div>
+                <div className="text-xs font-semibold group-hover:text-accent truncate max-w-full">{sa.name}</div>
+                <div className="text-[10px] text-accent truncate max-w-full">{sa.reason}</div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};
+
+export const CreditPersonView: React.FC<{ name: string }> = ({ name }) => {
+  const { navigate, goBack, metadataVersion } = useSonoraStore();
+  const [data, setData] = useState<any>(null);
+  const [catFilter, setCatFilter] = useState<string>('all');
+
+  useEffect(() => {
+    setCatFilter('all');
+    apiGet(`/api/credits/${encodeURIComponent(name)}`)
+      .then(setData)
+      .catch(() => setData({ personName: name, credits: [], collaborators: [], labels: [], rolesSummary: { byCategory: [], byRole: [] } }));
+  }, [name, metadataVersion]);
+
+  const rows: any[] = data?.credits || [];
+  const linkedArtist = data?.linkedArtist || null;
+  const collaborators: any[] = data?.collaborators || [];
+  const labels: any[] = data?.labels || [];
+  const byCategory: Array<{ category: string; count: number }> = data?.rolesSummary?.byCategory || [];
+  const filtered = catFilter === 'all' ? rows : rows.filter((r) => r.role_category === catFilter);
+  const bio = linkedArtist?.bio_es || linkedArtist?.bio_en;
+
+  return (
+    <div className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-7 max-w-6xl mx-auto pb-20 min-w-0">
+      <button onClick={goBack} className="flex items-center gap-1 text-xs text-secondary hover:text-primary">
+        <ArrowLeft className="w-3.5 h-3.5" /> Volver
+      </button>
+
+      <div className="flex flex-col sm:flex-row gap-6 items-start">
+        {linkedArtist?.image_path && (
+          <div className="w-28 h-28 rounded-full overflow-hidden bg-card border border-border shrink-0 shadow-lg">
+            <img src={resolveArtworkUrl(linkedArtist.image_path, metadataVersion) || ''} alt={name} className="w-full h-full object-cover" />
+          </div>
+        )}
+        <div className="space-y-2 flex-1">
+          <div className="text-xs uppercase tracking-wider text-accent font-semibold">Créditos en biblioteca</div>
+          <h1 className="font-editorial text-4xl font-semibold">{name}</h1>
+          <div className="text-xs text-secondary flex flex-wrap gap-3">
+            <span>{rows.length} participaciones encontradas</span>
+            {linkedArtist?.country && <span>· {linkedArtist.country}</span>}
+            {linkedArtist?.born_or_formed && <span>· {linkedArtist.born_or_formed}</span>}
+          </div>
+          {bio && <p className="text-xs leading-6 text-primary/85 max-w-2xl line-clamp-3">{bio}</p>}
+          {linkedArtist && (
+            <button
+              onClick={() => navigate({ view: 'artist', id: linkedArtist.id })}
+              className="mt-1 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-accent/15 text-accent hover:bg-accent/25 text-xs font-semibold"
+            >
+              <User className="w-3.5 h-3.5" /> Ver ficha de artista
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Category chips */}
+      {byCategory.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setCatFilter('all')}
+            className={`px-3 py-1 rounded-full text-xs font-medium border transition ${
+              catFilter === 'all' ? 'bg-accent text-white border-accent' : 'bg-panel text-secondary border-border hover:text-primary'
+            }`}
+          >
+            Todos ({rows.length})
+          </button>
+          {byCategory.map((c) => (
+            <button
+              key={c.category}
+              onClick={() => setCatFilter(catFilter === c.category ? 'all' : c.category)}
+              className={`px-3 py-1 rounded-full text-xs font-medium border transition ${
+                catFilter === c.category
+                  ? 'bg-accent text-white border-accent'
+                  : 'bg-panel text-secondary border-border hover:text-primary'
+              }`}
+            >
+              {c.category} ({c.count})
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Participations grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+        {filtered.map((r, i) => (
+          <button
+            key={i}
+            onClick={() => navigate({ view: 'album', id: r.album_id })}
+            className="flex items-start gap-3 p-3 rounded-xl bg-card hover:bg-elevated border border-border/50 text-left transition"
+          >
+            <div className="w-16 h-16 shrink-0">
+              <Artwork src={r.cover_path} alt={r.album_title} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold truncate">{r.album_title}</div>
+              <div className="text-[11px] text-secondary truncate">
+                {r.album_artist} {r.year ? `· ${r.year}` : ''}
+              </div>
+              <div className="text-[11px] text-accent mt-1">
+                {r.role_name} · {r.role_category}
+              </div>
+              {r.track_titles && (
+                <div className="text-[10px] text-secondary mt-0.5 line-clamp-2">
+                  Tracks: {String(r.track_titles).replace(/,/g, ', ')}
+                </div>
+              )}
+            </div>
+          </button>
+        ))}
+      </div>
+
+      {/* Collaborators */}
+      {collaborators.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-editorial text-2xl font-semibold">Colaboradores frecuentes</h2>
+          <div className="flex flex-wrap gap-2">
+            {collaborators.map((c) => (
+              <button
+                key={c.person_name}
+                onClick={() => navigate({ view: 'credit', name: c.person_name })}
+                className="px-3 py-1.5 rounded-full bg-card hover:bg-elevated border border-border/50 text-xs transition"
+              >
+                <span className="font-semibold text-primary hover:text-accent">{c.person_name}</span>{' '}
+                <span className="text-secondary text-[11px]">· {c.roles}</span>{' '}
+                <span className="text-accent text-[10px] font-mono">({c.shared_albums})</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Labels */}
+      {labels.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="font-editorial text-2xl font-semibold">Sellos discográficos</h2>
+          <div className="flex flex-wrap gap-2">
+            {labels.map((lb) => (
+              <button
+                key={lb.name}
+                onClick={() => navigate({ view: 'label', name: lb.name })}
+                className="px-3 py-1.5 rounded-full bg-accent/15 text-accent hover:bg-accent/25 text-xs font-medium transition"
+              >
+                {lb.name} ({lb.album_count})
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+};
