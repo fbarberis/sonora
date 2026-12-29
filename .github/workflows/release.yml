@@ -209,33 +209,58 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - uses: actions/checkout@v4
+
+      - name: Extract changelog for release
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          SECTION=""
+          if [ -f CHANGELOG.md ]; then
+            SECTION=$(awk -v tag="## [${TAG}]" '
+              index($0, tag) == 1 { capture=1; next }
+              capture && /^## \[/ { exit }
+              capture { print }
+            ' CHANGELOG.md)
+          fi
+          {
+            echo "## Sonora ${TAG}"
+            echo ""
+            if [ -n "$SECTION" ]; then
+              echo "### Novedades (Changelog)"
+              echo "$SECTION"
+              echo ""
+            fi
+            printf '%s\n' \
+              '**Biblioteca Hi-Fi editorial y reproductor bit-perfect gratuito (GPL-3.0).**' \
+              'Metadatos auto-proveídos (tags locales + MusicBrainz + Wikipedia + LRCLIB) y experiencia editorial dependiente del modelo LLM que asignes (Ollama local $0, FreeLLMAPI $0 o tu propia API key).' \
+              '' \
+              '### Descargas' \
+              '- **Windows:** `.exe` instalador o `.zip` portable *(0-deps: incluye `mpv.exe` y `ffmpeg.exe`)*' \
+              '- **macOS:** `.dmg` (`arm64` Apple Silicon & `x64` Intel)' \
+              '- **Linux:** `.AppImage` y `.deb`' \
+              '- **Android 14+:** `sonora-mobile-android.apk` (USB DAC Bit-Perfect)' \
+              "- **Docker / Raspberry Pi:** \`ghcr.io/${{ github.repository }}:latest\` (\`linux/amd64\` + \`linux/arm64\`)" \
+              '- **Verificación:** incluimos `SHA256SUMS.txt`' \
+              '' \
+              '### Nota de seguridad (binarios sin firma paga)' \
+              'Para mantener Sonora 100% gratuito ($0 de costos fijos), los instaladores se publican sin certificados comerciales:' \
+              '- **Windows SmartScreen:** clic en *Más información* → *Ejecutar de todas formas*.' \
+              '- **macOS Gatekeeper:** clic derecho → *Abrir* la primera vez (o `xattr -cr /Applications/Sonora.app`).' \
+              '' \
+              '### Donaciones' \
+              '- **Ko-fi (internacional):** https://ko-fi.com/fbarberis' \
+              '- **Cafecito (Argentina ARS):** https://cafecito.app/sonoraaudio' \
+              '- **Mercado Pago (ARS):** Alias `franco.caminantes` · CVU `0000003100008389811776`' \
+              '- **Crypto (USDT TRC20 / BTC):** https://fbarberis.github.io/sonora/#donaciones' \
+              '' \
+              '---' \
+              'Changelog completo: https://fbarberis.github.io/sonora/changelog.html'
+          } > release-body.md
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           files: release-assets/*
           generate_release_notes: true
-          body: |
-            ## Sonora ${{ github.ref_name }}
-
-            **Biblioteca Hi-Fi editorial y reproductor bit-perfect gratuito (GPL-3.0).**
-            Metadatos auto-proveídos (tags locales + MusicBrainz + Wikipedia + LRCLIB) y experiencia editorial dependiente del modelo LLM que asignes (Ollama local `$0`, FreeLLMAPI `$0` o tu propia API key).
-
-            ### Descargas
-            - **Windows:** `.exe` instalador o `.zip` portable *(0-deps: incluye `mpv.exe` y `ffmpeg.exe`)*
-            - **macOS:** `.dmg` (`arm64` Apple Silicon & `x64` Intel)
-            - **Linux:** `.AppImage` y `.deb`
-            - **Android 14+:** `sonora-mobile-android.apk` (USB DAC Bit-Perfect)
-            - **Docker / Raspberry Pi:** `ghcr.io/${{ github.repository }}:latest` (`linux/amd64` + `linux/arm64`)
-            - **Verificación:** incluimos `SHA256SUMS.txt`
-
-            ### Nota de seguridad (binarios sin firma paga)
-            Para mantener Sonora 100% gratuito ($0 de costos fijos), los instaladores se publican sin certificados comerciales:
-            - **Windows SmartScreen:** clic en *Más información* → *Ejecutar de todas formas*.
-            - **macOS Gatekeeper:** clic derecho → *Abrir* la primera vez (o `xattr -cr /Applications/Sonora.app`).
-
-            ### Donaciones
-            - Ko-fi (internacional, 0% comisión): https://ko-fi.com/fbarberis
-            - Cafecito (Argentina ARS): https://cafecito.app/fbarberis
-            - Mercado Pago / Mercado Libre: https://link.mercadopago.com.ar/fbarberis
-            - GitHub Sponsors: https://github.com/sponsors/fbarberis
-            - Crypto (USDT / BTC): https://fbarberis.github.io/sonora/#donaciones
+          body_path: release-body.md

@@ -4,7 +4,7 @@
 
 > *La experiencia editorial y bit-perfect de los grandes gestores audiófilos. Tu música, tu hardware, sin suscripciones ni licencias de $830.*
 
-[Página de presentación (GitHub Pages)](https://fbarberis.github.io/sonora/) · [Wiki y FAQs paso a paso](https://fbarberis.github.io/sonora/wiki.html) · [Guía Visual + Videos](https://fbarberis.github.io/sonora/onboarding.html) · [Apoyar con una donación](#donaciones) · [Contacto](mailto:sonoraaudio.app@gmail.com)
+[Página de presentación (GitHub Pages)](https://fbarberis.github.io/sonora/) · [Wiki y FAQs paso a paso](https://fbarberis.github.io/sonora/wiki.html) · [Changelog](./CHANGELOG.md) · [Guía Visual + Videos](https://fbarberis.github.io/sonora/onboarding.html) · [Apoyar con una donación](#donaciones) · [Contacto](mailto:sonoraaudio.app@gmail.com)
 
 ---
 
@@ -17,6 +17,7 @@
   - **Android 14+:** `Sonora Companion` con `MIXER_BEHAVIOR_BIT_PERFECT`, decodificación directa `MediaExtractor`/`MediaCodec` hacia `AudioTrack` en primer plano (`MediaSession`).
   - **Raspberry Pi / Linux / macOS:** `Sonora Bridge` ligero con `systemd` (0 dependencias externas en Node 22+).
 - **Letras reactivas a 60 FPS:** barrido karaoke sincronizado con el waveform real del tema.
+- **Multi-room sincronizado y Gapless real:** agrupación 1-clic entre WASAPI, Sonora Bridge y parlantes de red con ajuste fino en milisegundos (`-500` a `+500 ms`), más pre-encolado nativo en `mpv` sin silencios entre pistas.
 - **Streaming e IA opcional:** YouTube Music directo ($0), Spotify OAuth PKCE, Music Assistant opcional y reseñas editoriales con Ollama local ($0) o tu propia API key (Gemini, OpenAI, Grok, Claude).
 - **Sincronización centralizada:** todos los enriquecimientos se guardan en `data/sonora.db`, se respaldan automáticamente en `data/enrichment_snapshot.json` y se reflejan en vivo en todos tus clientes vía WebSocket.
 
