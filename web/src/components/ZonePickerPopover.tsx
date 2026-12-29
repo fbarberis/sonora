@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { MonitorSpeaker, Cast, Globe, ArrowRightLeft, Volume2, X, ShieldCheck, RefreshCw, Layers } from 'lucide-react';
+import { MonitorSpeaker, Cast, Globe, ArrowRightLeft, Volume2, X, ShieldCheck, RefreshCw, Layers, Link2, Unlink, Sliders } from 'lucide-react';
 import { ZoneState } from '../types';
 import { apiPost } from '../api';
 
@@ -78,6 +78,37 @@ export const ZonePickerPopover: React.FC<{
   };
 
   const activeZone = zones.find((z) => z.id === activeZoneId);
+  const activeGroupMembers = useMemo(() => {
+    if (!activeZone?.groupId) return [];
+    return zones.filter((z) => z.groupId === activeZone.groupId);
+  }, [zones, activeZone?.groupId]);
+
+  const handleGroupToggle = async (targetZone: ZoneState) => {
+    if (!activeZone || targetZone.id === activeZone.id) return;
+    if (activeZone.groupId && targetZone.groupId === activeZone.groupId) {
+      const updated = await apiPost<ZoneState[]>(`/api/zones/${targetZone.id}/ungroup`, {});
+      if (Array.isArray(updated)) onTransferred(updated);
+      return;
+    }
+    const leaderId = activeZone.groupLeaderId || activeZone.id;
+    const currentMembers = activeZone.groupMemberIds?.length ? activeZone.groupMemberIds : [activeZone.id];
+    const memberIds = Array.from(new Set([...currentMembers, targetZone.id]));
+    const updated = await apiPost<ZoneState[]>('/api/zones/group', { leaderId, memberIds });
+    if (Array.isArray(updated)) onTransferred(updated);
+  };
+
+  const handleUngroupAll = async () => {
+    if (!activeZone?.groupId) return;
+    const updated = await apiPost<ZoneState[]>(`/api/zones/${activeZone.groupLeaderId || activeZone.id}/ungroup`, {});
+    if (Array.isArray(updated)) onTransferred(updated);
+  };
+
+  const handleSyncDelay = async (zoneId: string, delayMs: number) => {
+    const updated = await apiPost<ZoneState>(`/api/zones/${zoneId}/sync-delay`, { delayMs });
+    if (updated?.id) {
+      onTransferred(zones.map((z) => (z.id === updated.id ? updated : z)));
+    }
+  };
 
   const handleSelectZone = async (targetId: string) => {
     if (targetId === activeZoneId) return;
@@ -130,6 +161,70 @@ export const ZonePickerPopover: React.FC<{
         </div>
 
         <div className="space-y-4 overflow-y-auto pr-1 flex-1">
+        {activeGroupMembers.length > 1 && (
+          <div className="rounded-xl border border-accent/50 bg-accent/10 p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                <Link2 className="w-3.5 h-3.5 text-accent" />
+                Grupo Multi-Room ({activeGroupMembers.length} zonas)
+              </div>
+              <button
+                onClick={handleUngroupAll}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-panel border border-border hover:border-accent text-[11px] font-medium text-secondary hover:text-primary transition"
+              >
+                <Unlink className="w-3 h-3" /> Desagrupar todo
+              </button>
+            </div>
+            <div className="space-y-2">
+              {activeGroupMembers.map((m) => (
+                <div key={m.id} className="rounded-lg bg-panel/80 border border-border/50 px-2.5 py-2 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-medium truncate">
+                      {m.name} {m.id === m.groupLeaderId ? <span className="text-accent">(Líder)</span> : null}
+                    </span>
+                    {m.id !== m.groupLeaderId && (
+                      <button
+                        onClick={() => handleGroupToggle(m)}
+                        title="Quitar del grupo"
+                        className="text-secondary hover:text-primary p-1 rounded hover:bg-card"
+                      >
+                        <Unlink className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Volume2 className="w-3 h-3 text-secondary shrink-0" />
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={m.volume}
+                      onChange={(e) => onVolume(m.id, Number(e.target.value))}
+                      className="flex-1 accent-accent"
+                    />
+                    <span className="text-[10px] font-mono text-secondary w-7 text-right">{m.volume}%</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Sliders className="w-3 h-3 text-secondary shrink-0" />
+                    <span className="text-[10px] text-secondary shrink-0">Sincronía</span>
+                    <input
+                      type="range"
+                      min={-500}
+                      max={500}
+                      step={10}
+                      value={m.syncDelayMs ?? 0}
+                      onChange={(e) => handleSyncDelay(m.id, Number(e.target.value))}
+                      className="flex-1 accent-accent"
+                    />
+                    <span className="text-[10px] font-mono text-secondary w-11 text-right">
+                      {(m.syncDelayMs ?? 0) > 0 ? `+${m.syncDelayMs}` : m.syncDelayMs ?? 0} ms
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         {grouped.map((group) => (
           <div key={group.key} className="space-y-1.5">
             <div className="flex items-center justify-between px-1 text-[10px] uppercase tracking-wider font-semibold text-secondary">
@@ -175,13 +270,34 @@ export const ZonePickerPopover: React.FC<{
                       </div>
                     </button>
                     {!isActive && (
-                      <button
-                        onClick={() => handleTransfer(z.id)}
-                        title="Transferir reproducción aquí"
-                        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl bg-panel border border-border hover:border-accent text-secondary hover:text-primary shrink-0"
-                      >
-                        <ArrowRightLeft className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => handleGroupToggle(z)}
+                          title={
+                            activeZone?.groupId && z.groupId === activeZone.groupId
+                              ? 'Quitar del grupo'
+                              : 'Agrupar con zona activa (Multi-Room)'
+                          }
+                          className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl border transition ${
+                            activeZone?.groupId && z.groupId === activeZone.groupId
+                              ? 'bg-accent/15 border-accent text-accent'
+                              : 'bg-panel border-border hover:border-accent text-secondary hover:text-primary'
+                          }`}
+                        >
+                          {activeZone?.groupId && z.groupId === activeZone.groupId ? (
+                            <Unlink className="w-3.5 h-3.5" />
+                          ) : (
+                            <Link2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                        <button
+                          onClick={() => handleTransfer(z.id)}
+                          title="Transferir reproducción aquí"
+                          className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-xl bg-panel border border-border hover:border-accent text-secondary hover:text-primary shrink-0"
+                        >
+                          <ArrowRightLeft className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     )}
                   </div>
 

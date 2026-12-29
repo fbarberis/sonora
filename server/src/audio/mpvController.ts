@@ -83,6 +83,8 @@ export class MpvZonePlayer extends EventEmitter {
   private audioFormat: MpvAudioFormat;
   private readyPromise: Promise<void> | null = null;
   private destroyed = false;
+  private queuedNextPath: string | null = null;
+  private scheduledStartTimer: NodeJS.Timeout | null = null;
 
   constructor(
     zoneId: string,
@@ -169,6 +171,7 @@ export class MpvZonePlayer extends EventEmitter {
           this.sendCommand(['observe_property', 4, 'eof-reached']).catch(() => {});
           this.sendCommand(['observe_property', 5, 'audio-params']).catch(() => {});
           this.sendCommand(['observe_property', 6, 'audio-out-params']).catch(() => {});
+          this.sendCommand(['observe_property', 7, 'path']).catch(() => {});
           this.readyPromise = null;
           resolve();
         });
@@ -227,9 +230,16 @@ export class MpvZonePlayer extends EventEmitter {
                 channelCount: typeof msg.data['channel-count'] === 'number' ? msg.data['channel-count'] : undefined,
               };
               this.emit('audio-out-params', parsed);
+            } else if (msg.name === 'path' && typeof msg.data === 'string') {
+              if (this.queuedNextPath && msg.data === this.queuedNextPath) {
+                this.queuedNextPath = null;
+                this.emit('gapless-advance');
+              }
             }
           } else if (msg.event === 'end-file' && msg.reason === 'eof') {
-            this.emit('track-end');
+            if (this.queuedNextPath === null) {
+              this.emit('track-end');
+            }
           }
         } catch {
           // ignore malformed line
@@ -250,6 +260,11 @@ export class MpvZonePlayer extends EventEmitter {
   }
 
   public async playFile(filePath: string, lavfiArg?: string, startSec = 0): Promise<void> {
+    this.queuedNextPath = null;
+    if (this.scheduledStartTimer) {
+      clearTimeout(this.scheduledStartTimer);
+      this.scheduledStartTimer = null;
+    }
     await this.ensureStarted();
     await this.setAudioFilter(lavfiArg || '');
     const opts = startSec > 0 ? { start: String(startSec) } : undefined;
@@ -259,6 +274,48 @@ export class MpvZonePlayer extends EventEmitter {
       await this.sendCommand(['loadfile', filePath, 'replace']);
     }
     await this.sendCommand(['set_property', 'pause', false]);
+  }
+
+  public async playFileScheduled(
+    filePath: string,
+    lavfiArg?: string,
+    startSec = 0,
+    startDelayMs = 0
+  ): Promise<void> {
+    this.queuedNextPath = null;
+    if (this.scheduledStartTimer) {
+      clearTimeout(this.scheduledStartTimer);
+      this.scheduledStartTimer = null;
+    }
+    if (startDelayMs <= 0) {
+      return this.playFile(filePath, lavfiArg, startSec);
+    }
+    await this.ensureStarted();
+    await this.setAudioFilter(lavfiArg || '');
+    await this.sendCommand(['set_property', 'pause', true]);
+    const opts = startSec > 0 ? { start: String(startSec) } : undefined;
+    if (opts) {
+      await this.sendCommand(['loadfile', filePath, 'replace', -1, opts]);
+    } else {
+      await this.sendCommand(['loadfile', filePath, 'replace']);
+    }
+    this.scheduledStartTimer = setTimeout(() => {
+      this.scheduledStartTimer = null;
+      this.sendCommand(['set_property', 'pause', false]).catch(() => {});
+    }, startDelayMs);
+  }
+
+  public async queueNextFile(filePath: string): Promise<void> {
+    if (!this.socket || this.socket.destroyed) return;
+    await this.sendCommand(['playlist-clear']).catch(() => {});
+    await this.sendCommand(['loadfile', filePath, 'append']);
+    this.queuedNextPath = filePath;
+  }
+
+  public async clearQueuedNext(): Promise<void> {
+    this.queuedNextPath = null;
+    if (!this.socket || this.socket.destroyed) return;
+    await this.sendCommand(['playlist-clear']).catch(() => {});
   }
 
   public async setPaused(paused: boolean): Promise<void> {
@@ -320,12 +377,22 @@ export class MpvZonePlayer extends EventEmitter {
   }
 
   public async stop(): Promise<void> {
+    this.queuedNextPath = null;
+    if (this.scheduledStartTimer) {
+      clearTimeout(this.scheduledStartTimer);
+      this.scheduledStartTimer = null;
+    }
     if (!this.socket || this.socket.destroyed) return;
     await this.sendCommand(['stop']).catch(() => {});
   }
 
   public destroy(): void {
     this.destroyed = true;
+    this.queuedNextPath = null;
+    if (this.scheduledStartTimer) {
+      clearTimeout(this.scheduledStartTimer);
+      this.scheduledStartTimer = null;
+    }
     if (this.socket) {
       this.socket.write(JSON.stringify({ command: ['quit'] }) + '\n');
       this.socket.destroy();

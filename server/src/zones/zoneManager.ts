@@ -31,6 +31,10 @@ export interface ZoneState {
   shuffle: boolean;
   dsp: DspConfig;
   signalPath: SignalPathReport | null;
+  groupId?: string | null;
+  groupLeaderId?: string | null;
+  groupMemberIds?: string[];
+  syncDelayMs?: number;
 }
 
 function getLanIp(): string {
@@ -87,6 +91,10 @@ export class ZoneManager extends EventEmitter {
         shuffle: false,
         dsp: saved?.dsp_json ? { ...DEFAULT_DSP_CONFIG, ...JSON.parse(saved.dsp_json) } : structuredClone(DEFAULT_DSP_CONFIG),
         signalPath: null,
+        groupId: null,
+        groupLeaderId: null,
+        groupMemberIds: [],
+        syncDelayMs: 0,
       };
       this.zones.set(id, zone);
       added++;
@@ -126,6 +134,10 @@ export class ZoneManager extends EventEmitter {
       shuffle: false,
       dsp: webSaved?.dsp_json ? { ...DEFAULT_DSP_CONFIG, ...JSON.parse(webSaved.dsp_json) } : structuredClone(DEFAULT_DSP_CONFIG),
       signalPath: null,
+      groupId: null,
+      groupLeaderId: null,
+      groupMemberIds: [],
+      syncDelayMs: 0,
     });
 
     // 3. Network discovery (Chromecast & DLNA)
@@ -154,6 +166,10 @@ export class ZoneManager extends EventEmitter {
         shuffle: false,
         dsp: saved?.dsp_json ? { ...DEFAULT_DSP_CONFIG, ...JSON.parse(saved.dsp_json) } : structuredClone(DEFAULT_DSP_CONFIG),
         signalPath: null,
+        groupId: null,
+        groupLeaderId: null,
+        groupMemberIds: [],
+        syncDelayMs: 0,
       };
       this.zones.set(dev.id, zone);
       this.broadcastState(true);
@@ -192,6 +208,10 @@ export class ZoneManager extends EventEmitter {
       shuffle: false,
       dsp: saved?.dsp_json ? { ...DEFAULT_DSP_CONFIG, ...JSON.parse(saved.dsp_json) } : structuredClone(DEFAULT_DSP_CONFIG),
       signalPath: null,
+      groupId: null,
+      groupLeaderId: null,
+      groupMemberIds: [],
+      syncDelayMs: 0,
     };
     this.zones.set(id, zone);
     this.broadcastState(true);
@@ -219,6 +239,7 @@ export class ZoneManager extends EventEmitter {
       zone.isPlaying = !msg.paused && zone.currentTrack !== null;
       this.broadcastState(true);
     } else if (msg.type === 'ended') {
+      if (zone.groupLeaderId && zone.groupLeaderId !== zone.id) return;
       this.handleTrackEnd(id).catch(() => {});
     }
   }
@@ -310,7 +331,12 @@ export class ZoneManager extends EventEmitter {
         this.broadcastState(true);
       });
       player.on('track-end', () => {
+        if (zone.groupLeaderId && zone.groupLeaderId !== zone.id) return;
         this.handleTrackEnd(zone.id).catch(() => {});
+      });
+      player.on('gapless-advance', () => {
+        if (zone.groupLeaderId && zone.groupLeaderId !== zone.id) return;
+        this.handleGaplessAdvance(zone.id).catch(() => {});
       });
       player.on('audio-params', (p: MpvAudioParams) => {
         const prev = this.liveTelemetry.get(zone.id) || {};
@@ -365,8 +391,12 @@ export class ZoneManager extends EventEmitter {
   }
 
   public async playTracks(zoneId: string, trackIds: number[], startIndex = 0, startSec = 0): Promise<ZoneState | null> {
-    const zone = this.getZone(zoneId);
+    let zone = this.getZone(zoneId);
     if (!zone || trackIds.length === 0) return null;
+    if (zone.groupLeaderId && zone.groupLeaderId !== zone.id) {
+      const leader = this.zones.get(zone.groupLeaderId);
+      if (leader) zone = leader;
+    }
 
     const loaded = trackIds.map((id) => this.loadFullTrack(id)).filter(Boolean);
     if (loaded.length === 0) return null;
@@ -378,8 +408,12 @@ export class ZoneManager extends EventEmitter {
   }
 
   public async enqueueTracks(zoneId: string, trackIds: number[], mode: 'next' | 'end' = 'end'): Promise<ZoneState | null> {
-    const zone = this.getZone(zoneId);
+    let zone = this.getZone(zoneId);
     if (!zone) return null;
+    if (zone.groupLeaderId && zone.groupLeaderId !== zone.id) {
+      const leader = this.zones.get(zone.groupLeaderId);
+      if (leader) zone = leader;
+    }
     const loaded = trackIds.map((id) => this.loadFullTrack(id)).filter(Boolean);
     if (loaded.length === 0) return zone;
 
@@ -391,13 +425,16 @@ export class ZoneManager extends EventEmitter {
     } else {
       zone.queue.push(...loaded);
     }
+    await this.scheduleGaplessNext(zone);
     this.broadcastState(true);
     return zone;
   }
 
   private async stopOtherLocalZones(keepZoneId: string): Promise<void> {
+    const keepZone = this.zones.get(keepZoneId);
     for (const z of this.zones.values()) {
       if (z.id === keepZoneId || z.type !== 'wasapi') continue;
+      if (keepZone?.groupId && z.groupId === keepZone.groupId) continue;
       const player = this.mpvPlayers.get(z.id);
       if (!z.isPlaying && !player) continue;
 
@@ -415,11 +452,201 @@ export class ZoneManager extends EventEmitter {
     }
   }
 
+  private getGroupMembers(zone: ZoneState): ZoneState[] {
+    if (!zone.groupId) return [zone];
+    return Array.from(this.zones.values()).filter((z) => z.groupId === zone.groupId);
+  }
+
+  private async scheduleGaplessNext(zone: ZoneState): Promise<void> {
+    if (zone.type !== 'wasapi') return;
+    const mpv = this.mpvPlayers.get(zone.id);
+    if (!mpv) return;
+    if (
+      !zone.currentTrack ||
+      zone.currentTrack.id < 0 ||
+      (zone.groupId && (zone.groupMemberIds?.length || 0) > 1)
+    ) {
+      await mpv.clearQueuedNext();
+      return;
+    }
+
+    let nextTrack: any | null = null;
+    if (zone.repeatMode === 'one') {
+      nextTrack = zone.currentTrack;
+    } else if (zone.queueIndex + 1 < zone.queue.length) {
+      nextTrack = zone.queue[zone.queueIndex + 1];
+    } else if (zone.repeatMode === 'all' && zone.queue.length > 0) {
+      nextTrack = zone.queue[0];
+    }
+
+    if (!nextTrack || nextTrack.id < 0 || !nextTrack.file_path) {
+      await mpv.clearQueuedNext();
+      return;
+    }
+
+    const curChain = buildLavfiFilterChain(zone.dsp, zone.currentTrack);
+    const nextChain = buildLavfiFilterChain(zone.dsp, nextTrack);
+    if (curChain.lavfiArg === nextChain.lavfiArg) {
+      await mpv.queueNextFile(nextTrack.file_path).catch(() => {});
+    } else {
+      await mpv.clearQueuedNext();
+    }
+  }
+
+  private async handleGaplessAdvance(zoneId: string): Promise<void> {
+    const zone = this.zones.get(zoneId);
+    if (!zone) return;
+
+    if (zone.repeatMode === 'one' && zone.currentTrack) {
+      // keep same queueIndex
+    } else if (zone.queueIndex + 1 < zone.queue.length) {
+      zone.queueIndex++;
+    } else if (zone.repeatMode === 'all' && zone.queue.length > 0) {
+      zone.queueIndex = 0;
+    } else {
+      return;
+    }
+
+    const track = zone.queue[zone.queueIndex];
+    if (!track) return;
+
+    zone.currentTrack = track;
+    zone.positionSec = 0;
+    zone.durationSec = track.duration_sec || 0;
+    zone.isPlaying = true;
+    zone.isPaused = false;
+    this.refreshSignalPath(zone);
+    this.recordPlay(zone, track);
+
+    if (!track.waveform_peaks_json || track.lufs === null) {
+      const tid = track.id;
+      setTimeout(() => enqueueTrackAnalysis(tid, true), 3500);
+    }
+
+    this.broadcastState(true);
+    await this.scheduleGaplessNext(zone);
+  }
+
+  public async groupZones(leaderId: string, memberIds: string[]): Promise<ZoneState[]> {
+    const leader = this.zones.get(leaderId);
+    if (!leader) return this.listZones();
+
+    const uniqueIds = Array.from(
+      new Set([leaderId, ...memberIds].filter((id) => this.zones.has(id)))
+    );
+    if (uniqueIds.length < 2) {
+      return this.ungroupZone(leaderId);
+    }
+
+    const groupId = `grp-${leaderId}`;
+    // Detach any joining member from a previous group
+    for (const id of uniqueIds) {
+      const z = this.zones.get(id)!;
+      if (z.groupId && z.groupId !== groupId) {
+        const prevMembers = this.getGroupMembers(z).filter((m) => m.id !== id && !uniqueIds.includes(m.id));
+        if (prevMembers.length < 2) {
+          for (const pm of prevMembers) {
+            pm.groupId = null;
+            pm.groupLeaderId = null;
+            pm.groupMemberIds = [];
+          }
+        } else {
+          const nextIds = prevMembers.map((pm) => pm.id);
+          for (const pm of prevMembers) {
+            pm.groupMemberIds = nextIds;
+            if (pm.groupLeaderId === id) pm.groupLeaderId = nextIds[0];
+          }
+        }
+      }
+    }
+
+    for (const id of uniqueIds) {
+      const z = this.zones.get(id)!;
+      z.groupId = groupId;
+      z.groupLeaderId = leaderId;
+      z.groupMemberIds = uniqueIds;
+    }
+
+    if (leader.isPlaying && leader.currentTrack) {
+      await this.startCurrentTrack(leader, leader.positionSec);
+    }
+
+    this.broadcastState(true);
+    return this.listZones();
+  }
+
+  public async ungroupZone(zoneId: string): Promise<ZoneState[]> {
+    const zone = this.zones.get(zoneId);
+    if (!zone || !zone.groupId) return this.listZones();
+
+    const members = this.getGroupMembers(zone);
+    const isLeader = zone.id === zone.groupLeaderId;
+
+    if (isLeader || members.length <= 2) {
+      for (const m of members) {
+        const wasFollower = m.id !== zone.groupLeaderId;
+        m.groupId = null;
+        m.groupLeaderId = null;
+        m.groupMemberIds = [];
+        if (wasFollower) {
+          if (m.type === 'wasapi') await this.mpvPlayers.get(m.id)?.stop().catch(() => {});
+          else if (m.type === 'bridge') this.sendBridgeCmd(m.id, { type: 'stop' });
+          m.isPlaying = false;
+          m.isPaused = false;
+        }
+      }
+    } else {
+      const remaining = members.filter((m) => m.id !== zone.id);
+      const remainingIds = remaining.map((m) => m.id);
+      for (const rm of remaining) {
+        rm.groupMemberIds = remainingIds;
+      }
+      zone.groupId = null;
+      zone.groupLeaderId = null;
+      zone.groupMemberIds = [];
+      if (zone.type === 'wasapi') await this.mpvPlayers.get(zone.id)?.stop().catch(() => {});
+      else if (zone.type === 'bridge') this.sendBridgeCmd(zone.id, { type: 'stop' });
+      zone.isPlaying = false;
+      zone.isPaused = false;
+    }
+
+    this.broadcastState(true);
+    return this.listZones();
+  }
+
+  public setSyncDelay(zoneId: string, delayMs: number): ZoneState | null {
+    const zone = this.zones.get(zoneId);
+    if (!zone) return null;
+    zone.syncDelayMs = Math.round(Math.max(-500, Math.min(500, Number(delayMs) || 0)));
+    this.broadcastState(true);
+    return zone;
+  }
+
+  public async setGroupVolume(zoneId: string, targetVolume: number): Promise<ZoneState[]> {
+    const zone = this.getZone(zoneId);
+    if (!zone) return this.listZones();
+    const vol = Math.max(0, Math.min(100, Number(targetVolume) ?? 80));
+    const members = this.getGroupMembers(zone);
+    for (const m of members) {
+      m.volume = vol;
+      this.refreshSignalPath(m);
+      if (m.type === 'wasapi') await this.mpvPlayers.get(m.id)?.setVolume(vol).catch(() => {});
+      else if (m.type === 'bridge') this.sendBridgeCmd(m.id, { type: 'volume', volume: vol });
+      this.persistZone(m);
+    }
+    this.broadcastState(true);
+    return this.listZones();
+  }
+
   private async startCurrentTrack(zone: ZoneState, startSec = 0): Promise<void> {
     const track = zone.queue[zone.queueIndex];
     if (!track) return;
 
-    if (zone.type === 'wasapi') {
+    const isGroupLeader = Boolean(
+      zone.groupId && zone.groupLeaderId === zone.id && (zone.groupMemberIds?.length || 0) > 1
+    );
+
+    if (zone.type === 'wasapi' || isGroupLeader) {
       await this.stopOtherLocalZones(zone.id);
     }
 
@@ -438,11 +665,56 @@ export class ZoneManager extends EventEmitter {
       setTimeout(() => enqueueTrackAnalysis(tid, true), 3500);
     }
 
+    if (isGroupLeader) {
+      const members = this.getGroupMembers(zone);
+      const leadInMs = 350;
+      const serverNowMs = Date.now();
+      const startAtMs = serverNowMs + leadInMs;
+      const ip = getLanIp();
+
+      for (const member of members) {
+        member.queue = zone.queue;
+        member.queueIndex = zone.queueIndex;
+        member.currentTrack = track;
+        member.positionSec = startSec;
+        member.durationSec = track.duration_sec || 0;
+        member.isPlaying = true;
+        member.isPaused = false;
+        this.liveTelemetry.delete(member.id);
+        this.refreshSignalPath(member);
+
+        const memberDelayMs = Math.max(0, leadInMs + (member.syncDelayMs || 0));
+        if (member.type === 'wasapi') {
+          const mpv = this.getOrCreateMpv(member);
+          const chain = buildLavfiFilterChain(member.dsp, track);
+          await mpv.playFileScheduled(track.file_path, chain.lavfiArg, startSec, memberDelayMs);
+          await mpv.setVolume(member.volume).catch(() => {});
+        } else if (member.type === 'bridge') {
+          const url = `http://${ip}:${this.serverPort}/api/stream/${track.id}?zone=${encodeURIComponent(member.id)}&dsp=${member.dsp.enabled ? 1 : 0}`;
+          this.sendBridgeCmd(member.id, {
+            type: 'play',
+            url,
+            startSec,
+            volume: member.volume,
+            serverNowMs,
+            startAtMs: startAtMs + (member.syncDelayMs || 0),
+          });
+        } else if (member.type === 'cast' && member.host) {
+          this.playOnCast(member, track).catch(() => {});
+        } else if (member.type === 'dlna' && member.location) {
+          this.playOnDlna(member, track).catch(() => {});
+        }
+      }
+      this.broadcastState(true);
+      return;
+    }
+
     if (zone.type === 'wasapi') {
       const mpv = this.getOrCreateMpv(zone);
       const chain = buildLavfiFilterChain(zone.dsp, track);
       await mpv.playFile(track.file_path, chain.lavfiArg, startSec);
       await mpv.setVolume(zone.volume).catch(() => {});
+      await this.scheduleGaplessNext(zone);
     } else if (zone.type === 'bridge') {
       const ip = getLanIp();
       const url = `http://${ip}:${this.serverPort}/api/stream/${track.id}?zone=${encodeURIComponent(zone.id)}&dsp=${zone.dsp.enabled ? 1 : 0}`;
@@ -553,13 +825,50 @@ export class ZoneManager extends EventEmitter {
   }
 
   public async control(zoneId: string, action: string, payload: any = {}): Promise<ZoneState | null> {
-    const zone = this.getZone(zoneId);
+    let zone = this.getZone(zoneId);
     if (!zone) return null;
+
+    const leaderActions = new Set([
+      'play', 'pause', 'toggle', 'stop', 'next', 'prev', 'seek', 'jump',
+      'enqueue_next', 'enqueue_end', 'clear_queue', 'remove_queue_item',
+      'move_queue_item', 'repeat', 'radio',
+    ]);
+    if (zone.groupLeaderId && zone.groupLeaderId !== zone.id && leaderActions.has(action)) {
+      const leader = this.zones.get(zone.groupLeaderId);
+      if (leader) zone = leader;
+    }
+
+    const isGroupLeader = Boolean(
+      zone.groupId && zone.groupLeaderId === zone.id && (zone.groupMemberIds?.length || 0) > 1
+    );
+    const groupMembers = isGroupLeader ? this.getGroupMembers(zone) : [zone];
 
     switch (action) {
       case 'play':
         if (payload.trackIds) {
           return this.playTracks(zone.id, payload.trackIds, payload.startIndex || 0, payload.startSec || 0);
+        }
+        if (isGroupLeader && zone.currentTrack) {
+          const leadInMs = 200;
+          const serverNowMs = Date.now();
+          const startAtMs = serverNowMs + leadInMs;
+          for (const m of groupMembers) {
+            const delayMs = Math.max(0, leadInMs + (m.syncDelayMs || 0));
+            if (m.type === 'wasapi') {
+              const mpv = this.getOrCreateMpv(m);
+              if (delayMs > 0) setTimeout(() => mpv.setPaused(false).catch(() => {}), delayMs);
+              else await mpv.setPaused(false);
+            } else if (m.type === 'bridge') {
+              this.sendBridgeCmd(m.id, {
+                type: 'resume',
+                serverNowMs,
+                startAtMs: startAtMs + (m.syncDelayMs || 0),
+              });
+            }
+            m.isPaused = false;
+            m.isPlaying = m.currentTrack !== null;
+          }
+          break;
         }
         if (zone.type === 'wasapi' && zone.currentTrack) {
           await this.getOrCreateMpv(zone).setPaused(false);
@@ -570,10 +879,12 @@ export class ZoneManager extends EventEmitter {
         zone.isPlaying = zone.currentTrack !== null;
         break;
       case 'pause':
-        if (zone.type === 'wasapi') await this.mpvPlayers.get(zone.id)?.setPaused(true);
-        else if (zone.type === 'bridge') this.sendBridgeCmd(zone.id, { type: 'pause' });
-        zone.isPaused = true;
-        zone.isPlaying = false;
+        for (const m of groupMembers) {
+          if (m.type === 'wasapi') await this.mpvPlayers.get(m.id)?.setPaused(true);
+          else if (m.type === 'bridge') this.sendBridgeCmd(m.id, { type: 'pause' });
+          m.isPaused = true;
+          m.isPlaying = false;
+        }
         break;
       case 'toggle':
         if (zone.isPlaying) {
@@ -583,11 +894,13 @@ export class ZoneManager extends EventEmitter {
         }
         break;
       case 'stop':
-        if (zone.type === 'wasapi') await this.mpvPlayers.get(zone.id)?.stop();
-        else if (zone.type === 'bridge') this.sendBridgeCmd(zone.id, { type: 'stop' });
-        zone.isPlaying = false;
-        zone.isPaused = false;
-        zone.positionSec = 0;
+        for (const m of groupMembers) {
+          if (m.type === 'wasapi') await this.mpvPlayers.get(m.id)?.stop();
+          else if (m.type === 'bridge') this.sendBridgeCmd(m.id, { type: 'stop' });
+          m.isPlaying = false;
+          m.isPaused = false;
+          m.positionSec = 0;
+        }
         break;
       case 'next':
         await this.handleTrackEnd(zone.id);
@@ -604,9 +917,11 @@ export class ZoneManager extends EventEmitter {
         break;
       case 'seek': {
         const pos = Number(payload.positionSec) || 0;
-        zone.positionSec = pos;
-        if (zone.type === 'wasapi') await this.mpvPlayers.get(zone.id)?.seek(pos);
-        else if (zone.type === 'bridge') this.sendBridgeCmd(zone.id, { type: 'seek', positionSec: pos });
+        for (const m of groupMembers) {
+          m.positionSec = pos;
+          if (m.type === 'wasapi') await this.mpvPlayers.get(m.id)?.seek(pos);
+          else if (m.type === 'bridge') this.sendBridgeCmd(m.id, { type: 'seek', positionSec: pos });
+        }
         break;
       }
       case 'volume': {
@@ -666,6 +981,7 @@ export class ZoneManager extends EventEmitter {
         break;
       case 'repeat':
         zone.repeatMode = payload.mode || (zone.repeatMode === 'off' ? 'all' : zone.repeatMode === 'all' ? 'one' : 'off');
+        await this.scheduleGaplessNext(zone);
         break;
       case 'enqueue_next':
         return this.enqueueTracks(zone.id, payload.trackIds || [], 'next');
@@ -681,12 +997,14 @@ export class ZoneManager extends EventEmitter {
       case 'clear_queue':
         zone.queue = zone.currentTrack ? [zone.currentTrack] : [];
         zone.queueIndex = zone.currentTrack ? 0 : -1;
+        await this.scheduleGaplessNext(zone);
         break;
       case 'remove_queue_item': {
         const idx = Number(payload.index);
         if (Number.isInteger(idx) && idx >= 0 && idx < zone.queue.length && idx !== zone.queueIndex) {
           zone.queue.splice(idx, 1);
           if (idx < zone.queueIndex) zone.queueIndex--;
+          await this.scheduleGaplessNext(zone);
         }
         break;
       }
@@ -711,6 +1029,7 @@ export class ZoneManager extends EventEmitter {
           } else if (fromIdx > zone.queueIndex && toIdx <= zone.queueIndex) {
             zone.queueIndex++;
           }
+          await this.scheduleGaplessNext(zone);
         }
         break;
       }
@@ -720,6 +1039,7 @@ export class ZoneManager extends EventEmitter {
         this.broadcastState(false);
         return zone;
       case 'web_ended':
+        if (zone.groupLeaderId && zone.groupLeaderId !== zone.id) return zone;
         await this.handleTrackEnd(zone.id);
         return zone;
     }

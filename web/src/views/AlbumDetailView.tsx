@@ -327,7 +327,7 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
               <div>
                 <div className="text-xs font-semibold">Sin reseña editorial todavía</div>
                 <div className="text-xs text-secondary">
-                  Podés buscarla en Wikipedia o generarla en español con tu Ollama / FreeLLMAPI local (\$0).
+                  Podés buscarla en Wikipedia o generarla en español con tu Ollama / FreeLLMAPI local ($0).
                 </div>
               </div>
               <button

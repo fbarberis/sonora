@@ -32,6 +32,7 @@ let mpvSocket = null;
 let mpvBuf = '';
 let ws = null;
 let reconnectTimer = null;
+let syncTimer = null;
 
 function sendWs(payload) {
   if (ws && ws.readyState === WebSocket.OPEN) {
@@ -123,24 +124,55 @@ function ensureMpv() {
 }
 
 async function handleCmd(msg) {
+  if (syncTimer && ['play', 'resume', 'pause', 'stop'].includes(msg.type)) {
+    clearTimeout(syncTimer);
+    syncTimer = null;
+  }
   switch (msg.type) {
-    case 'play':
+    case 'play': {
       if (!msg.url) return;
       await ensureMpv();
       if (typeof msg.volume === 'number') sendMpv(['set_property', 'volume', msg.volume]);
+      const waitMs =
+        typeof msg.startAtMs === 'number' && typeof msg.serverNowMs === 'number'
+          ? Math.max(0, Math.min(2000, msg.startAtMs - msg.serverNowMs))
+          : 0;
+      if (waitMs > 15) {
+        sendMpv(['set_property', 'pause', true]);
+      }
       if (msg.startSec && msg.startSec > 0) {
         sendMpv(['loadfile', msg.url, 'replace', -1, { start: String(msg.startSec) }]);
       } else {
         sendMpv(['loadfile', msg.url, 'replace']);
       }
-      sendMpv(['set_property', 'pause', false]);
+      if (waitMs > 15) {
+        syncTimer = setTimeout(() => {
+          syncTimer = null;
+          sendMpv(['set_property', 'pause', false]);
+        }, waitMs);
+      } else {
+        sendMpv(['set_property', 'pause', false]);
+      }
       break;
+    }
     case 'pause':
       sendMpv(['set_property', 'pause', true]);
       break;
-    case 'resume':
-      sendMpv(['set_property', 'pause', false]);
+    case 'resume': {
+      const waitMs =
+        typeof msg.startAtMs === 'number' && typeof msg.serverNowMs === 'number'
+          ? Math.max(0, Math.min(2000, msg.startAtMs - msg.serverNowMs))
+          : 0;
+      if (waitMs > 15) {
+        syncTimer = setTimeout(() => {
+          syncTimer = null;
+          sendMpv(['set_property', 'pause', false]);
+        }, waitMs);
+      } else {
+        sendMpv(['set_property', 'pause', false]);
+      }
       break;
+    }
     case 'stop':
       sendMpv(['stop']);
       break;

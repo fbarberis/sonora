@@ -9,6 +9,7 @@ import { splitGenreTokens } from '../src/library/genreNormalizer.js';
 import { saveTrackLyrics, stripLrcTimestamps } from '../src/metadata/lyricsService.js';
 import { getAlbumRecommendations, getTrackRecommendations } from '../src/radio/recommendations.js';
 import { normalizeMaItem } from '../src/integrations/musicAssistant.js';
+import { ZoneManager } from '../src/zones/zoneManager.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -200,4 +201,51 @@ describe('Sonora SQLite FTS5, real H:\\Music scan & Radio', () => {
     expect(maTrack.image).toContain('/api/ma/image?url=');
     expect(maTrack.subtitle).toBe('David Bowie · Heroes');
   }, 20000);
+});
+
+describe('Sonora Multi-Room Zone Grouping', () => {
+  beforeAll(() => {
+    initDb(':memory:');
+  });
+
+  afterAll(() => {
+    closeDb();
+  });
+
+  it('groups, adjusts sync delay, routes follower control to leader, and dissolves groups cleanly', async () => {
+    const zm = new ZoneManager();
+    const fakeSock = () => ({ readyState: 1, send: () => {} });
+    const z1 = zm.registerBridge('room-a', 'Room A', fakeSock());
+    const z2 = zm.registerBridge('room-b', 'Room B', fakeSock());
+    const z3 = zm.registerBridge('room-c', 'Room C', fakeSock());
+
+    const grouped = await zm.groupZones(z1.id, [z2.id, z3.id]);
+    const g1 = grouped.find((z) => z.id === z1.id)!;
+    const g2 = grouped.find((z) => z.id === z2.id)!;
+    const g3 = grouped.find((z) => z.id === z3.id)!;
+    expect(g1.groupId).toBe(`grp-${z1.id}`);
+    expect(g2.groupLeaderId).toBe(z1.id);
+    expect(g3.groupMemberIds).toEqual([z1.id, z2.id, z3.id]);
+
+    // Sync delay clamping
+    expect(zm.setSyncDelay(z2.id, 120)?.syncDelayMs).toBe(120);
+    expect(zm.setSyncDelay(z2.id, 999)?.syncDelayMs).toBe(500);
+    expect(zm.setSyncDelay(z2.id, -999)?.syncDelayMs).toBe(-500);
+
+    // Follower control routes to leader
+    const ctrlRes = await zm.control(z2.id, 'pause');
+    expect(ctrlRes?.id).toBe(z1.id);
+
+    // Removing one follower leaves 2 members
+    const afterOne = await zm.ungroupZone(z3.id);
+    expect(afterOne.find((z) => z.id === z3.id)?.groupId).toBeNull();
+    expect(afterOne.find((z) => z.id === z1.id)?.groupMemberIds).toEqual([z1.id, z2.id]);
+
+    // Removing second follower dissolves the group
+    const afterTwo = await zm.ungroupZone(z2.id);
+    expect(afterTwo.find((z) => z.id === z1.id)?.groupId).toBeNull();
+    expect(afterTwo.find((z) => z.id === z2.id)?.groupId).toBeNull();
+
+    zm.destroy();
+  });
 });

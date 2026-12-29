@@ -237,7 +237,7 @@ export const OnboardingModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                   onChange={(e) => setAutoEnrich(e.target.checked)}
                   className="accent-accent w-4 h-4"
                 />
-                <span>Enriquecer bios, créditos, carátulas y letras automáticamente (\$0)</span>
+                <span>Enriquecer bios, créditos, carátulas y letras automáticamente ($0)</span>
               </label>
 
               <div className="flex flex-wrap items-center gap-3">
@@ -339,12 +339,12 @@ export const OnboardingModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
                 <Sparkles className="w-6 h-6 text-lossless shrink-0" />
                 <div>
                   <div className="text-sm font-semibold">Streaming e Inteligencia Musical (opcional)</div>
-                  <div className="text-xs text-secondary">YouTube Music (\$0) ya funciona directo sin configurar nada.</div>
+                  <div className="text-xs text-secondary">YouTube Music ($0) ya funciona directo sin configurar nada.</div>
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                 <a href="https://ollama.com/download" target="_blank" rel="noreferrer" className="flex items-center justify-between bg-canvas/60 border border-border/50 hover:border-accent rounded-xl px-3.5 py-3 min-h-[44px] sm:col-span-2">
-                  <span>Ollama Local (\$0 — 100% privado)</span>
+                  <span>Ollama Local ($0 — 100% privado)</span>
                   <ExternalLink className="w-3.5 h-3.5 text-highq" />
                 </a>
                 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="flex items-center justify-between bg-canvas/60 border border-border/50 hover:border-accent rounded-xl px-3.5 py-3 min-h-[44px]">

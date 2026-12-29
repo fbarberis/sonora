@@ -414,7 +414,7 @@ export const SettingsView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-sm font-semibold flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-lossless" /> Centro de Metadata, Letras y Recomendaciones (\$0)
+              <Sparkles className="w-4 h-4 text-lossless" /> Centro de Metadata, Letras y Recomendaciones ($0)
             </div>
             <div className="text-xs text-secondary">
               Wikipedia ES/EN · Deezer (fotos HD) · MusicBrainz (créditos) · Cover Art Archive · LRCLIB (letras sincronizadas)

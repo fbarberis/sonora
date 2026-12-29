@@ -171,7 +171,7 @@ export const StreamingView: React.FC = () => {
           sourceMode === 'ytmusic' ? 'bg-red-500/20 text-red-300 border-red-400/40' : 'bg-card border-border text-secondary hover:text-primary'
         }`}
       >
-        YouTube Music (\$0 Directo)
+        YouTube Music ($0 Directo)
       </button>
       <button
         onClick={() => setSourceMode('spotify')}

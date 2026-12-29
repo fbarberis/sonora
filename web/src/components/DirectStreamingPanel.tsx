@@ -61,7 +61,7 @@ export const DirectYouTubeMusicPanel: React.FC = () => {
     <div className="space-y-5">
       <div className="bg-card/60 border border-border/50 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div>
-          <div className="font-semibold text-sm">YouTube Music Directo (\$0 · sin cuenta ni login)</div>
+          <div className="font-semibold text-sm">YouTube Music Directo ($0 · sin cuenta ni login)</div>
           <div className="text-secondary">
             Reproduce directo en tu salida local de Windows (<strong>Traktor Audio 2</strong>, etc.) pasando por <strong>mpv + MUSE DSP + Signal Path</strong>.
           </div>

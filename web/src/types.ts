@@ -147,6 +147,10 @@ export interface ZoneState {
   shuffle: boolean;
   dsp: DspConfig;
   signalPath: SignalPathReport | null;
+  groupId?: string | null;
+  groupLeaderId?: string | null;
+  groupMemberIds?: string[];
+  syncDelayMs?: number;
 }
 
 export interface FocusFilters {
