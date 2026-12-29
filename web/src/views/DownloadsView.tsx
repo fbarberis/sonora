@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Trash2, Play, Pause, HardDrive, WifiOff, FolderOpen } from 'lucide-react';
+import { Download, Trash2, Play, Pause, HardDrive, WifiOff, FolderOpen, AlignLeft } from 'lucide-react';
 import { apiGet, apiPost } from '../api';
 import {
   clearAllDownloads,
@@ -17,11 +17,24 @@ function fmtSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function parseLrc(lrc: string): Array<{ time: number; text: string }> {
+  const out: Array<{ time: number; text: string }> = [];
+  for (const line of lrc.split(/\r?\n/)) {
+    const m = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*)$/);
+    if (!m) continue;
+    const t = Number(m[1]) * 60 + Number(m[2]);
+    if (m[3].trim()) out.push({ time: t, text: m[3].trim() });
+  }
+  return out;
+}
+
 export const DownloadsView: React.FC = () => {
   const { mobileQuality, setMobileQuality } = useSonoraStore();
   const [items, setItems] = useState<DownloadedTrackRecord[]>([]);
   const [playingId, setPlayingId] = useState<number | null>(null);
   const [isPaused, setIsPaused] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [showLyrics, setShowLyrics] = useState(false);
   const [downloadDir, setDownloadDir] = useState('D:\\SonoraDownloads');
   const [dirSaved, setDirSaved] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -101,7 +114,11 @@ export const DownloadsView: React.FC = () => {
 
   return (
     <div className="p-5 sm:p-8 space-y-6 max-w-5xl mx-auto pb-28">
-      <audio ref={audioRef} onEnded={() => setPlayingId(null)} />
+      <audio
+        ref={audioRef}
+        onTimeUpdate={(e) => setCurrentTime((e.currentTarget as HTMLAudioElement).currentTime)}
+        onEnded={() => setPlayingId(null)}
+      />
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -210,6 +227,15 @@ export const DownloadsView: React.FC = () => {
                   </div>
                 </button>
                 <span className="hidden sm:inline text-[11px] font-mono text-secondary">{formatTime(rec.duration_sec)}</span>
+                {active && (rec.lyrics_lrc || rec.lyrics_plain) && (
+                  <button
+                    onClick={() => setShowLyrics((v) => !v)}
+                    title="Letras offline"
+                    className={`p-2 rounded-lg transition ${showLyrics ? 'text-accent bg-accent/15' : 'text-secondary hover:text-primary'}`}
+                  >
+                    <AlignLeft className="w-4 h-4" />
+                  </button>
+                )}
                 <button
                   onClick={() => handleDelete(rec.id)}
                   title="Eliminar descarga"
@@ -222,6 +248,45 @@ export const DownloadsView: React.FC = () => {
           })}
         </div>
       )}
+
+      {showLyrics && (() => {
+        const activeRec = items.find((x) => x.id === playingId);
+        if (!activeRec || (!activeRec.lyrics_lrc && !activeRec.lyrics_plain)) return null;
+        const lrcLines = activeRec.lyrics_lrc ? parseLrc(activeRec.lyrics_lrc) : [];
+        let activeIdx = -1;
+        for (let i = 0; i < lrcLines.length; i++) {
+          if (lrcLines[i].time <= currentTime) activeIdx = i;
+          else break;
+        }
+        return (
+          <div className="bg-card/80 border border-accent/30 rounded-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-semibold text-accent flex items-center gap-1.5">
+                <AlignLeft className="w-4 h-4" /> Letras offline — {activeRec.title}
+              </div>
+              <button onClick={() => setShowLyrics(false)} className="text-xs text-secondary hover:text-primary">
+                Cerrar
+              </button>
+            </div>
+            {lrcLines.length > 0 ? (
+              <div className="max-h-64 overflow-y-auto space-y-1.5 text-sm leading-relaxed">
+                {lrcLines.map((ln, idx) => (
+                  <div
+                    key={`${ln.time}-${idx}`}
+                    className={`transition ${idx === activeIdx ? 'text-accent font-semibold text-base' : idx < activeIdx ? 'text-secondary/60' : 'text-secondary'}`}
+                  >
+                    {ln.text}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <pre className="whitespace-pre-wrap font-sans text-sm text-secondary max-h-64 overflow-y-auto leading-relaxed">
+                {activeRec.lyrics_plain}
+              </pre>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 };

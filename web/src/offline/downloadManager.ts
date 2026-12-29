@@ -20,6 +20,8 @@ export interface DownloadedTrackRecord {
   sizeBytes: number;
   cacheUrl: string;
   downloadedAt: string;
+  lyrics_lrc?: string | null;
+  lyrics_plain?: string | null;
 }
 
 function openOfflineDb(): Promise<IDBDatabase> {
@@ -90,6 +92,21 @@ export async function downloadTrack(
     }
   }
 
+  let lyricsLrc: string | null = (track as any).lyrics_lrc || null;
+  let lyricsPlain: string | null = (track as any).lyrics_plain || null;
+  if (!lyricsLrc && !lyricsPlain) {
+    try {
+      const metaRes = await fetch(`/api/tracks/${track.id}`);
+      if (metaRes.ok) {
+        const meta = await metaRes.json();
+        lyricsLrc = meta?.lyrics_lrc || meta?.track?.lyrics_lrc || null;
+        lyricsPlain = meta?.lyrics_plain || meta?.track?.lyrics_plain || null;
+      }
+    } catch {
+      // best-effort offline lyrics caching
+    }
+  }
+
   const record: DownloadedTrackRecord = {
     id: track.id,
     title: track.title,
@@ -103,6 +120,8 @@ export async function downloadTrack(
     sizeBytes,
     cacheUrl,
     downloadedAt: new Date().toISOString(),
+    lyrics_lrc: lyricsLrc,
+    lyrics_plain: lyricsPlain,
   };
 
   const db = await openOfflineDb();
