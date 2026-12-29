@@ -30,6 +30,7 @@ export const NATIVE_BUNDLES: Record<NativeLang, Record<string, string>> = {
     'nav.streaming': 'Streaming',
     'nav.library': 'Mi Biblioteca',
     'nav.albums': 'Álbumes',
+    'nav.folders': 'Carpetas',
     'nav.artists': 'Artistas',
     'nav.creditsLabels': 'Créditos y Sellos',
     'nav.tracks': 'Tracks',
@@ -96,6 +97,10 @@ export const NATIVE_BUNDLES: Record<NativeLang, Record<string, string>> = {
     'albums.sortYear': 'Año',
     'albums.sortArtist': 'Artista',
     'albums.empty': 'No se encontraron álbumes con esos filtros.',
+    'folders.title': 'Carpetas',
+    'folders.subtitle': 'Explorá los archivos reales de tu disco por estructura de carpetas.',
+    'folders.playFolder': 'Reproducir carpeta',
+    'folders.empty': 'No hay subcarpetas ni pistas indexadas acá.',
 
     // Transport
     'transport.noTrack': 'Sin reproducción',
@@ -172,6 +177,7 @@ export const NATIVE_BUNDLES: Record<NativeLang, Record<string, string>> = {
     'nav.streaming': 'Streaming',
     'nav.library': 'My Library',
     'nav.albums': 'Albums',
+    'nav.folders': 'Folders',
     'nav.artists': 'Artists',
     'nav.creditsLabels': 'Credits & Labels',
     'nav.tracks': 'Tracks',
@@ -238,6 +244,10 @@ export const NATIVE_BUNDLES: Record<NativeLang, Record<string, string>> = {
     'albums.sortYear': 'Year',
     'albums.sortArtist': 'Artist',
     'albums.empty': 'No albums matched those filters.',
+    'folders.title': 'Folders',
+    'folders.subtitle': 'Browse your actual disk folders and files directly.',
+    'folders.playFolder': 'Play folder',
+    'folders.empty': 'No indexed subfolders or tracks here.',
 
     // Transport
     'transport.noTrack': 'Nothing playing',

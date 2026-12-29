@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Descargas de Sonora: Windows, Mac, Linux, Android, NAS y Raspberry Pi</title>
+    <meta name="description" content="Descargá Sonora gratis para tu computadora, celular, tablet, NAS o Raspberry Pi. Instaladores simples sin comandos y audio bit-perfect." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="./index.html"><span class="brand-mark" aria-hidden="true"></span>Sonora</a>
+        <nav class="nav-links" aria-label="Principal">
+          <a href="#desktop">PC y Mac</a>
+          <a href="#mobile">Celular y Tablet</a>
+          <a href="#nas">NAS y Docker</a>
+          <a href="#bridge">Bridge</a>
+          <a href="./index.html#donaciones">Donaciones</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Última versión</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="section">
+        <div class="wrap">
+          <h1 style="font-family: var(--font-display); font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 600; line-height: 1.05; margin: 0 0 12px;">Descargas de Sonora</h1>
+          <p class="section-lead">Elegí tu dispositivo. En Windows, Mac y Android se instala con un clic, sin abrir consolas ni escribir comandos.</p>
+          <p>
+            <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Ir a GitHub Releases</a>
+          </p>
+        </div>
+      </section>
+
+      <section class="section" id="desktop">
+        <div class="wrap">
+          <h2>1. Computadora principal (Core y reproductor)</h2>
+          <p class="section-lead">Incluye el servidor y la pantalla de control en un solo programa.</p>
+          <div class="donate-grid">
+            <div class="donate-card">
+              <h3>Windows 10 / 11</h3>
+              <p>Instalador <strong>.exe</strong> o <strong>.zip</strong> portable. Ya incluye el motor de audio (mpv y ffmpeg).</p>
+              <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Bajar Windows (.exe)</a>
+            </div>
+            <div class="donate-card">
+              <h3>Mac (macOS)</h3>
+              <p>Elegí <strong>arm64</strong> para Apple Silicon (M1 a M4) o <strong>x64</strong> para Intel.</p>
+              <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Bajar Mac (.dmg)</a>
+            </div>
+            <div class="donate-card">
+              <h3>Linux</h3>
+              <p>Paquetes <strong>.AppImage</strong> (universal) y <strong>.deb</strong> (Ubuntu, Debian, Mint).</p>
+              <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Bajar Linux</a>
+            </div>
+          </div>
+          <div class="guarantee" style="margin-top: 24px;">
+            <h3>Nota sobre avisos de Windows y Mac</h3>
+            <p>Para mantener Sonora 100% gratis, los archivos no usan certificados comerciales pagos. En <strong>Windows</strong> tocá <em>Más información → Ejecutar de todas formas</em>. En <strong>Mac</strong> hacé clic derecho sobre Sonora → <em>Abrir</em> la primera vez. También publicamos <code>SHA256SUMS.txt</code>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="mobile">
+        <div class="wrap">
+          <h2>2. Celular y Tablet (Control remoto y DAC)</h2>
+          <p class="section-lead">La app encuentra tu Sonora Core sola en tu Wi-Fi con el botón <strong>Buscar Sonora en mi Wi-Fi</strong>.</p>
+          <div class="donate-grid">
+            <div class="donate-card">
+              <h3>Android 14+ Bit-Perfect</h3>
+              <p>App nativa <strong>.apk</strong> con soporte directo para DAC USB-C y reproducción en segundo plano.</p>
+              <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Bajar Android (.apk)</a>
+            </div>
+            <div class="donate-card">
+              <h3>iPhone y iPad (PWA)</h3>
+              <p>Abrí la dirección de tu Sonora en <strong>Safari</strong>, tocá <strong>Compartir</strong> y elegí <strong>Agregar a inicio</strong>. Queda como una app de pantalla completa.</p>
+              <a class="btn btn-ghost" href="./index.html#onboarding">Ver guía paso a paso</a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="nas">
+        <div class="wrap">
+          <h2>3. Servidor 24/7 y NAS (Opcional)</h2>
+          <p class="section-lead">Usá nuestra imagen oficial multi-arquitectura (<code>amd64</code> y <code>arm64</code>) si preferís dejar Sonora prendido todo el día en tu NAS.</p>
+          <div class="onboarding-box">
+            <div class="tab-strip" role="tablist" aria-label="Plataforma NAS">
+              <button class="tab-btn ob-btn" type="button" aria-pressed="true" data-target="nas-docker">Docker / Linux</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="nas-syno">Synology</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="nas-qnap">QNAP</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="nas-truenas">TrueNAS / Unraid</button>
+            </div>
+            <div class="ob-pane" id="pane-nas-docker">
+              <div class="code-block">
+                <button class="copy-btn" type="button" data-copy="docker run -d --name sonora --restart unless-stopped -p 4747:4747 -v /ruta/musica:/music:ro -v ./sonora-data:/data ghcr.io/fbarberis/sonora:latest">Copiar</button>
+                <pre>docker run -d --name sonora --restart unless-stopped -p 4747:4747 -v /ruta/musica:/music:ro -v ./sonora-data:/data ghcr.io/fbarberis/sonora:latest</pre>
+              </div>
+            </div>
+            <div class="ob-pane" id="pane-nas-syno" hidden>
+              <ol class="steps-list">
+                <li>Abrí <strong>Container Manager</strong> en DSM → <strong>Registro</strong> y buscá <code>ghcr.io/fbarberis/sonora</code>.</li>
+                <li>Montá tu carpeta de música en <code>/music</code> (solo lectura) y una carpeta de datos en <code>/data</code>.</li>
+                <li>Publicá el puerto <code>4747</code> y abrí <code>http://ip-de-tu-nas:4747</code>.</li>
+              </ol>
+            </div>
+            <div class="ob-pane" id="pane-nas-qnap" hidden>
+              <ol class="steps-list">
+                <li>Abrí <strong>Container Station</strong> → <strong>Create</strong> → <strong>Create Application</strong>.</li>
+                <li>Usá la imagen <code>ghcr.io/fbarberis/sonora:latest</code>, puerto <code>4747:4747</code> y volúmenes <code>/music</code> y <code>/data</code>.</li>
+              </ol>
+            </div>
+            <div class="ob-pane" id="pane-nas-truenas" hidden>
+              <ol class="steps-list">
+                <li>En <strong>TrueNAS Scale</strong> o <strong>Unraid</strong>, creá un contenedor custom con <code>ghcr.io/fbarberis/sonora:latest</code>.</li>
+                <li>Asigná red host o puerto <code>4747</code>, tu share de música en <code>/music</code> y almacenamiento persistente en <code>/data</code>.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="bridge">
+        <div class="wrap">
+          <h2>4. Sonora Bridge (Raspberry Pi y otros cuartos)</h2>
+          <p class="section-lead">Conectá una Raspberry Pi o PC vieja a tu equipo del living. <strong>Auto-descubrimiento incluido:</strong> si no indicás IP, busca tu Sonora Core solo en la red local (UDP 4748).</p>
+          <div class="code-block">
+            <button class="copy-btn" type="button" data-copy='SONORA_CORE=auto BRIDGE_NAME="Living DAC" node bridge/sonora-bridge.mjs'>Copiar</button>
+            <pre>SONORA_CORE=auto BRIDGE_NAME="Living DAC" node bridge/sonora-bridge.mjs</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="wrap footer">
+      <span>Sonora Audio Project</span>
+      <span>GPL-3.0 · Gratuito, local-first y sostenido por la comunidad.</span>
+    </footer>
+
+    <script>
+      const obBtns = document.querySelectorAll('.ob-btn');
+      const obPanes = document.querySelectorAll('.ob-pane');
+      obBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = 'pane-' + btn.dataset.target;
+          obBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          obPanes.forEach((p) => { p.hidden = p.id !== target; });
+        });
+      });
+
+      document.querySelectorAll('.copy-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(btn.dataset.copy);
+            const prev = btn.textContent;
+            btn.textContent = 'Copiado';
+            setTimeout(() => { btn.textContent = prev; }, 1600);
+          } catch {}
+        });
+      });
+    </script>
+  </body>
+</html>

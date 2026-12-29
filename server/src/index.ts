@@ -13,6 +13,7 @@ import { setAnalysisProgressListener } from './library/analyzer.js';
 import { setEnrichProgressListener } from './metadata/batchEnricher.js';
 import { onMetadataUpdated } from './metadata/metadataEvents.js';
 import { sendspinBridge } from './integrations/sendspinBridge.js';
+import { startDiscoveryBeacon, stopDiscoveryBeacon } from './network/discovery.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.SONORA_PORT || 4747);
@@ -114,6 +115,7 @@ async function main() {
 
   await app.listen({ port: PORT, host: HOST });
   console.log(`Sonora Core listening on http://127.0.0.1:${PORT} (LAN/Tailscale enabled)`);
+  startDiscoveryBeacon(PORT);
 
   setTimeout(() => {
     try {
@@ -125,6 +127,7 @@ async function main() {
   }, 1500);
 
   const shutdown = () => {
+    stopDiscoveryBeacon();
     stopFolderWatcher();
     sendspinBridge.stop();
     zoneManager.destroy();

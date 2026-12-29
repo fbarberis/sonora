@@ -1796,6 +1796,119 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     return reply.send(img.buffer);
   });
 
+  // ---- Folder Browsing (real disk hierarchy over indexed SQLite tracks) ----
+  app.get('/api/folders/browse', async (req) => {
+    const db = getDb();
+    const rawPath = String((req.query as any)?.path || '').trim();
+    const norm = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '');
+    const isWinPath = (p: string) => /^[a-zA-Z]:\//.test(p);
+
+    const watchedRows = db
+      .prepare('SELECT id, path FROM watched_folders WHERE enabled = 1 ORDER BY path ASC')
+      .all() as Array<{ id: number; path: string }>;
+
+    if (!rawPath) {
+      const roots = watchedRows.map((w) => {
+        const prefix = norm(w.path);
+        const likeVal = isWinPath(prefix) ? `${w.path.replace(/[\\\/]+$/, '')}%` : `${prefix}%`;
+        const stats = db
+          .prepare(
+            `SELECT COUNT(t.id) as trackCount, COUNT(DISTINCT t.album_id) as albumCount,
+                    (SELECT a.cover_path FROM tracks t2 JOIN albums a ON a.id = t2.album_id
+                     WHERE REPLACE(t2.file_path, '\\', '/') LIKE ? COLLATE NOCASE AND a.cover_path IS NOT NULL LIMIT 1) as coverPath
+             FROM tracks t
+             WHERE REPLACE(t.file_path, '\\', '/') LIKE ? COLLATE NOCASE`
+          )
+          .get(`${prefix}%`, `${prefix}%`) as any;
+        return {
+          name: path.basename(w.path) || w.path,
+          path: w.path,
+          trackCount: stats?.trackCount || 0,
+          albumCount: stats?.albumCount || 0,
+          coverPath: stats?.coverPath || null,
+        };
+      });
+      return { currentPath: '', breadcrumbs: [], folders: roots, tracks: [], allTrackIds: [] };
+    }
+
+    const currentNorm = norm(rawPath);
+    const sep = rawPath.includes('\\') && !rawPath.includes('/') ? '\\' : path.sep;
+    const prefixLower = currentNorm.toLowerCase();
+
+    const rows = db
+      .prepare(
+        `SELECT t.id, t.title, t.artist_name, t.album_id, a.title as album_title, a.cover_path,
+                t.duration_sec, t.codec, t.sample_rate, t.bit_depth, t.is_hires, t.is_dsd,
+                t.disc_number, t.track_number, t.file_path
+         FROM tracks t
+         LEFT JOIN albums a ON a.id = t.album_id
+         WHERE REPLACE(t.file_path, '\\', '/') LIKE ? COLLATE NOCASE
+         ORDER BY t.disc_number, t.track_number, t.title`
+      )
+      .all(`${currentNorm}/%`) as Array<any>;
+
+    const folderMap = new Map<
+      string,
+      { name: string; path: string; trackCount: number; albumIds: Set<number>; coverPath: string | null }
+    >();
+    const directTracks: Array<any> = [];
+    const allTrackIds: number[] = [];
+
+    for (const r of rows) {
+      const fNorm = norm(r.file_path);
+      if (!fNorm.toLowerCase().startsWith(prefixLower + '/')) continue;
+      if (allTrackIds.length < 500) allTrackIds.push(r.id);
+
+      const rel = fNorm.slice(currentNorm.length + 1);
+      const slashIdx = rel.indexOf('/');
+      if (slashIdx === -1) {
+        directTracks.push(r);
+      } else {
+        const subName = rel.slice(0, slashIdx);
+        const key = subName.toLowerCase();
+        let entry = folderMap.get(key);
+        if (!entry) {
+          const fullSubPath = `${rawPath.replace(/[\\\/]+$/, '')}${sep}${subName}`;
+          entry = { name: subName, path: fullSubPath, trackCount: 0, albumIds: new Set(), coverPath: null };
+          folderMap.set(key, entry);
+        }
+        entry.trackCount++;
+        if (r.album_id) entry.albumIds.add(r.album_id);
+        if (!entry.coverPath && r.cover_path) entry.coverPath = r.cover_path;
+      }
+    }
+
+    const folders = [...folderMap.values()]
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+      .map((f) => ({
+        name: f.name,
+        path: f.path,
+        trackCount: f.trackCount,
+        albumCount: f.albumIds.size,
+        coverPath: f.coverPath,
+      }));
+
+    // Build breadcrumbs relative to the matching watched folder
+    const breadcrumbs: Array<{ label: string; path: string }> = [];
+    const rootMatch = watchedRows.find((w) => currentNorm.toLowerCase().startsWith(norm(w.path).toLowerCase()));
+    if (rootMatch) {
+      const rootNorm = norm(rootMatch.path);
+      breadcrumbs.push({ label: path.basename(rootMatch.path) || rootMatch.path, path: rootMatch.path });
+      const tail = currentNorm.slice(rootNorm.length).replace(/^\/+/, '');
+      if (tail) {
+        let acc = rootMatch.path.replace(/[\\\/]+$/, '');
+        for (const seg of tail.split('/')) {
+          acc = `${acc}${sep}${seg}`;
+          breadcrumbs.push({ label: seg, path: acc });
+        }
+      }
+    } else {
+      breadcrumbs.push({ label: rawPath, path: rawPath });
+    }
+
+    return { currentPath: rawPath, breadcrumbs, folders, tracks: directTracks, allTrackIds };
+  });
+
   // ---- Multi-language i18n (Native es/en + One-Time LLM Translation Cache) ----
   app.get('/api/i18n/languages', async () => {
     return listLanguages();

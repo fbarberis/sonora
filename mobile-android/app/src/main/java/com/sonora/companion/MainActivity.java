@@ -32,6 +32,11 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
 import android.widget.Toast;
 
 public class MainActivity extends Activity {
@@ -188,10 +193,21 @@ public class MainActivity extends Activity {
         errorText.setPadding(0, 24, 0, 40);
         errorOverlay.addView(errorText);
 
+        Button discoverBtn = new Button(this);
+        discoverBtn.setText("Buscar Sonora en mi Wi-Fi");
+        discoverBtn.setBackgroundColor(Color.parseColor("#6B6ED9"));
+        discoverBtn.setTextColor(Color.WHITE);
+        discoverBtn.setOnClickListener(v -> discoverCoreOnLan(discoverBtn));
+        errorOverlay.addView(discoverBtn);
+
         Button retryBtn = new Button(this);
         retryBtn.setText("Reintentar");
-        retryBtn.setBackgroundColor(Color.parseColor("#6B6ED9"));
+        retryBtn.setBackgroundColor(Color.parseColor("#313131"));
         retryBtn.setTextColor(Color.WHITE);
+        LinearLayout.LayoutParams retryLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        retryLp.topMargin = 20;
+        retryBtn.setLayoutParams(retryLp);
         retryBtn.setOnClickListener(v -> {
             errorOverlay.setVisibility(View.GONE);
             webView.loadUrl(currentUrl);
@@ -214,6 +230,61 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         webView.loadUrl(currentUrl);
+    }
+
+    private void discoverCoreOnLan(Button btn) {
+        if (btn != null) {
+            btn.setEnabled(false);
+            btn.setText("Buscando en Wi-Fi...");
+        }
+        new Thread(() -> {
+            String foundUrl = null;
+            String foundName = null;
+            DatagramSocket sock = null;
+            try {
+                sock = new DatagramSocket();
+                sock.setBroadcast(true);
+                sock.setSoTimeout(3000);
+                byte[] probe = "{\"type\":\"sonora-discover\"}".getBytes(StandardCharsets.UTF_8);
+                DatagramPacket pkt = new DatagramPacket(
+                        probe, probe.length, InetAddress.getByName("255.255.255.255"), 4748);
+                sock.send(pkt);
+
+                byte[] buf = new byte[1024];
+                DatagramPacket resp = new DatagramPacket(buf, buf.length);
+                sock.receive(resp);
+                String text = new String(resp.getData(), 0, resp.getLength(), StandardCharsets.UTF_8);
+                JSONObject json = new JSONObject(text);
+                if ("sonora-core".equals(json.optString("type"))) {
+                    String host = json.optString("host", resp.getAddress().getHostAddress());
+                    int port = json.optInt("port", 4747);
+                    foundName = json.optString("name", "Sonora Core");
+                    foundUrl = "http://" + host + ":" + port;
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                if (sock != null) sock.close();
+            }
+
+            final String finalUrl = foundUrl;
+            final String finalName = foundName;
+            runOnUiThread(() -> {
+                if (btn != null) {
+                    btn.setEnabled(true);
+                    btn.setText("Buscar Sonora en mi Wi-Fi");
+                }
+                if (finalUrl != null) {
+                    currentUrl = finalUrl;
+                    getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                            .edit().putString(KEY_SERVER_URL, currentUrl).apply();
+                    Toast.makeText(this, "Conectando a " + finalName, Toast.LENGTH_SHORT).show();
+                    errorOverlay.setVisibility(View.GONE);
+                    webView.loadUrl(currentUrl);
+                } else {
+                    Toast.makeText(this, "No se encontró Sonora en esta red Wi-Fi", Toast.LENGTH_LONG).show();
+                }
+            });
+        }).start();
     }
 
     private void showServerUrlDialog() {

@@ -11,11 +11,13 @@
  */
 
 import { spawn } from 'node:child_process';
+import dgram from 'node:dgram';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 
-const CORE_URL = process.env.SONORA_CORE || 'ws://127.0.0.1:4747/ws/bridge';
+const DISCOVERY_PORT = 4748;
+let CORE_URL = process.env.SONORA_CORE || 'auto';
 const BRIDGE_ID = (process.env.BRIDGE_ID || os.hostname()).replace(/[^a-zA-Z0-9_-]/g, '-').toLowerCase();
 const BRIDGE_NAME = process.env.BRIDGE_NAME || `Sonora Bridge (${os.hostname()})`;
 const AUDIO_DEVICE = process.env.AUDIO_DEVICE || 'auto';
@@ -151,10 +153,61 @@ async function handleCmd(msg) {
   }
 }
 
-function connect() {
+function discoverCoreUrl(timeoutMs = 8000) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+    const done = (url) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearInterval(probeTimer);
+      try { sock.close(); } catch {}
+      resolve(url);
+    };
+
+    const sendProbe = () => {
+      try {
+        const probe = Buffer.from(JSON.stringify({ type: 'sonora-discover' }));
+        sock.send(probe, DISCOVERY_PORT, '255.255.255.255');
+      } catch {}
+    };
+
+    sock.on('error', () => done(null));
+    sock.on('message', (msg) => {
+      try {
+        const data = JSON.parse(msg.toString('utf8'));
+        if (data?.type === 'sonora-core' && data?.host && data?.port) {
+          console.log(`[Sonora Bridge] Auto-discovered ${data.name || 'Sonora Core'} at ${data.host}:${data.port}`);
+          done(`ws://${data.host}:${data.port}/ws/bridge`);
+        }
+      } catch {}
+    });
+
+    sock.bind(DISCOVERY_PORT, () => {
+      try { sock.setBroadcast(true); } catch {}
+      sendProbe();
+    });
+
+    const probeTimer = setInterval(sendProbe, 1800);
+    const timer = setTimeout(() => done(null), timeoutMs);
+  });
+}
+
+async function connect() {
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
+  }
+  if (!CORE_URL || CORE_URL === 'auto') {
+    console.log('[Sonora Bridge] Looking for Sonora Core on local network (UDP :4748)...');
+    const found = await discoverCoreUrl(8000);
+    if (!found) {
+      console.log('[Sonora Bridge] Core not found yet. Retrying in 4s...');
+      reconnectTimer = setTimeout(connect, 4000);
+      return;
+    }
+    CORE_URL = found;
   }
   console.log(`[Sonora Bridge] Connecting to ${CORE_URL} as "${BRIDGE_NAME}" (${BRIDGE_ID})...`);
   ws = new WebSocket(CORE_URL);

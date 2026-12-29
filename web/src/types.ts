@@ -5,6 +5,7 @@ export type ViewRoute =
   | { view: 'queue' }
   | { view: 'streaming' }
   | { view: 'albums' }
+  | { view: 'folders' }
   | { view: 'album'; id: number }
   | { view: 'artists' }
   | { view: 'artist'; id: number }

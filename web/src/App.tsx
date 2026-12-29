@@ -15,6 +15,7 @@ import {
   Award,
   BookOpen,
   Lightbulb,
+  FolderOpen,
 } from 'lucide-react';
 import { useSonoraStore } from './store';
 import { apiGet } from './api';
@@ -35,6 +36,7 @@ import { DownloadsView } from './views/DownloadsView';
 import { ExploreMetadataView, LabelDetailView } from './views/ExploreMetadataView';
 import { GuideView } from './views/GuideView';
 import { RoadmapView } from './views/RoadmapView';
+import { FoldersView } from './views/FoldersView';
 
 const NAV_GROUPS = [
   {
@@ -51,6 +53,7 @@ const NAV_GROUPS = [
     title: 'Mi Biblioteca',
     items: [
       { view: 'albums' as const, key: 'nav.albums', label: 'Álbumes', icon: Disc3 },
+      { view: 'folders' as const, key: 'nav.folders', label: 'Carpetas', icon: FolderOpen },
       { view: 'artists' as const, key: 'nav.artists', label: 'Artistas', icon: Users },
       { view: 'explore' as const, key: 'nav.creditsLabels', label: 'Créditos y Sellos', icon: Award },
       { view: 'tracks' as const, key: 'nav.tracks', label: 'Tracks', icon: Music2 },
@@ -160,6 +163,7 @@ export const App: React.FC = () => {
       case 'queue': return <QueueView />;
       case 'streaming': return <StreamingView />;
       case 'albums': return <AlbumsView />;
+      case 'folders': return <FoldersView />;
       case 'album': return <AlbumDetailView id={route.id} />;
       case 'artists': return <ArtistsView />;
       case 'artist': return <ArtistDetailView id={route.id} />;
