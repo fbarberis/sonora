@@ -29,10 +29,11 @@ export function listWindowsAudioDevices(): WindowsAudioDevice[] {
       const id = match[1];
       const name = match[2];
       const driver = id.split('/')[0] || 'auto';
-      if (driver !== 'wasapi' && id !== 'auto') continue;
+      const allowed = new Set(['wasapi', 'coreaudio', 'pulse', 'pipewire', 'alsa']);
+      if (!allowed.has(driver) && id !== 'auto') continue;
       devices.push({
         id,
-        name: id === 'auto' ? 'Sistema Windows (Predeterminado)' : name,
+        name: id === 'auto' ? 'Sistema (Predeterminado)' : name,
         driver,
         isDefault: id === 'auto',
       });

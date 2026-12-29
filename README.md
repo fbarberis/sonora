@@ -88,9 +88,33 @@ bash bridge/install-rpi.sh ws://<ip-de-tu-pc>:4747/ws/bridge "Living RPi DAC" au
 
 Sonora no cobra suscripción ni bloquea funciones. Si te gusta y querés sostener su desarrollo, soporte de nuevos DACs y mejoras continuas:
 
+- **Ko-fi (Internacional, 0% comisión):** https://ko-fi.com/fbarberis
+- **Cafecito (Argentina ARS):** https://cafecito.app/fbarberis
+- **Mercado Pago / Mercado Libre (ARS):** https://link.mercadopago.com.ar/fbarberis
 - **GitHub Sponsors:** https://github.com/sponsors/fbarberis
-- **Ko-fi:** https://ko-fi.com *(reemplazar por tu usuario)*
-- **Cafecito (Argentina):** https://cafecito.app *(reemplazar por tu usuario)*
+- **Crypto (USDT / BTC):** *próximamente — reemplazar con tu billetera*
+
+---
+
+## Descargas (Todas las plataformas)
+
+Descargá el ejecutable listo para tu sistema desde [GitHub Releases](https://github.com/fbarberis/sonora/releases/latest) (incluye `SHA256SUMS.txt`):
+
+| Plataforma | Paquete | Notas |
+| :--- | :--- | :--- |
+| **Windows 10/11** | `Sonora Setup .exe` / `.zip` portable | **0-dependencias:** incluye `mpv.exe` y `ffmpeg.exe` |
+| **macOS** | `.dmg` (`arm64` Apple Silicon / `x64` Intel) | Instalador nativo |
+| **Linux** | `.AppImage` y `.deb` | Escritorio Linux |
+| **Android 14+** | `sonora-mobile-android.apk` | USB DAC Bit-Perfect |
+| **Docker / Raspberry Pi** | `ghcr.io/fbarberis/sonora:latest` | Multi-arch `amd64` + `arm64` |
+
+> **Nota (binarios sin firma paga):** Para mantener Sonora 100% gratuito ($0 de costos fijos), los ejecutables se compilan sin certificados comerciales en GitHub Actions. En **Windows SmartScreen** hacé clic en *Más información → Ejecutar de todas formas*. En **macOS Gatekeeper**, clic derecho → *Abrir* la primera vez (o `xattr -cr /Applications/Sonora.app`).
+
+---
+
+## Licencia
+
+Distribuido bajo licencia **[GNU GPL v3.0](./LICENSE)** — libre para siempre para uso, estudio, modificación y redistribución.
 
 ---
 

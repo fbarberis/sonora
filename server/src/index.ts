@@ -97,7 +97,7 @@ async function main() {
   registerApiRoutes(app, zoneManager, PORT);
 
   // Serve built React PWA (web/dist)
-  const webDist = path.resolve(__dirname, '../../web/dist');
+  const webDist = process.env.SONORA_WEB_DIR || path.resolve(__dirname, '../../web/dist');
   if (fs.existsSync(webDist)) {
     await app.register(fastifyStatic, {
       root: webDist,

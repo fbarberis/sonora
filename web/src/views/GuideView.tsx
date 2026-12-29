@@ -180,12 +180,19 @@ export const GuideView: React.FC = () => {
       {/* Continuity Guarantee */}
       <section className="bg-accent/10 border border-accent/30 rounded-2xl p-6 space-y-2">
         <div className="flex items-center gap-2 text-primary font-semibold text-base">
-          <ShieldCheck className="w-5 h-5 text-accent" /> Garantía de Continuidad Perpetua
+          <ShieldCheck className="w-5 h-5 text-accent" /> Garantía de Continuidad Perpetua (GPL-3.0)
         </div>
         <p className="text-sm text-secondary leading-relaxed">
           Tu biblioteca, tus reseñas, créditos, letras y backups (<code className="font-mono text-primary">data/sonora.db</code> y <code className="font-mono text-primary">data/enrichment_snapshot.json</code>) viven siempre en tu propio equipo, sin DRM ni bloqueo en la nube.{' '}
           <strong className="text-primary">Si el proyecto alguna vez se queda sin soporte oficial, será publicado con código abierto bajo licencia gratuita para uso particular.</strong>
         </p>
+        <div className="flex flex-wrap gap-2 pt-2 text-xs">
+          <a href="https://ko-fi.com/fbarberis" target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent">Ko-fi</a>
+          <a href="https://cafecito.app/fbarberis" target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent">Cafecito (AR)</a>
+          <a href="https://link.mercadopago.com.ar/fbarberis" target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent">Mercado Pago</a>
+          <a href="https://github.com/sponsors/fbarberis" target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent">GitHub Sponsors</a>
+          <a href="https://fbarberis.github.io/sonora/#donaciones" target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent">Crypto</a>
+        </div>
       </section>
     </div>
   );

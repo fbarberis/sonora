@@ -1,0 +1,216 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  desktop:
+    name: Desktop (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform_flag: --win
+            artifact_name: desktop-windows
+          - os: macos-latest
+            platform_flag: --mac
+            artifact_name: desktop-macos
+          - os: ubuntu-latest
+            platform_flag: --linux
+            artifact_name: desktop-linux
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build server, web, and desktop
+        run: npm run build
+
+      - name: Stage server, web, and bin resources (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          rm -rf desktop/resources-stage
+          mkdir -p desktop/resources-stage/server desktop/resources-stage/web desktop/resources-stage/bin
+          cp -r server/dist desktop/resources-stage/server/dist
+          cp server/package.json desktop/resources-stage/server/package.json
+          (cd desktop/resources-stage/server && npm install --omit=dev --no-audit --no-fund)
+          cp -r web/dist/. desktop/resources-stage/web/
+
+      - name: Stage server, web, and bundle mpv + ffmpeg (Windows 0-deps)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue desktop/resources-stage
+          New-Item -ItemType Directory -Force desktop/resources-stage/server, desktop/resources-stage/web, desktop/resources-stage/bin | Out-Null
+          Copy-Item -Recurse server/dist desktop/resources-stage/server/dist
+          Copy-Item server/package.json desktop/resources-stage/server/package.json
+          Push-Location desktop/resources-stage/server
+          npm install --omit=dev --no-audit --no-fund
+          Pop-Location
+          Copy-Item -Recurse web/dist/* desktop/resources-stage/web/
+
+          Write-Host "Downloading ffmpeg essentials..."
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "$env:TEMP\ffmpeg.zip" -UseBasicParsing
+          Expand-Archive -Path "$env:TEMP\ffmpeg.zip" -DestinationPath "$env:TEMP\ffmpeg_ext" -Force
+          Get-ChildItem "$env:TEMP\ffmpeg_ext" -Recurse -Include ffmpeg.exe, ffprobe.exe | ForEach-Object {
+            Copy-Item $_.FullName desktop/resources-stage/bin/ -Force
+          }
+
+          Write-Host "Downloading mpv Windows build..."
+          try {
+            $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/zhongfly/mpv-winbuild/releases/latest" -Headers @{ "User-Agent" = "sonora-ci" }
+            $asset = $rel.assets | Where-Object { $_.name -match '^mpv-x86_64-.*\.7z$' -and $_.name -notmatch 'v3' } | Select-Object -First 1
+            if ($asset) {
+              Invoke-WebRequest -Uri $asset.browser_download_url -OutFile "$env:TEMP\mpv.7z" -UseBasicParsing
+              7z x "$env:TEMP\mpv.7z" -o"$env:TEMP\mpv_ext" -y | Out-Null
+              $mpvExe = Get-ChildItem "$env:TEMP\mpv_ext" -Recurse -Filter "mpv.exe" | Select-Object -First 1
+              if ($mpvExe) { Copy-Item $mpvExe.FullName desktop/resources-stage/bin/ -Force }
+            }
+          } catch {
+            Write-Warning "Could not bundle mpv automatically: $_"
+          }
+          Get-ChildItem desktop/resources-stage/bin
+
+      - name: Build installers with electron-builder
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder ${{ matrix.platform_flag }} --publish never
+
+      - name: Upload desktop artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: |
+            dist-release/*.exe
+            dist-release/*.zip
+            dist-release/*.dmg
+            dist-release/*.AppImage
+            dist-release/*.deb
+          if-no-files-found: warn
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Build Android Companion APK
+        working-directory: mobile-android
+        run: |
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../sonora-mobile-android.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: sonora-mobile-android.apk
+
+  docker:
+    name: Docker (amd64 + arm64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=tag
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: [desktop, android, docker]
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-assets
+        run: |
+          ls -lh
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/*
+          generate_release_notes: true
+          body: |
+            ## Sonora ${{ github.ref_name }}
+
+            **Biblioteca Hi-Fi editorial y reproductor bit-perfect gratuito (GPL-3.0).**
+            Metadatos auto-proveídos (tags locales + MusicBrainz + Wikipedia + LRCLIB) y experiencia editorial dependiente del modelo LLM que asignes (Ollama local `$0`, FreeLLMAPI `$0` o tu propia API key).
+
+            ### Descargas
+            - **Windows:** `.exe` instalador o `.zip` portable *(0-deps: incluye `mpv.exe` y `ffmpeg.exe`)*
+            - **macOS:** `.dmg` (`arm64` Apple Silicon & `x64` Intel)
+            - **Linux:** `.AppImage` y `.deb`
+            - **Android 14+:** `sonora-mobile-android.apk` (USB DAC Bit-Perfect)
+            - **Docker / Raspberry Pi:** `ghcr.io/${{ github.repository }}:latest` (`linux/amd64` + `linux/arm64`)
+            - **Verificación:** incluimos `SHA256SUMS.txt`
+
+            ### Nota de seguridad (binarios sin firma paga)
+            Para mantener Sonora 100% gratuito ($0 de costos fijos), los instaladores se publican sin certificados comerciales:
+            - **Windows SmartScreen:** clic en *Más información* → *Ejecutar de todas formas*.
+            - **macOS Gatekeeper:** clic derecho → *Abrir* la primera vez (o `xattr -cr /Applications/Sonora.app`).
+
+            ### Donaciones
+            - Ko-fi (internacional, 0% comisión): https://ko-fi.com/fbarberis
+            - Cafecito (Argentina ARS): https://cafecito.app/fbarberis
+            - Mercado Pago / Mercado Libre: https://link.mercadopago.com.ar/fbarberis
+            - GitHub Sponsors: https://github.com/sponsors/fbarberis
+            - Crypto (USDT / BTC): https://fbarberis.github.io/sonora/#donaciones

@@ -1,5 +1,6 @@
 import { app, BrowserWindow, globalShortcut, Tray, Menu, nativeImage } from 'electron';
 import { ChildProcess, spawn } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 
@@ -37,15 +38,40 @@ async function waitForCore(timeoutMs = 30000): Promise<boolean> {
 function startCoreIfNeeded(): Promise<boolean> {
   return checkHealth().then((alive) => {
     if (alive) return true;
-    const serverEntry = path.resolve(__dirname, '../../server/dist/index.js');
-    const serverCwd = path.resolve(__dirname, '../..');
-    // Spawn with system Node so node:sqlite works cleanly with zero Electron ABI friction
-    coreProcess = spawn('node', [serverEntry], {
-      cwd: serverCwd,
-      env: { ...process.env, SONORA_PORT: String(CORE_PORT) },
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    });
+    if (app.isPackaged) {
+      const serverEntry = path.join(process.resourcesPath, 'server', 'dist', 'index.js');
+      const webDir = path.join(process.resourcesPath, 'web');
+      const dataDir = path.join(app.getPath('userData'), 'data');
+      const binDir = path.join(process.resourcesPath, 'bin');
+      fs.mkdirSync(dataDir, { recursive: true });
+      const mpvExe = path.join(binDir, process.platform === 'win32' ? 'mpv.exe' : 'mpv');
+      const pathSep = process.platform === 'win32' ? ';' : ':';
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        ELECTRON_RUN_AS_NODE: '1',
+        SONORA_PORT: String(CORE_PORT),
+        SONORA_DATA_DIR: dataDir,
+        SONORA_WEB_DIR: webDir,
+        PATH: fs.existsSync(binDir) ? `${binDir}${pathSep}${process.env.PATH || ''}` : process.env.PATH,
+        ...(fs.existsSync(mpvExe) ? { MPV_PATH: mpvExe } : {}),
+      };
+      coreProcess = spawn(process.execPath, [serverEntry], {
+        cwd: dataDir,
+        env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+      });
+    } else {
+      const serverEntry = path.resolve(__dirname, '../../server/dist/index.js');
+      const serverCwd = path.resolve(__dirname, '../..');
+      // Spawn with system Node so node:sqlite works cleanly with zero Electron ABI friction
+      coreProcess = spawn('node', [serverEntry], {
+        cwd: serverCwd,
+        env: { ...process.env, SONORA_PORT: String(CORE_PORT) },
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+      });
+    }
     coreProcess.stderr?.on('data', (chunk) => {
       console.error('[Sonora Core]', chunk.toString().trim());
     });
