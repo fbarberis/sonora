@@ -46,24 +46,26 @@ jobs:
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          rm -rf desktop/resources-stage
-          mkdir -p desktop/resources-stage/server desktop/resources-stage/web desktop/resources-stage/bin
-          cp -r server/dist desktop/resources-stage/server/dist
-          cp server/package.json desktop/resources-stage/server/package.json
-          (cd desktop/resources-stage/server && npm install --omit=dev --no-audit --no-fund)
+          rm -rf desktop/resources-stage "$RUNNER_TEMP/sonora-server-stage"
+          mkdir -p "$RUNNER_TEMP/sonora-server-stage" desktop/resources-stage/web desktop/resources-stage/bin
+          cp -r server/dist "$RUNNER_TEMP/sonora-server-stage/dist"
+          cp server/package.json "$RUNNER_TEMP/sonora-server-stage/package.json"
+          (cd "$RUNNER_TEMP/sonora-server-stage" && npm install --omit=dev --no-audit --no-fund)
+          mv "$RUNNER_TEMP/sonora-server-stage" desktop/resources-stage/server
           cp -r web/dist/. desktop/resources-stage/web/
 
       - name: Stage server, web, and bundle mpv + ffmpeg (Windows 0-deps)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue desktop/resources-stage
-          New-Item -ItemType Directory -Force desktop/resources-stage/server, desktop/resources-stage/web, desktop/resources-stage/bin | Out-Null
-          Copy-Item -Recurse server/dist desktop/resources-stage/server/dist
-          Copy-Item server/package.json desktop/resources-stage/server/package.json
-          Push-Location desktop/resources-stage/server
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue desktop/resources-stage, "$env:RUNNER_TEMP\sonora-server-stage"
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\sonora-server-stage", desktop/resources-stage/web, desktop/resources-stage/bin | Out-Null
+          Copy-Item -Recurse server/dist "$env:RUNNER_TEMP\sonora-server-stage\dist"
+          Copy-Item server/package.json "$env:RUNNER_TEMP\sonora-server-stage\package.json"
+          Push-Location "$env:RUNNER_TEMP\sonora-server-stage"
           npm install --omit=dev --no-audit --no-fund
           Pop-Location
+          Move-Item -Path "$env:RUNNER_TEMP\sonora-server-stage" -Destination desktop/resources-stage/server
           Copy-Item -Recurse web/dist/* desktop/resources-stage/web/
 
           Write-Host "Downloading ffmpeg essentials..."
