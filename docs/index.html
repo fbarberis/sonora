@@ -271,33 +271,7 @@
         <div class="wrap">
           <h2>Financiado por donaciones</h2>
           <p class="section-lead">Sonora es 100% gratuito y sin funciones bloqueadas. Tu aporte sostiene el desarrollo, el soporte de nuevos DACs y las mejoras de la comunidad.</p>
-          <div class="donate-grid">
-            <div class="donate-card">
-              <h3>Ko-fi (Internacional)</h3>
-              <p>Donación global con PayPal o tarjeta y 0% comisión de plataforma.</p>
-              <a class="btn btn-primary" href="https://ko-fi.com/fbarberis" target="_blank" rel="noreferrer">Invitar un café</a>
-            </div>
-            <div class="donate-card">
-              <h3>Cafecito (AR)</h3>
-              <p>Opción local en pesos argentinos sin costos en dólares.</p>
-              <a class="btn btn-ghost" href="https://cafecito.app/fbarberis" target="_blank" rel="noreferrer">Sumar en Cafecito</a>
-            </div>
-            <div class="donate-card">
-              <h3>Mercado Pago / Libre</h3>
-              <p>Aporte directo en ARS desde Mercado Pago con 1 clic.</p>
-              <a class="btn btn-ghost" href="https://link.mercadopago.com.ar/fbarberis" target="_blank" rel="noreferrer">Donar con MP</a>
-            </div>
-            <div class="donate-card">
-              <h3>GitHub Sponsors</h3>
-              <p>Apoyo mensual o único directo desde tu cuenta de GitHub.</p>
-              <a class="btn btn-ghost" href="https://github.com/sponsors/fbarberis" target="_blank" rel="noreferrer">Apoyar en GitHub</a>
-            </div>
-            <div class="donate-card">
-              <h3>Crypto (USDT / BTC)</h3>
-              <p>Sin intermediarios para usuarios globales. Disponible en el README y en GitHub Releases.</p>
-              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora#donaciones" target="_blank" rel="noreferrer">Ver direcciones</a>
-            </div>
-          </div>
+          <div class="donate-grid" id="donations-dynamic-grid"></div>
 
           <div class="guarantee">
             <h3>Garantía de Continuidad Perpetua</h3>
@@ -432,5 +406,6 @@
         if (saved === 'en' || saved === 'es') applySiteLang(saved);
       } catch {}
     </script>
+    <script src="./donations.js" defer></script>
   </body>
 </html>

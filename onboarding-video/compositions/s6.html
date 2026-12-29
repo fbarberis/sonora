@@ -1,0 +1,54 @@
+<template>
+  <style>
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #121214; color: #f4f3ef; font-family: 'Segoe UI', Inter, system-ui, sans-serif; }
+    .step-badge { position: absolute; left: 160px; top: 44px; font-size: 20px; font-weight: 700; color: #9797f6; letter-spacing: 0.14em; text-transform: uppercase; }
+    .title { position: absolute; left: 160px; top: 76px; font-family: Georgia, serif; font-size: 52px; font-weight: 600; }
+    .wrap { position: absolute; left: 200px; right: 200px; top: 220px; display: flex; align-items: center; justify-content: center; gap: 80px; }
+    .phone {
+      width: 460px; height: 590px; border-radius: 38px; border: 8px solid #323339; background: #1b1b1f;
+      padding: 48px 34px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+      box-shadow: 0 30px 70px rgba(0,0,0,0.55);
+    }
+    .ph-title { font-family: Georgia, serif; font-size: 38px; }
+    .ph-btn {
+      width: 100%; text-align: center; padding: 22px 24px; border-radius: 16px;
+      background: #6b6ed9; color: #f4f3ef; font-size: 26px; font-weight: 700;
+    }
+    .ph-ok { font-size: 22px; color: #57c6b9; font-weight: 600; opacity: 0; }
+    .bullets { display: flex; flex-direction: column; gap: 26px; max-width: 760px; }
+    .b-item { font-size: 30px; line-height: 1.35; color: #e2e2e8; }
+    .b-item strong { color: #57c6b9; }
+    .caption {
+      position: absolute; left: 192px; right: 192px; bottom: 84px;
+      text-align: center; font-size: 30px; line-height: 1.35; color: #f4f3ef;
+      background: rgba(18,18,20,0.88); border: 1px solid rgba(255,255,255,0.12);
+      padding: 18px 34px; border-radius: 18px;
+    }
+  </style>
+  <div id="root" data-composition-id="s6" data-width="1920" data-height="1080" data-duration="9.0">
+    <div class="step-badge">Step 5 · Android Companion</div>
+    <div class="title">Zero IP typing on your home Wi-Fi</div>
+    <div class="wrap">
+      <div class="phone" id="phone">
+        <div class="ph-title">Sonora</div>
+        <div class="ph-btn" id="find-btn">Find Sonora on my Wi-Fi</div>
+        <div class="ph-ok" id="ph-ok">Connected · Bit-Perfect USB DAC</div>
+      </div>
+      <div class="bullets">
+        <div class="b-item">1. Auto-discovers your PC over local Wi-Fi in one tap.</div>
+        <div class="b-item">2. Native <strong>Android 14+ Bit-Perfect</strong> output for USB-C DACs.</div>
+        <div class="b-item">3. Offline albums, synced lyrics &amp; <strong>Android Auto</strong> ready.</div>
+      </div>
+    </div>
+    <div class="caption">On Android, tap Find Sonora on my Wi-Fi to connect with zero IP typing, and enjoy bit-perfect USB audio.</div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#phone', { y: 28, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'power3.out' }, 0.2);
+    tl.to('#find-btn', { scale: 0.96, duration: 0.18 }, 2.6);
+    tl.to('#find-btn', { scale: 1.0, duration: 0.18 }, 2.8);
+    tl.to('#ph-ok', { opacity: 1, duration: 0.45 }, 3.1);
+    window.__timelines["s6"] = tl;
+  </script>
+</template>

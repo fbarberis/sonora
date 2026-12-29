@@ -1,0 +1,38 @@
+<template>
+  <style>
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #121214; color: #f4f3ef; font-family: 'Segoe UI', Inter, system-ui, sans-serif; }
+    .step-badge { position: absolute; left: 160px; top: 44px; font-size: 20px; font-weight: 700; color: #9797f6; letter-spacing: 0.14em; text-transform: uppercase; }
+    .title { position: absolute; left: 160px; top: 76px; font-family: Georgia, serif; font-size: 50px; font-weight: 600; }
+    .card {
+      position: absolute; left: 320px; top: 210px; width: 1280px;
+      background: #1b1b1f; border: 2px solid #323339; border-radius: 24px;
+      padding: 48px 56px; box-shadow: 0 32px 80px rgba(0,0,0,0.55); display: flex; flex-direction: column; gap: 30px;
+    }
+    .step { display: flex; align-items: center; gap: 26px; font-size: 32px; line-height: 1.35; }
+    .num { width: 56px; height: 56px; border-radius: 50%; background: #1db954; color: #121214; font-weight: 800; font-size: 28px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .caption {
+      position: absolute; left: 192px; right: 192px; bottom: 84px;
+      text-align: center; font-size: 30px; line-height: 1.35; color: #f4f3ef;
+      background: rgba(18,18,20,0.88); border: 1px solid rgba(255,255,255,0.12);
+      padding: 18px 34px; border-radius: 18px;
+    }
+  </style>
+  <div id="root" data-composition-id="st3" data-width="1920" data-height="1080" data-duration="9.0">
+    <div class="step-badge">Option 2 · Direct OAuth</div>
+    <div class="title">Connect your Spotify account in 3 clicks</div>
+    <div class="card">
+      <div class="step" id="sp1"><span class="num">1</span><span>Open <strong>Streaming → Spotify (Direct)</strong> in Sonora.</span></div>
+      <div class="step" id="sp2"><span class="num">2</span><span>Paste your free <strong>Spotify Developer Client ID</strong>.</span></div>
+      <div class="step" id="sp3"><span class="num">3</span><span>Click <strong>Connect Spotify</strong> and approve in your browser.</span></div>
+    </div>
+    <div class="caption">To connect Spotify, open Settings, paste your free Spotify Developer Client ID, and click Connect Spotify.</div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#sp1', { x: -24, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45 }, 0.4);
+    tl.fromTo('#sp2', { x: -24, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45 }, 2.4);
+    tl.fromTo('#sp3', { x: -24, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45 }, 4.6);
+    window.__timelines["st3"] = tl;
+  </script>
+</template>

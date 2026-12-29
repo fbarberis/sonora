@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sonora Streaming Setup</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body, #root { width: 1920px; height: 1080px; overflow: hidden; background: #121214; }
+      #root { position: relative; }
+      .clip { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-duration="46.3" data-fps="30">
+      <div id="st1" class="clip" data-composition-id="st1" data-start="0" data-duration="9.5" data-track-index="1" data-track-kind="graphics" data-composition-src="compositions/st1.html" style="z-index: 10;"></div>
+      <div id="st2" class="clip" data-composition-id="st2" data-start="9.5" data-duration="8.8" data-track-index="1" data-track-kind="graphics" data-composition-src="compositions/st2.html" style="z-index: 10;"></div>
+      <div id="st3" class="clip" data-composition-id="st3" data-start="18.3" data-duration="9.0" data-track-index="1" data-track-kind="graphics" data-composition-src="compositions/st3.html" style="z-index: 10;"></div>
+      <div id="st4" class="clip" data-composition-id="st4" data-start="27.3" data-duration="9.4" data-track-index="1" data-track-kind="graphics" data-composition-src="compositions/st4.html" style="z-index: 10;"></div>
+      <div id="st5" class="clip" data-composition-id="st5" data-start="36.7" data-duration="9.6" data-track-index="1" data-track-kind="graphics" data-composition-src="compositions/st5.html" style="z-index: 10;"></div>
+      <audio id="master-mix" src="assets/audio/mix_master.wav" data-start="0" data-duration="46.3" data-volume="1"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      tl.to({}, { duration: 46.3 });
+      window.__timelines["root"] = tl;
+    </script>
+  </body>
+</html>

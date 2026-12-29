@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "projectUrl": "https://github.com/fbarberis/sonora",
+  "fundingPageUrl": "https://fbarberis.github.io/sonora/#donaciones",
+  "continuityGuarantee": "Si el proyecto alguna vez se queda sin soporte oficial, será publicado en código abierto con licencia gratuita para uso particular.",
+  "fallbackNote": "Estamos terminando de habilitar las cuentas oficiales de donación. Mientras tanto, dejar una estrella en GitHub, reportar un bug o compartir Sonora ayuda muchísimo.",
+  "channels": {
+    "kofi": {
+      "enabled": false,
+      "label": "Ko-fi (Internacional)",
+      "description": "Donación global con PayPal o tarjeta y 0% comisión de plataforma.",
+      "cta": "Invitar un café",
+      "username": "",
+      "url": ""
+    },
+    "cafecito": {
+      "enabled": false,
+      "label": "Cafecito (Argentina)",
+      "description": "Opción local en pesos argentinos sin costos en dólares.",
+      "cta": "Sumar en Cafecito",
+      "url": ""
+    },
+    "mercadopago": {
+      "enabled": false,
+      "label": "Mercado Pago (ARS)",
+      "description": "Transferencia o aporte directo en pesos argentinos desde Mercado Pago o tu banco.",
+      "cta": "Donar con Mercado Pago",
+      "url": "",
+      "alias": "",
+      "cvu": ""
+    },
+    "github_sponsors": {
+      "enabled": false,
+      "label": "GitHub Sponsors",
+      "description": "Apoyo mensual o único directo desde tu cuenta de GitHub.",
+      "cta": "Apoyar en GitHub",
+      "username": "fbarberis",
+      "url": "https://github.com/sponsors/fbarberis"
+    },
+    "crypto": {
+      "enabled": false,
+      "label": "Crypto (Directo)",
+      "description": "Sin intermediarios para usuarios globales. Copiá la dirección pública según la red.",
+      "cta": "Copiar dirección",
+      "wallets": [
+        {
+          "network": "USDT (TRC20)",
+          "address": ""
+        },
+        {
+          "network": "BTC",
+          "address": ""
+        },
+        {
+          "network": "ETH / USDT (ERC20)",
+          "address": ""
+        }
+      ]
+    }
+  }
+}

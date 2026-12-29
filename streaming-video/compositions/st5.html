@@ -1,0 +1,31 @@
+<template>
+  <style>
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #121214; color: #f4f3ef; font-family: 'Segoe UI', Inter, system-ui, sans-serif; }
+    .bg-img { position: absolute; inset: 0; width: 1920px; height: 1080px; object-fit: cover; opacity: 0.30; }
+    .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(18,18,20,0.45) 0%, rgba(18,18,20,0.92) 92%); }
+    .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 22px; padding: 0 160px; }
+    h2 { font-family: Georgia, serif; font-size: 78px; font-weight: 600; line-height: 1.08; }
+    .url { font-size: 32px; color: #9797f6; font-family: Consolas, monospace; padding: 12px 28px; border-radius: 999px; background: rgba(27,27,31,0.9); border: 1px solid #323339; }
+    .caption {
+      position: absolute; left: 192px; right: 192px; bottom: 84px;
+      text-align: center; font-size: 30px; line-height: 1.35; color: #f4f3ef;
+      background: rgba(18,18,20,0.9); border: 1px solid rgba(255,255,255,0.12);
+      padding: 18px 34px; border-radius: 18px;
+    }
+  </style>
+  <div id="root" data-composition-id="st5" data-width="1920" data-height="1080" data-duration="9.6">
+    <img class="bg-img" src="assets/screens/06_streaming.png" alt="" />
+    <div class="shade"></div>
+    <div class="center" id="cta">
+      <h2>Local + Streaming. One Signal Path.</h2>
+      <div class="url">fbarberis.github.io/sonora</div>
+    </div>
+    <div class="caption">Your local discs and streaming favorites now live side by side — with full Signal Path and zero extra subscriptions.</div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#cta', { y: 24, opacity: 0 }, { y: 0, opacity: 1, duration: 0.75, ease: 'power3.out' }, 0.25);
+    window.__timelines["st5"] = tl;
+  </script>
+</template>

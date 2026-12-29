@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, FolderPlus, Trash2, Sun, Moon, Wifi, Activity, Sparkles, Tag, ExternalLink, Compass, FolderOpen, Globe2, Loader2 } from 'lucide-react';
+import { RefreshCw, FolderPlus, Trash2, Sun, Moon, Wifi, Activity, Sparkles, Tag, ExternalLink, Compass, FolderOpen, Globe2, Loader2, Heart } from 'lucide-react';
 import { apiDelete, apiGet, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { useI18n } from '../i18n/useI18n';
+import { DonateModal } from '../components/DonateModal';
 
 export const SettingsView: React.FC = () => {
   const { theme, setTheme, scanStatus, analysisStatus, enrichmentStatus, setOnboardingOpen } = useSonoraStore();
@@ -24,6 +25,7 @@ export const SettingsView: React.FC = () => {
   const [langError, setLangError] = useState<string | null>(null);
   const [customLangCode, setCustomLangCode] = useState('');
   const [customLangLabel, setCustomLangLabel] = useState('');
+  const [donateOpen, setDonateOpen] = useState(false);
 
   const load = () => {
     loadLanguages();
@@ -70,12 +72,21 @@ export const SettingsView: React.FC = () => {
     <div className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-8 max-w-4xl mx-auto min-w-0 pb-12">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-editorial text-3xl sm:text-4xl font-semibold">{t('settings.title', 'Settings')}</h1>
-        <button
-          onClick={() => setOnboardingOpen(true)}
-          className="flex items-center gap-1.5 px-4 min-h-[40px] rounded-full bg-card hover:bg-elevated border border-border text-xs font-medium"
-        >
-          <Compass className="w-3.5 h-3.5 text-accent" /> Asistente de inicio rápido
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setDonateOpen(true)}
+            className="flex items-center gap-1.5 px-4 min-h-[40px] rounded-full bg-card hover:bg-elevated border border-border text-xs font-medium"
+          >
+            <Heart className="w-3.5 h-3.5 text-accent" /> Apoyar a Sonora
+          </button>
+          <button
+            onClick={() => setOnboardingOpen(true)}
+            className="flex items-center gap-1.5 px-4 min-h-[40px] rounded-full bg-card hover:bg-elevated border border-border text-xs font-medium"
+          >
+            <Compass className="w-3.5 h-3.5 text-accent" /> Asistente de inicio rápido
+          </button>
+        </div>
       </div>
 
       {/* Language / i18n (Native es/en + One-Time LLM Translation Cache) */}
@@ -713,6 +724,8 @@ export const SettingsView: React.FC = () => {
           ))}
         </div>
       </section>
+
+      <DonateModal open={donateOpen} onClose={() => setDonateOpen(false)} />
     </div>
   );
 };

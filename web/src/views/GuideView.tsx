@@ -3,6 +3,7 @@ import {
   BookOpen,
   Compass,
   Download,
+  Heart,
   MonitorSpeaker,
   Radio,
   RotateCcw,
@@ -15,11 +16,13 @@ import {
 import { apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { useI18n } from '../i18n/useI18n';
+import { DonateModal } from '../components/DonateModal';
 
 export const GuideView: React.FC = () => {
   const { setOnboardingOpen, navigate } = useSonoraStore();
   const { t } = useI18n();
   const [statusMsg, setStatusMsg] = useState('');
+  const [donateOpen, setDonateOpen] = useState(false);
 
   const handleSnapshot = async () => {
     setStatusMsg('Guardando snapshot...');
@@ -205,13 +208,25 @@ export const GuideView: React.FC = () => {
           <strong className="text-primary">Si el proyecto alguna vez se queda sin soporte oficial, será publicado con código abierto bajo licencia gratuita para uso particular.</strong>
         </p>
         <div className="flex flex-wrap gap-2 pt-2 text-xs">
-          <a href="https://ko-fi.com/fbarberis" target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent">Ko-fi</a>
-          <a href="https://cafecito.app/fbarberis" target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent">Cafecito (AR)</a>
-          <a href="https://link.mercadopago.com.ar/fbarberis" target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent">Mercado Pago</a>
-          <a href="https://github.com/sponsors/fbarberis" target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent">GitHub Sponsors</a>
-          <a href="https://fbarberis.github.io/sonora/#donaciones" target="_blank" rel="noreferrer" className="px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent">Crypto</a>
+          <button
+            type="button"
+            onClick={() => setDonateOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent hover:bg-accent-hover text-white font-semibold"
+          >
+            <Heart className="w-3.5 h-3.5" /> Apoyar a Sonora
+          </button>
+          <a
+            href="https://github.com/fbarberis/sonora"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-panel border border-border hover:border-accent font-medium"
+          >
+            Ver en GitHub
+          </a>
         </div>
       </section>
+
+      <DonateModal open={donateOpen} onClose={() => setDonateOpen(false)} />
     </div>
   );
 };

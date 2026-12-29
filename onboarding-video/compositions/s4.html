@@ -1,0 +1,29 @@
+<template>
+  <style>
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #121214; color: #f4f3ef; font-family: 'Segoe UI', Inter, system-ui, sans-serif; }
+    .shot { position: absolute; left: 160px; top: 140px; width: 1600px; height: 740px; object-fit: cover; object-position: top; border-radius: 18px; border: 2px solid #323339; box-shadow: 0 28px 80px rgba(0,0,0,0.55); }
+    .step-badge { position: absolute; left: 160px; top: 44px; font-size: 20px; font-weight: 700; color: #9797f6; letter-spacing: 0.14em; text-transform: uppercase; }
+    .title { position: absolute; left: 160px; top: 76px; font-family: Georgia, serif; font-size: 48px; font-weight: 600; }
+    .caption {
+      position: absolute; left: 192px; right: 192px; bottom: 84px;
+      text-align: center; font-size: 30px; line-height: 1.35; color: #f4f3ef;
+      background: rgba(18,18,20,0.88); border: 1px solid rgba(255,255,255,0.12);
+      padding: 18px 34px; border-radius: 18px;
+    }
+  </style>
+  <div id="root" data-composition-id="s4" data-width="1920" data-height="1080" data-duration="8.9">
+    <div class="step-badge">Step 3 · Editorial Graph &amp; Folders</div>
+    <div class="title">Browse by Credits, Labels — or exact Disk Folders</div>
+    <img class="shot" id="shot-detail" src="assets/screens/03_album_detail.png" alt="Album Detail" />
+    <img class="shot" id="shot-folders" src="assets/screens/04_folders.png" alt="Folders" style="opacity: 0;" />
+    <div class="caption">Explore albums by composer, producer, or record label — or switch to Folders to browse your exact disk hierarchy.</div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#shot-detail', { scale: 1.0 }, { scale: 1.03, duration: 4.5, ease: 'none' }, 0);
+    tl.to('#shot-folders', { opacity: 1, duration: 0.55, ease: 'power2.inOut' }, 4.2);
+    tl.fromTo('#shot-folders', { scale: 1.0 }, { scale: 1.03, duration: 4.7, ease: 'none' }, 4.2);
+    window.__timelines["s4"] = tl;
+  </script>
+</template>

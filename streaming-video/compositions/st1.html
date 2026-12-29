@@ -1,0 +1,37 @@
+<template>
+  <style>
+    #root {
+      position: relative; width: 1920px; height: 1080px; overflow: hidden;
+      background: #121214; color: #f4f3ef; font-family: 'Segoe UI', Inter, system-ui, sans-serif;
+    }
+    .bg-img { position: absolute; inset: 0; width: 1920px; height: 1080px; object-fit: cover; opacity: 0.30; }
+    .shade { position: absolute; inset: 0; background: radial-gradient(circle at 50% 42%, rgba(18,18,20,0.45) 0%, rgba(18,18,20,0.93) 78%); }
+    .hero { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 140px; gap: 22px; }
+    .badge { font-size: 22px; font-weight: 700; color: #9797f6; letter-spacing: 0.14em; text-transform: uppercase; }
+    h1 { font-family: Georgia, serif; font-size: 90px; font-weight: 600; line-height: 1.04; }
+    .sub { font-size: 32px; color: #b3b5bc; max-width: 1120px; line-height: 1.35; }
+    .caption {
+      position: absolute; left: 192px; right: 192px; bottom: 84px;
+      text-align: center; font-size: 30px; line-height: 1.35; color: #f4f3ef;
+      background: rgba(18,18,20,0.88); border: 1px solid rgba(255,255,255,0.12);
+      padding: 18px 34px; border-radius: 18px;
+    }
+  </style>
+  <div id="root" data-composition-id="st1" data-width="1920" data-height="1080" data-duration="9.5">
+    <img class="bg-img" id="bg" src="assets/screens/06_streaming.png" alt="" />
+    <div class="shade"></div>
+    <div class="hero" id="hero">
+      <div class="badge">Sonora Tutorial</div>
+      <h1>Add Streaming Services</h1>
+      <p class="sub">YouTube Music, Spotify, Tidal Hi-Res &amp; multi-room audio in one unified library.</p>
+    </div>
+    <div class="caption">Sonora plays your local FLAC and DSD files — and connects to your streaming services in one unified library.</div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#bg', { scale: 1.0 }, { scale: 1.06, duration: 9.5, ease: 'none' }, 0);
+    tl.fromTo('#hero', { y: 12, opacity: 1 }, { y: 0, opacity: 1, duration: 0.7, ease: 'power3.out' }, 0);
+    window.__timelines["st1"] = tl;
+  </script>
+</template>

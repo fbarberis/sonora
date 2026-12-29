@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sonora Onboarding Guide</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --bg: #121214;
+        --panel: #1b1b1f;
+        --border: #323339;
+        --text: #f4f3ef;
+        --muted: #b3b5bc;
+        --accent: #6b6ed9;
+        --lossless: #9797f6;
+        --highq: #57c6b9;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Segoe UI', Inter, system-ui, sans-serif;
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--bg);
+      }
+      .clip {
+        position: absolute;
+        inset: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-duration="61.4" data-fps="30">
+      <div id="s1" class="clip" data-composition-id="s1" data-start="0" data-duration="8.7" data-track-index="1" data-track-kind="graphics" data-composition-src="compositions/s1.html" style="z-index: 10;"></div>
+      <div id="s2" class="clip" data-composition-id="s2" data-start="8.7" data-duration="8.9" data-track-index="1" data-track-kind="graphics" data-composition-src="compositions/s2.html" style="z-index: 10;"></div>
+      <div id="s3" class="clip" data-composition-id="s3" data-start="17.6" data-duration="10.1" data-track-index="1" data-track-kind="graphics" data-composition-src="compositions/s3.html" style="z-index: 10;"></div>
+      <div id="s4" class="clip" data-composition-id="s4" data-start="27.7" data-duration="8.9" data-track-index="1" data-track-kind="graphics" data-composition-src="compositions/s4.html" style="z-index: 10;"></div>
+      <div id="s5" class="clip" data-composition-id="s5" data-start="36.6" data-duration="8.6" data-track-index="1" data-track-kind="graphics" data-composition-src="compositions/s5.html" style="z-index: 10;"></div>
+      <div id="s6" class="clip" data-composition-id="s6" data-start="45.2" data-duration="9.0" data-track-index="1" data-track-kind="graphics" data-composition-src="compositions/s6.html" style="z-index: 10;"></div>
+      <div id="s7" class="clip" data-composition-id="s7" data-start="54.2" data-duration="7.2" data-track-index="1" data-track-kind="graphics" data-composition-src="compositions/s7.html" style="z-index: 10;"></div>
+
+      <audio id="master-mix" src="assets/audio/mix_master.wav" data-start="0" data-duration="61.4" data-volume="1"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      tl.to({}, { duration: 61.4 });
+      window.__timelines["root"] = tl;
+    </script>
+  </body>
+</html>

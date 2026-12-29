@@ -1,0 +1,29 @@
+<template>
+  <style>
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #121214; color: #f4f3ef; font-family: 'Segoe UI', Inter, system-ui, sans-serif; }
+    .step-badge { position: absolute; left: 160px; top: 44px; font-size: 20px; font-weight: 700; color: #9797f6; letter-spacing: 0.14em; text-transform: uppercase; }
+    .title { position: absolute; left: 160px; top: 76px; font-family: Georgia, serif; font-size: 48px; font-weight: 600; }
+    .shot { position: absolute; left: 160px; top: 145px; width: 1600px; height: 730px; object-fit: cover; object-position: center; border-radius: 18px; border: 2px solid #323339; box-shadow: 0 28px 80px rgba(0,0,0,0.55); }
+    .ring { position: absolute; border: 5px solid #57c6b9; border-radius: 16px; box-shadow: 0 0 0 6px rgba(87,198,185,0.22); opacity: 0; }
+    .caption {
+      position: absolute; left: 192px; right: 192px; bottom: 84px;
+      text-align: center; font-size: 30px; line-height: 1.35; color: #f4f3ef;
+      background: rgba(18,18,20,0.88); border: 1px solid rgba(255,255,255,0.12);
+      padding: 18px 34px; border-radius: 18px;
+    }
+  </style>
+  <div id="root" data-composition-id="st4" data-width="1920" data-height="1080" data-duration="9.4">
+    <div class="step-badge">Option 3 · Homelab &amp; Hi-Res</div>
+    <div class="title">Tidal Hi-Res &amp; multi-room via Music Assistant</div>
+    <img class="shot" id="shot" src="assets/screens/07_settings_ma.png" alt="Settings Music Assistant" />
+    <div class="ring" id="ring-ma" style="left: 690px; top: 430px; width: 700px; height: 185px;"></div>
+    <div class="caption">Want Tidal Hi-Res or whole-home speakers? Enter your Music Assistant server address and paste your Long-Lived Access Token.</div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#shot', { scale: 1.0 }, { scale: 1.02, duration: 9.4, ease: 'none' }, 0);
+    tl.to('#ring-ma', { opacity: 1, duration: 0.4 }, 3.4);
+    window.__timelines["st4"] = tl;
+  </script>
+</template>

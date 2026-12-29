@@ -1,0 +1,194 @@
+{
+  "version": 1,
+  "historyId": "6a53e0b4-289c-4991-8f8a-419c561d6a4a",
+  "currentRevision": null,
+  "pendingChanges": false,
+  "files": {
+    "assets/audio/st1.mp3": {
+      "hash": "0bb25e0da165cb556c9e7f26acb11881a44452b68b53054f8f61d64fb6a20003",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\0b\\0bb25e0da165cb556c9e7f26acb11881a44452b68b53054f8f61d64fb6a20003"
+    },
+    "assets/audio/st2.mp3": {
+      "hash": "b3bd6b01d026493a8ca04211f9a6b8af8211779bb819f4951018503dbdc32b14",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\b3\\b3bd6b01d026493a8ca04211f9a6b8af8211779bb819f4951018503dbdc32b14"
+    },
+    "assets/audio/st3.mp3": {
+      "hash": "d1d18e8c3fcdc713b354542c5e0831387e31e68ec07d1632fb3c9f54e624e5f4",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\d1\\d1d18e8c3fcdc713b354542c5e0831387e31e68ec07d1632fb3c9f54e624e5f4"
+    },
+    "assets/audio/st4.mp3": {
+      "hash": "c2442425e1848337186d74c155161e963d38641d03cfe75bc3a05e850270a022",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\c2\\c2442425e1848337186d74c155161e963d38641d03cfe75bc3a05e850270a022"
+    },
+    "assets/audio/st5.mp3": {
+      "hash": "fade178a18e964c811e07e36839c5584191385a78ee6a73b9b336ae0ebca711f",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\fa\\fade178a18e964c811e07e36839c5584191385a78ee6a73b9b336ae0ebca711f"
+    },
+    "assets/screens/06_streaming.png": {
+      "hash": "c371c1cc6438eb51b8c56b71df6d641325bd482350e5e897d64a11273b04aa4a",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\c3\\c371c1cc6438eb51b8c56b71df6d641325bd482350e5e897d64a11273b04aa4a"
+    },
+    "assets/screens/07_settings_ma.png": {
+      "hash": "a254e9656aa9c81cec3f4a4bc94aecebe7ea2bb88c299be2c787fd0cc1c2a6e8",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\a2\\a254e9656aa9c81cec3f4a4bc94aecebe7ea2bb88c299be2c787fd0cc1c2a6e8"
+    },
+    "compositions/st1.html": {
+      "hash": "116b7b42bff8a34be8713899168512850474a18a15d4ac1404488496822e0076",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\11\\116b7b42bff8a34be8713899168512850474a18a15d4ac1404488496822e0076"
+    },
+    "compositions/st2.html": {
+      "hash": "b5d7e658c5fc4c2e350fa2611dc67614715bdf5c4dbbc854b919a929573633ab",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\b5\\b5d7e658c5fc4c2e350fa2611dc67614715bdf5c4dbbc854b919a929573633ab"
+    },
+    "compositions/st3.html": {
+      "hash": "f67699ddc6c81adfd70746afe83626e5f1d67736aae79f5a2d8e05619b8059af",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\f6\\f67699ddc6c81adfd70746afe83626e5f1d67736aae79f5a2d8e05619b8059af"
+    },
+    "compositions/st4.html": {
+      "hash": "187aef5ca1cf26fc954620db801e9713e8903375766a83f524d40f25ffba80c4",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\18\\187aef5ca1cf26fc954620db801e9713e8903375766a83f524d40f25ffba80c4"
+    },
+    "compositions/st5.html": {
+      "hash": "9495d4071b45a47c7d53d0c6e18b1e68e4f896da013be18e71ad4f3b8dc4bb85",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\94\\9495d4071b45a47c7d53d0c6e18b1e68e4f896da013be18e71ad4f3b8dc4bb85"
+    },
+    "index.html": {
+      "hash": "1200e94387c3ab780c11377497995c9db68718588fa1792d47e262e629acbb39",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\12\\1200e94387c3ab780c11377497995c9db68718588fa1792d47e262e629acbb39"
+    },
+    "assets/audio/mix_master.wav": {
+      "hash": "4fd0a4292d96937b221942ed53832dbeec2022b2b4ded112a2b3cbd6310ceba9",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\4f\\4fd0a4292d96937b221942ed53832dbeec2022b2b4ded112a2b3cbd6310ceba9"
+    },
+    "assets/audio/voiceover.wav": {
+      "hash": "05cc4a629e85016964bd494719c088f659ccfd7dfe45a07b563e80d461a1cbb2",
+      "content": "C:\\Users\\franc\\.cache\\hyperframes\\history\\6a53e0b4-289c-4991-8f8a-419c561d6a4a\\blobs\\05\\05cc4a629e85016964bd494719c088f659ccfd7dfe45a07b563e80d461a1cbb2"
+    }
+  },
+  "revisions": {},
+  "checks": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "snapshots": {
+    "latest": {
+      "revision": null,
+      "id": "f222e40a-a4b3-4e59-a9e1-7564649d0bc9-4"
+    },
+    "revisions": {},
+    "unversioned": [
+      {
+        "scope": "full",
+        "id": "f222e40a-a4b3-4e59-a9e1-7564649d0bc9-0",
+        "image": "C:\\Users\\franc\\.gemini\\antigravity\\scratch\\sonora\\streaming-video\\.hyperframes\\qa\\frame-00-at-2s.png",
+        "time": 2,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1798553138203,
+        "contentHash": "51b1df725fe2179cf808c62e29d19e911420c667f688f1782d9a068738c94d15",
+        "revision": null,
+        "inputFingerprint": "82b69ad42016236a460afb812254a927cca31eb49d3b12beec4b0d1f490dbe6e",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "f222e40a-a4b3-4e59-a9e1-7564649d0bc9-1",
+        "image": "C:\\Users\\franc\\.gemini\\antigravity\\scratch\\sonora\\streaming-video\\.hyperframes\\qa\\frame-01-at-14s.png",
+        "time": 14,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1798553138203,
+        "contentHash": "abe7ac4d93e4532f9e5941e09267c9c1f9c50e7caa5f6b7ce0ffca39871ba82b",
+        "revision": null,
+        "inputFingerprint": "82b69ad42016236a460afb812254a927cca31eb49d3b12beec4b0d1f490dbe6e",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "f222e40a-a4b3-4e59-a9e1-7564649d0bc9-2",
+        "image": "C:\\Users\\franc\\.gemini\\antigravity\\scratch\\sonora\\streaming-video\\.hyperframes\\qa\\frame-02-at-24s.png",
+        "time": 24,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1798553138203,
+        "contentHash": "43de19cb1d41104bf86e9e9193af7ce6ba614d0504c7c4ae9561666965fda26a",
+        "revision": null,
+        "inputFingerprint": "82b69ad42016236a460afb812254a927cca31eb49d3b12beec4b0d1f490dbe6e",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "f222e40a-a4b3-4e59-a9e1-7564649d0bc9-3",
+        "image": "C:\\Users\\franc\\.gemini\\antigravity\\scratch\\sonora\\streaming-video\\.hyperframes\\qa\\frame-03-at-33s.png",
+        "time": 33,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1798553138203,
+        "contentHash": "12e3d75473effb5ee1e851a9ccd10d3c063fb4d4d4d3ed4a0a6d6319cc8803ac",
+        "revision": null,
+        "inputFingerprint": "82b69ad42016236a460afb812254a927cca31eb49d3b12beec4b0d1f490dbe6e",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "scope": "full",
+        "id": "f222e40a-a4b3-4e59-a9e1-7564649d0bc9-4",
+        "image": "C:\\Users\\franc\\.gemini\\antigravity\\scratch\\sonora\\streaming-video\\.hyperframes\\qa\\frame-04-at-46.05s.png",
+        "time": 46.05,
+        "metadata": {
+          "width": 1920,
+          "height": 1080,
+          "zoomScale": 1,
+          "browserGpuMode": "auto",
+          "warnings": [],
+          "partial": false
+        },
+        "createdAt": 1798553138204,
+        "contentHash": "bd51800b3de2e7ae72653ca1787a9f7fa3d682ec9c1696460bfc5623ec171591",
+        "revision": null,
+        "inputFingerprint": "82b69ad42016236a460afb812254a927cca31eb49d3b12beec4b0d1f490dbe6e",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "renders": {
+    "latest": {
+      "id": "cc50cd84-e635-4cbd-9889-bcd0542e64cc",
+      "completedAt": 1798553232464,
+      "output": "D:\\AI\\hub_outputs\\sonora_onboarding\\Sonora_Streaming_Setup_EN_1080p.mp4",
+      "status": "completed",
+      "revision": null
+    },
+    "retainedRevisions": []
+  },
+  "pendingArtifactCleanup": []
+}

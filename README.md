@@ -88,11 +88,12 @@ bash bridge/install-rpi.sh ws://<ip-de-tu-pc>:4747/ws/bridge "Living RPi DAC" au
 
 Sonora no cobra suscripción ni bloquea funciones. Si te gusta y querés sostener su desarrollo, soporte de nuevos DACs y mejoras continuas:
 
-- **Ko-fi (Internacional, 0% comisión):** https://ko-fi.com/fbarberis
-- **Cafecito (Argentina ARS):** https://cafecito.app/fbarberis
-- **Mercado Pago / Mercado Libre (ARS):** https://link.mercadopago.com.ar/fbarberis
-- **GitHub Sponsors:** https://github.com/sponsors/fbarberis
-- **Crypto (USDT / BTC):** *próximamente — reemplazar con tu billetera*
+<!-- DONATIONS:START -->
+Estamos terminando de habilitar las cuentas oficiales de donación. Mientras tanto, dejar una estrella en GitHub, reportar un bug o compartir Sonora ayuda muchísimo.
+
+- **Estrella en GitHub:** https://github.com/fbarberis/sonora
+- **Página de donaciones:** https://fbarberis.github.io/sonora/#donaciones
+<!-- DONATIONS:END -->
 
 ---
 

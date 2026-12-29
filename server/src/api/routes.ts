@@ -2125,4 +2125,42 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
       return reply.code(400).send({ error: err?.message || 'Could not delete language' });
     }
   });
+
+  // ---- Centralized Donations Config (Single Source of Truth) ----
+  app.get('/api/donations', async () => {
+    const candidates = [
+      path.resolve(process.cwd(), 'docs', 'donations-config.json'),
+      path.resolve(process.cwd(), '..', 'docs', 'donations-config.json'),
+    ];
+    for (const candidate of candidates) {
+      try {
+        if (fs.existsSync(candidate)) {
+          return JSON.parse(fs.readFileSync(candidate, 'utf8'));
+        }
+      } catch {
+        // fall through to embedded default
+      }
+    }
+    return {
+      version: 1,
+      projectUrl: 'https://github.com/fbarberis/sonora',
+      fundingPageUrl: 'https://fbarberis.github.io/sonora/#donaciones',
+      continuityGuarantee:
+        'Si el proyecto alguna vez se queda sin soporte oficial, será publicado en código abierto con licencia gratuita para uso particular.',
+      fallbackNote:
+        'Estamos terminando de habilitar las cuentas oficiales de donación. Mientras tanto, dejar una estrella en GitHub, reportar un bug o compartir Sonora ayuda muchísimo.',
+      channels: {
+        kofi: { enabled: false, label: 'Ko-fi (Internacional)', url: '' },
+        cafecito: { enabled: false, label: 'Cafecito (Argentina)', url: '' },
+        mercadopago: { enabled: false, label: 'Mercado Pago (ARS)', url: '', alias: '', cvu: '' },
+        github_sponsors: {
+          enabled: false,
+          label: 'GitHub Sponsors',
+          username: 'fbarberis',
+          url: 'https://github.com/sponsors/fbarberis',
+        },
+        crypto: { enabled: false, label: 'Crypto (Directo)', wallets: [] },
+      },
+    };
+  });
 }

@@ -1,0 +1,47 @@
+<template>
+  <style>
+    #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #121214; color: #f4f3ef; font-family: 'Segoe UI', Inter, system-ui, sans-serif; }
+    .step-badge { position: absolute; left: 160px; top: 44px; font-size: 20px; font-weight: 700; color: #9797f6; letter-spacing: 0.14em; text-transform: uppercase; }
+    .title { position: absolute; left: 160px; top: 76px; font-family: Georgia, serif; font-size: 52px; font-weight: 600; }
+    .panel {
+      position: absolute; left: 420px; top: 200px; width: 1080px;
+      background: #1b1b1f; border: 2px solid #323339; border-radius: 24px;
+      padding: 46px 56px; box-shadow: 0 32px 80px rgba(0,0,0,0.55); display: flex; flex-direction: column; gap: 34px;
+    }
+    .p-head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #323339; padding-bottom: 22px; }
+    .p-title { font-size: 28px; color: #b3b5bc; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+    .p-badge { font-size: 30px; font-weight: 700; color: #9797f6; }
+    .row { display: flex; align-items: center; gap: 26px; }
+    .dot { width: 22px; height: 22px; border-radius: 50%; background: #9797f6; flex-shrink: 0; }
+    .r-name { font-size: 32px; font-weight: 600; }
+    .r-sub { font-size: 24px; color: #b3b5bc; font-family: Consolas, monospace; margin-top: 4px; }
+    .caption {
+      position: absolute; left: 192px; right: 192px; bottom: 84px;
+      text-align: center; font-size: 30px; line-height: 1.35; color: #f4f3ef;
+      background: rgba(18,18,20,0.88); border: 1px solid rgba(255,255,255,0.12);
+      padding: 18px 34px; border-radius: 18px;
+    }
+  </style>
+  <div id="root" data-composition-id="s5" data-width="1920" data-height="1080" data-duration="8.6">
+    <div class="step-badge">Step 4 · Honest Telemetry</div>
+    <div class="title">Verified Signal Path, straight from your DAC</div>
+    <div class="panel">
+      <div class="p-head">
+        <span class="p-title">Signal Path</span>
+        <span class="p-badge">Lossless · Bit-Perfect</span>
+      </div>
+      <div class="row" id="r1"><span class="dot"></span><div><div class="r-name">Source</div><div class="r-sub">FLAC · 96 kHz · 24-bit · 2ch</div></div></div>
+      <div class="row" id="r2"><span class="dot"></span><div><div class="r-name">Audio Decode</div><div class="r-sub">FLAC → S32 PCM native</div></div></div>
+      <div class="row" id="r3"><span class="dot" style="background:#57c6b9;"></span><div><div class="r-name">USB DAC Output</div><div class="r-sub">WASAPI Exclusive · 96 kHz · 0 underruns</div></div></div>
+    </div>
+    <div class="caption">Click the star next to any playing track to inspect your honest Signal Path — verified directly from your USB DAC.</div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#r1', { x: -24, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power2.out' }, 0.6);
+    tl.fromTo('#r2', { x: -24, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power2.out' }, 2.2);
+    tl.fromTo('#r3', { x: -24, opacity: 0 }, { x: 0, opacity: 1, duration: 0.45, ease: 'power2.out' }, 4.1);
+    window.__timelines["s5"] = tl;
+  </script>
+</template>

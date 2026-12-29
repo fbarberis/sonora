@@ -1,0 +1,48 @@
+<template>
+  <style>
+    #root {
+      position: relative; width: 1920px; height: 1080px; overflow: hidden;
+      background: #121214; color: #f4f3ef; font-family: 'Segoe UI', Inter, system-ui, sans-serif;
+    }
+    .bg-img {
+      position: absolute; inset: 0; width: 1920px; height: 1080px; object-fit: cover; opacity: 0.34;
+    }
+    .shade {
+      position: absolute; inset: 0;
+      background: radial-gradient(circle at 50% 42%, rgba(18,18,20,0.45) 0%, rgba(18,18,20,0.92) 78%);
+    }
+    .hero {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 0 140px; gap: 22px;
+    }
+    .mark { width: 92px; height: 92px; border-radius: 50%; background: #6b6ed9; display: flex; align-items: center; justify-content: center; box-shadow: 0 12px 48px rgba(107,110,217,0.45); }
+    .mark-dot { width: 28px; height: 28px; border-radius: 50%; background: #121214; }
+    h1 { font-family: Georgia, serif; font-size: 98px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.02; }
+    .sub { font-size: 34px; color: #b3b5bc; max-width: 1100px; line-height: 1.35; }
+    .caption {
+      position: absolute; left: 192px; right: 192px; bottom: 84px;
+      text-align: center; font-size: 30px; line-height: 1.35; color: #f4f3ef;
+      background: rgba(18,18,20,0.82); border: 1px solid rgba(255,255,255,0.12);
+      padding: 18px 34px; border-radius: 18px;
+    }
+  </style>
+  <div id="root" data-composition-id="s1" data-width="1920" data-height="1080" data-duration="8.7">
+    <img class="bg-img" id="bg" src="assets/screens/01_home.png" alt="" />
+    <div class="shade"></div>
+    <div class="hero" id="hero">
+      <div class="mark"><div class="mark-dot"></div></div>
+      <h1>Meet Sonora</h1>
+      <p class="sub">Your quiet, museum-grade Hi-Fi library — free forever on your own hardware.</p>
+    </div>
+    <div class="caption" id="cap">Your music collection deserves a quiet, museum-grade home — without an $800 subscription. Meet Sonora.</div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#bg', { scale: 1.0 }, { scale: 1.07, duration: 8.7, ease: 'none' }, 0);
+    tl.fromTo('#hero', { y: 12, opacity: 1 }, { y: 0, opacity: 1, duration: 0.7, ease: 'power3.out' }, 0);
+    tl.fromTo('#cap', { y: 10, opacity: 1 }, { y: 0, opacity: 1, duration: 0.45, ease: 'power2.out' }, 0.15);
+    tl.to('#hero', { opacity: 0, duration: 0.45 }, 8.2);
+    window.__timelines["s1"] = tl;
+  </script>
+</template>

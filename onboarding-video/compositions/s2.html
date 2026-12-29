@@ -1,0 +1,64 @@
+<template>
+  <style>
+    #root {
+      position: relative; width: 1920px; height: 1080px; overflow: hidden;
+      background: #121214; color: #f4f3ef; font-family: 'Segoe UI', Inter, system-ui, sans-serif;
+    }
+    .title { position: absolute; left: 120px; top: 84px; font-family: Georgia, serif; font-size: 56px; font-weight: 600; }
+    .step-badge { position: absolute; left: 120px; top: 44px; font-size: 20px; font-weight: 700; color: #9797f6; letter-spacing: 0.14em; text-transform: uppercase; }
+    .win-card {
+      position: absolute; left: 260px; top: 200px; width: 1400px; height: 610px;
+      background: #0b57a4; border-radius: 20px; padding: 58px 72px;
+      box-shadow: 0 32px 80px rgba(0,0,0,0.55); display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .win-h { font-size: 54px; font-weight: 600; color: #ffffff; }
+    .win-p { font-size: 28px; color: #e6f0ff; line-height: 1.45; max-width: 1120px; }
+    .win-link { display: inline-block; font-size: 30px; color: #ffffff; text-decoration: underline; margin-top: 18px; }
+    .win-btns { display: flex; justify-content: flex-end; gap: 24px; }
+    .btn-run {
+      padding: 18px 44px; font-size: 28px; font-weight: 600; border-radius: 10px;
+      background: #ffffff; color: #0b57a4; border: 3px solid #ffffff;
+    }
+    .btn-dont {
+      padding: 18px 44px; font-size: 28px; border-radius: 10px;
+      background: transparent; color: #ffffff; border: 2px solid rgba(255,255,255,0.65);
+    }
+    .ring {
+      position: absolute; border: 5px solid #57c6b9; border-radius: 14px;
+      box-shadow: 0 0 0 6px rgba(87,198,185,0.22); opacity: 0;
+    }
+    .caption {
+      position: absolute; left: 192px; right: 192px; bottom: 84px;
+      text-align: center; font-size: 30px; line-height: 1.35; color: #f4f3ef;
+      background: rgba(18,18,20,0.86); border: 1px solid rgba(255,255,255,0.12);
+      padding: 18px 34px; border-radius: 18px;
+    }
+  </style>
+  <div id="root" data-composition-id="s2" data-width="1920" data-height="1080" data-duration="8.9">
+    <div class="step-badge">Step 1 · Windows (Zero Commands)</div>
+    <div class="title">No need to worry about the blue warning</div>
+    <div class="win-card" id="card">
+      <div>
+        <div class="win-h">Windows protected your PC</div>
+        <div class="win-p" style="margin-top: 24px;">Sonora is free &amp; open source (GPL-3.0) with no paid certificate. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</div>
+        <div class="win-link" id="more-link">More info</div>
+      </div>
+      <div class="win-btns">
+        <div class="btn-run" id="run-btn">Run anyway</div>
+        <div class="btn-dont">Don't run</div>
+      </div>
+    </div>
+    <div class="ring" id="ring-more" style="left: 316px; top: 472px; width: 175px; height: 64px;"></div>
+    <div class="ring" id="ring-run" style="left: 1126px; top: 678px; width: 248px; height: 84px;"></div>
+    <div class="caption">Download the Windows installer from Releases. If Windows shows a blue warning, click More Info, then Run Anyway.</div>
+  </div>
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#card', { y: 36, opacity: 0 }, { y: 0, opacity: 1, duration: 0.7, ease: 'power3.out' }, 0.1);
+    tl.to('#ring-more', { opacity: 1, duration: 0.35 }, 4.6);
+    tl.to('#ring-more', { opacity: 0, duration: 0.3 }, 6.0);
+    tl.to('#ring-run', { opacity: 1, duration: 0.35 }, 6.1);
+    window.__timelines["s2"] = tl;
+  </script>
+</template>
