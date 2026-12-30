@@ -4,6 +4,7 @@ import { apiDelete, apiGet, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { useI18n } from '../i18n/useI18n';
 import { DonateModal } from '../components/DonateModal';
+import { showToast } from '../components/ToastHost';
 
 export const SettingsView: React.FC = () => {
   const { theme, setTheme, scanStatus, analysisStatus, enrichmentStatus, setOnboardingOpen } = useSonoraStore();
@@ -78,7 +79,7 @@ export const SettingsView: React.FC = () => {
             onClick={() => setDonateOpen(true)}
             className="flex items-center gap-1.5 px-4 min-h-[40px] rounded-full bg-card hover:bg-elevated border border-border text-xs font-medium"
           >
-            <Heart className="w-3.5 h-3.5 text-accent" /> Apoyar a Sonora
+            <Heart className="w-3.5 h-3.5 text-accent" /> {t('settings.supportSonora', 'Apoyar a Sonora')}
           </button>
           <button
             onClick={() => setOnboardingOpen(true)}
@@ -278,28 +279,44 @@ export const SettingsView: React.FC = () => {
       </section>
 
       {/* Theme */}
-      <section className="bg-card border border-border/50 rounded-2xl p-6 flex items-center justify-between">
-        <div>
-          <div className="text-sm font-semibold">Tema visual</div>
-          <div className="text-xs text-secondary">Paletas Dark y Creamsicle Light diseñadas para lectura editorial y largas sesiones</div>
+      <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-semibold">{t('settings.themeSection', 'Tema visual')}</div>
+            <div className="text-xs text-secondary">{t('settings.appearanceSub', 'Paletas Dark y Creamsicle Light diseñadas para lectura editorial.')}</div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setTheme('dark')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
+                theme === 'dark' ? 'bg-accent text-white border-accent' : 'bg-panel border-border text-secondary'
+              }`}
+            >
+              <Moon className="w-3.5 h-3.5" /> Dark
+            </button>
+            <button
+              onClick={() => setTheme('light')}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
+                theme === 'light' ? 'bg-accent text-white border-accent' : 'bg-panel border-border text-secondary'
+              }`}
+            >
+              <Sun className="w-3.5 h-3.5" /> Light
+            </button>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setTheme('dark')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
-              theme === 'dark' ? 'bg-accent text-white border-accent' : 'bg-panel border-border text-secondary'
-            }`}
+        <div className="pt-3 border-t border-border/40 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-semibold">{t('settings.closeBehaviorTitle', 'Al cerrar la ventana (Desktop)')}</div>
+            <div className="text-xs text-secondary">{t('settings.closeBehaviorDesc', 'Elegí si minimizar a la bandeja del sistema o salir por completo.')}</div>
+          </div>
+          <select
+            value={settings.desktop_close_behavior || 'minimize_tray'}
+            onChange={(e) => saveSettings({ desktop_close_behavior: e.target.value })}
+            className="bg-panel border border-border rounded-lg px-3 py-2 text-xs text-primary"
           >
-            <Moon className="w-3.5 h-3.5" /> Dark
-          </button>
-          <button
-            onClick={() => setTheme('light')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border ${
-              theme === 'light' ? 'bg-accent text-white border-accent' : 'bg-panel border-border text-secondary'
-            }`}
-          >
-            <Sun className="w-3.5 h-3.5" /> Light
-          </button>
+            <option value="minimize_tray">{t('settings.closeMinimizeTray', 'Minimizar a la bandeja del sistema')}</option>
+            <option value="quit">{t('settings.closeQuit', 'Cerrar Sonora por completo')}</option>
+          </select>
         </div>
       </section>
 
@@ -414,59 +431,68 @@ export const SettingsView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-sm font-semibold flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-lossless" /> Centro de Metadata, Letras y Recomendaciones ($0)
+              <Sparkles className="w-4 h-4 text-lossless" /> {t('settings.metaHubTitle', 'Centro de Metadata, Letras y Recomendaciones ($0)')}
             </div>
             <div className="text-xs text-secondary">
-              Wikipedia ES/EN · Deezer (fotos HD) · MusicBrainz (créditos) · Cover Art Archive · LRCLIB (letras sincronizadas)
+              {t('settings.metaHubDesc', 'Wikipedia ES/EN · Deezer (fotos HD) · MusicBrainz (créditos) · Cover Art Archive · LRCLIB (letras sincronizadas)')}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
               onClick={async () => {
                 const res = await apiPost('/api/library/normalize-genres', {});
-                alert(`Géneros normalizados: ${res.beforeCount} → ${res.afterCount} (${res.remappedLinks} vínculos limpiados)`);
+                showToast(
+                  `${t('settings.genresNormalized', 'Géneros normalizados')}: ${res.beforeCount} → ${res.afterCount} (${res.remappedLinks} ${t('settings.linksCleaned', 'vínculos limpiados')})`,
+                  'success'
+                );
                 load();
               }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated"
             >
-              <Tag className="w-3.5 h-3.5 text-accent" /> Normalizar géneros
+              <Tag className="w-3.5 h-3.5 text-accent" /> {t('settings.normalizeGenres', 'Normalizar géneros')}
             </button>
             <button
               onClick={async () => {
                 const res = await apiPost('/api/library/clean-credits', {});
-                alert(`Créditos spam eliminados: ${res.deleted}`);
+                showToast(`${t('settings.spamDeleted', 'Créditos spam eliminados')}: ${res.deleted}`, 'success');
                 load();
               }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated"
             >
-              <Trash2 className="w-3.5 h-3.5 text-lowq" /> Limpiar créditos spam
+              <Trash2 className="w-3.5 h-3.5 text-lowq" /> {t('settings.cleanSpamCredits', 'Limpiar créditos spam')}
             </button>
             <button
               onClick={async () => {
                 const res = await apiPost('/api/enrich/missing-covers', {});
-                alert(`Carátulas: ${res.fetched} de ${res.totalMissing} recuperadas (${res.stillMissing} pendientes).`);
+                showToast(
+                  `${t('settings.coversResult', 'Carátulas')}: ${res.fetched} / ${res.totalMissing} (${res.stillMissing} ${t('settings.pending', 'pendientes')})`,
+                  res.fetched > 0 ? 'success' : 'info'
+                );
                 load();
               }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated"
             >
-              <Sparkles className="w-3.5 h-3.5 text-highq" /> Carátulas faltantes
+              <Sparkles className="w-3.5 h-3.5 text-highq" /> {t('settings.missingCovers', 'Carátulas faltantes')}
             </button>
             <button
               onClick={async () => {
                 const res = await apiPost('/api/enrich/missing-artist-images', {});
-                alert(`Fotos de artistas: ${res.fetched} de ${res.totalMissing} recuperadas (${res.stillMissing} sin foto).`);
+                showToast(
+                  `${t('settings.artistImages', 'Fotos de artistas')}: ${res.fetched} / ${res.totalMissing} (${res.stillMissing} ${t('settings.pending', 'pendientes')})`,
+                  res.fetched > 0 ? 'success' : 'info'
+                );
                 load();
               }}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated"
             >
-              <Sparkles className="w-3.5 h-3.5 text-lossless" /> Fotos de artistas
+              <Sparkles className="w-3.5 h-3.5 text-lossless" /> {t('settings.artistImages', 'Fotos de artistas')}
             </button>
             {enrichmentStatus?.running ? (
               <button
                 onClick={() => apiPost('/api/enrich/batch/stop', {})}
                 className="px-4 py-1.5 rounded-lg bg-lowq text-white text-xs font-semibold"
               >
-                Detener
+                {t('common.stop', 'Detener')}
               </button>
             ) : (
               <>
@@ -474,7 +500,7 @@ export const SettingsView: React.FC = () => {
                   onClick={() => apiPost('/api/enrich/batch', { artistsLimit: 30, albumsLimit: 30, lyricsLimit: 50 })}
                   className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold"
                 >
-                  Enriquecer lote
+                  {t('settings.enrichBatch', 'Enriquecer lote')}
                 </button>
                 <button
                   onClick={() =>
@@ -482,7 +508,7 @@ export const SettingsView: React.FC = () => {
                   }
                   className="px-4 py-1.5 rounded-lg bg-lossless hover:opacity-90 text-white text-xs font-semibold"
                 >
-                  Enriquecimiento profundo (361 álbumes)
+                  {t('settings.deepEnrich', 'Enriquecimiento profundo')} ({stats?.albums ?? 361})
                 </button>
               </>
             )}
@@ -492,23 +518,23 @@ export const SettingsView: React.FC = () => {
         {stats?.metadataCoverage && (
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
             <div className="bg-panel rounded-lg p-2.5 border border-border/40">
-              <div className="text-secondary text-[10px]">Bios artistas</div>
+              <div className="text-secondary text-[10px]">{t('settings.covBios', 'Bios artistas')}</div>
               <div className="font-semibold font-mono">{stats.metadataCoverage.artistsWithBio}/{stats.artists}</div>
             </div>
             <div className="bg-panel rounded-lg p-2.5 border border-border/40">
-              <div className="text-secondary text-[10px]">Fotos artistas</div>
+              <div className="text-secondary text-[10px]">{t('settings.covPhotos', 'Fotos artistas')}</div>
               <div className="font-semibold font-mono">{stats.metadataCoverage.artistsWithImage}/{stats.artists}</div>
             </div>
             <div className="bg-panel rounded-lg p-2.5 border border-border/40">
-              <div className="text-secondary text-[10px]">Reseñas álbumes</div>
+              <div className="text-secondary text-[10px]">{t('settings.covReviews', 'Reseñas álbumes')}</div>
               <div className="font-semibold font-mono">{stats.metadataCoverage.albumsWithReview}/{stats.albums}</div>
             </div>
             <div className="bg-panel rounded-lg p-2.5 border border-border/40">
-              <div className="text-secondary text-[10px]">Créditos</div>
+              <div className="text-secondary text-[10px]">{t('settings.covCredits', 'Créditos')}</div>
               <div className="font-semibold font-mono">{stats.metadataCoverage.creditsCount}</div>
             </div>
             <div className="bg-panel rounded-lg p-2.5 border border-border/40">
-              <div className="text-secondary text-[10px]">Letras</div>
+              <div className="text-secondary text-[10px]">{t('settings.covLyrics', 'Letras')}</div>
               <div className="font-semibold font-mono">{stats.metadataCoverage.tracksWithLyrics}/{stats.tracks}</div>
             </div>
           </div>
@@ -525,18 +551,18 @@ export const SettingsView: React.FC = () => {
       <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">Avanzado / Homelab (Opcional)</div>
-            <div className="text-sm font-semibold">Puente Music Assistant (Tidal · Spotify · Multi-room)</div>
+            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">{t('settings.maKicker', 'Avanzado / Homelab (Opcional)')}</div>
+            <div className="text-sm font-semibold">{t('settings.maTitle', 'Puente Music Assistant (Tidal · Spotify · Multi-room)')}</div>
             <div className="text-xs text-secondary">
               {maStatus?.authenticated
-                ? `Conectado a ${maStatus.serverName || 'Music Assistant'} v${maStatus.serverVersion} (${maStatus.playersCount} players)`
+                ? `${t('settings.maConnectedTo', 'Conectado a')} ${maStatus.serverName || 'Music Assistant'} v${maStatus.serverVersion} (${maStatus.playersCount} players)`
                 : maStatus?.reachable
-                ? `Detectado v${maStatus.serverVersion} — falta Long-Lived Access Token`
-                : 'No requerido para usuarios nuevos (podés usar YouTube Music y Spotify directo desde Streaming)'}
+                ? `${t('settings.maDetected', 'Detectado')} v${maStatus.serverVersion} — ${t('settings.maNeedsToken', 'falta Long-Lived Access Token')}`
+                : t('settings.maOptionalHint', 'No requerido para usuarios nuevos (podés usar YouTube Music y Spotify directo desde Streaming)')}
             </div>
           </div>
           {maStatus?.authenticated && (
-            <span className="text-xs px-2.5 py-1 rounded-full bg-highq/15 text-highq font-semibold">Conectado</span>
+            <span className="text-xs px-2.5 py-1 rounded-full bg-highq/15 text-highq font-semibold">{t('settings.maConnectedBadge', 'Conectado')}</span>
           )}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
@@ -554,7 +580,7 @@ export const SettingsView: React.FC = () => {
               type="password"
               value={maToken}
               onChange={(e) => setMaToken(e.target.value)}
-              placeholder={maStatus?.hasToken ? 'Token guardado (pegar para cambiar)' : 'Pegar token de Music Assistant...'}
+              placeholder={maStatus?.hasToken ? t('settings.maTokenSaved', 'Token guardado (pegar para cambiar)') : t('settings.maTokenPlaceholder', 'Pegar token de Music Assistant...')}
               className="w-full bg-panel border border-border rounded-lg px-3 py-2 font-mono"
             />
           </label>
@@ -565,11 +591,14 @@ export const SettingsView: React.FC = () => {
               const st = await apiPost('/api/ma/config', { url: maUrl.trim(), ...(maToken.trim() ? { token: maToken.trim() } : {}) });
               setMaStatus(st);
               setMaToken('');
-              alert(st.authenticated ? `Conectado a ${st.serverName} (${st.playersCount} players)` : st.error || 'No se pudo autenticar');
+              showToast(
+                st.authenticated ? `${t('settings.maConnectedTo', 'Conectado a')} ${st.serverName} (${st.playersCount} players)` : st.error || t('settings.maAuthFailed', 'No se pudo autenticar'),
+                st.authenticated ? 'success' : 'error'
+              );
             }}
             className="px-4 py-2 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold"
           >
-            Guardar y probar
+            {t('plex.testSave', 'Guardar y probar')}
           </button>
         </div>
       </section>
@@ -583,9 +612,9 @@ export const SettingsView: React.FC = () => {
             <>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-sm font-semibold">Inteligencia Musical (IA Editorial)</div>
+                  <div className="text-sm font-semibold">{t('settings.aiTitle', 'Inteligencia Musical (IA Editorial)')}</div>
                   <div className="text-xs text-secondary">
-                    {info?.docsNote || 'Elegí un modelo local gratuito o tu API key de Gemini, OpenAI, Grok o Claude.'}
+                    {info?.docsNote || t('settings.aiDefaultNote', 'Elegí un modelo local gratuito o tu API key de Gemini, OpenAI, Grok o Claude.')}
                   </div>
                 </div>
                 {info?.keyUrl && (
@@ -595,14 +624,14 @@ export const SettingsView: React.FC = () => {
                     rel="noreferrer"
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent/15 text-accent hover:bg-accent/25 text-xs font-semibold"
                   >
-                    {info.needsKey ? 'Obtener API Key' : 'Descargar / Info'} <ExternalLink className="w-3 h-3" />
+                    {info.needsKey ? t('settings.aiGetKey', 'Obtener API Key') : t('settings.aiDownloadInfo', 'Descargar / Info')} <ExternalLink className="w-3 h-3" />
                   </a>
                 )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                 <label className="space-y-1">
-                  <span className="text-secondary">Proveedor</span>
+                  <span className="text-secondary">{t('settings.aiProvider', 'Proveedor')}</span>
                   <select
                     value={activeId}
                     onChange={(e) => {
@@ -621,7 +650,7 @@ export const SettingsView: React.FC = () => {
 
                 {activeId !== 'off' && (
                   <label className="space-y-1">
-                    <span className="text-secondary">Modelo</span>
+                    <span className="text-secondary">{t('settings.aiModel', 'Modelo')}</span>
                     <input
                       list="sonora-ai-models"
                       value={settings.ai_model || info?.defaultModel || ''}
@@ -650,14 +679,14 @@ export const SettingsView: React.FC = () => {
                 {info?.needsKey && (
                   <label className="space-y-1 md:col-span-2">
                     <span className="text-secondary">
-                      API Key {settings.has_ai_api_key === 'true' ? '(ya guardada — pegá para reemplazar)' : ''}
+                      API Key {settings.has_ai_api_key === 'true' ? t('settings.aiKeySaved', '(ya guardada — pegá para reemplazar)') : ''}
                     </span>
                     <div className="flex gap-2">
                       <input
                         type="password"
                         value={aiApiKey}
                         onChange={(e) => setAiApiKey(e.target.value)}
-                        placeholder="Pegá tu API key acá..."
+                        placeholder={t('settings.aiKeyPlaceholder', 'Pegá tu API key acá...')}
                         className="flex-1 bg-panel border border-border rounded-lg px-3 py-2 font-mono"
                       />
                       <button
@@ -669,7 +698,7 @@ export const SettingsView: React.FC = () => {
                         }}
                         className="px-4 py-2 rounded-lg bg-panel border border-border hover:border-accent font-semibold"
                       >
-                        Guardar
+                        {t('common.save', 'Guardar')}
                       </button>
                     </div>
                   </label>
@@ -691,7 +720,7 @@ export const SettingsView: React.FC = () => {
                     disabled={testingAi}
                     className="px-4 py-1.5 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold"
                   >
-                    {testingAi ? 'Probando...' : 'Probar conexión'}
+                    {testingAi ? t('settings.aiTesting', 'Probando...') : t('settings.aiTestBtn', 'Probar conexión')}
                   </button>
                   {aiTestResult && (
                     <span className={`text-xs ${aiTestResult.ok ? 'text-highq' : 'text-lowq'}`}>
@@ -710,10 +739,10 @@ export const SettingsView: React.FC = () => {
       {/* LAN & Tailscale Remote URLs */}
       <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-3">
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <Wifi className="w-4 h-4 text-accent" /> Acceso Remoto Web / Móvil (LAN & Tailscale)
+          <Wifi className="w-4 h-4 text-accent" /> {t('settings.remoteAccessTitle', 'Acceso Remoto Web / Móvil (LAN & Tailscale)')}
         </div>
         <div className="text-xs text-secondary">
-          Abrí cualquiera de estas direcciones desde tu celular o tablet para controlar Sonora o escuchar como zona web:
+          {t('settings.remoteAccessDesc', 'Abrí cualquiera de estas direcciones desde tu celular o tablet para controlar Sonora o escuchar como zona web:')}
         </div>
         <div className="space-y-1.5">
           {urls.map((u, i) => (

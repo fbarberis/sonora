@@ -4,14 +4,21 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.webkit.JavascriptInterface;
+import java.util.function.Consumer;
 
 public class SonoraJsBridge {
     private final Context context;
     private final Runnable onOpenSettings;
+    private final Consumer<String> onSetSystemBarColor;
 
     public SonoraJsBridge(Context context, Runnable onOpenSettings) {
+        this(context, onOpenSettings, null);
+    }
+
+    public SonoraJsBridge(Context context, Runnable onOpenSettings, Consumer<String> onSetSystemBarColor) {
         this.context = context.getApplicationContext();
         this.onOpenSettings = onOpenSettings;
+        this.onSetSystemBarColor = onSetSystemBarColor;
     }
 
     private SonoraAudioService ensureService() {
@@ -48,7 +55,6 @@ public class SonoraJsBridge {
         if (svc != null) {
             svc.playStream(url, title, artist, album, startSec);
         } else {
-            // Retry shortly after foreground service creation
             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> {
                 SonoraAudioService s2 = SonoraAudioService.getInstance();
                 if (s2 != null) s2.playStream(url, title, artist, album, startSec);
@@ -98,15 +104,18 @@ public class SonoraJsBridge {
     @JavascriptInterface
     public void requestUsbPermission() {
         SonoraAudioService svc = ensureService();
-        if (svc != null) {
-            svc.getUsbDacManager().requestUsbPermission();
-        }
+        if (svc != null) svc.getUsbDacManager().requestUsbPermission();
     }
 
     @JavascriptInterface
     public void openServerSettings() {
-        if (onOpenSettings != null) {
-            onOpenSettings.run();
+        if (onOpenSettings != null) onOpenSettings.run();
+    }
+
+    @JavascriptInterface
+    public void setStatusBarColor(String hex) {
+        if (onSetSystemBarColor != null && hex != null && !hex.trim().isEmpty()) {
+            onSetSystemBarColor.accept(hex.trim());
         }
     }
 }

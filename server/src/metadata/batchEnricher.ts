@@ -1,4 +1,4 @@
-import { getDb } from '../db/index.js';
+import { getDb, getSetting } from '../db/index.js';
 import { enrichAlbum, enrichArtist } from './enricher.js';
 import { getOrFetchLyrics } from './lyricsService.js';
 import { generateAlbumEditorialReview } from './aiEditorial.js';
@@ -77,14 +77,27 @@ export async function startBatchEnrichment(opts: BatchEnrichOptions = {}): Promi
   const deepCredits = Boolean(opts.deepCredits);
 
   const db = getDb();
+  const lang = (getSetting('ui_language', 'es') || 'es').trim().toLowerCase();
+  const artistMissingBioSql =
+    lang === 'en'
+      ? 'ar.bio_en IS NULL'
+      : lang === 'es'
+      ? 'ar.bio_es IS NULL'
+      : `COALESCE(ar.bio_i18n_json, '{}') NOT LIKE '%"${lang.replace(/[^a-z-]/g, '')}"%'`;
+  const albumMissingReviewSql =
+    lang === 'en'
+      ? 'review_en IS NULL'
+      : lang === 'es'
+      ? 'review_es IS NULL'
+      : `COALESCE(review_i18n_json, '{}') NOT LIKE '%"${lang.replace(/[^a-z-]/g, '')}"%'`;
 
-  // Prioritize top artists (most albums first)
+  // Prioritize top artists missing enrichment, photo, or bio in the selected language
   const artists = db
     .prepare(
       `SELECT ar.id, ar.name, COUNT(a.id) as album_count
        FROM artists ar
        JOIN albums a ON a.artist_id = ar.id
-       WHERE (ar.enriched_at IS NULL OR (ar.bio_es IS NULL AND ar.bio_en IS NULL) OR ar.image_path IS NULL)
+       WHERE (ar.enriched_at IS NULL OR ${artistMissingBioSql} OR ar.image_path IS NULL)
          AND ar.name != 'Unknown Artist'
        GROUP BY ar.id
        ORDER BY album_count DESC, ar.name ASC
@@ -92,7 +105,7 @@ export async function startBatchEnrichment(opts: BatchEnrichOptions = {}): Promi
     )
     .all(artistsLimit) as Array<{ id: number; name: string }>;
 
-  // Prioritize albums missing deep MusicBrainz credits when deepCredits=true
+  // Prioritize albums missing deep MusicBrainz credits when deepCredits=true, else missing enrichment/review in active language
   const albums = deepCredits
     ? (db
         .prepare(
@@ -107,7 +120,7 @@ export async function startBatchEnrichment(opts: BatchEnrichOptions = {}): Promi
         .prepare(
           `SELECT id, title, album_artist
            FROM albums
-           WHERE enriched_at IS NULL OR review_es IS NULL
+           WHERE enriched_at IS NULL OR ${albumMissingReviewSql}
            ORDER BY play_count DESC, is_hires DESC, track_count DESC
            LIMIT ?`
         )

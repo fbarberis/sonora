@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { X, AlignLeft, User, RefreshCw, Edit3, ScrollText, Play, Pause, SkipBack, SkipForward } from 'lucide-react';
+import { X, ArrowLeft, AlignLeft, User, RefreshCw, Edit3, ScrollText, Play, Pause, SkipBack, SkipForward, Tv } from 'lucide-react';
 import { apiGet, apiPut } from '../api';
 import { formatTime, ZoneState } from '../types';
 import { useSonoraStore } from '../store';
-import { Artwork, FormatBadge } from './Artwork';
+import { useI18n } from '../i18n/useI18n';
+import { Artwork, FormatBadge, resolveArtworkUrl } from './Artwork';
 import { WaveformScrubber } from './WaveformScrubber';
+import { DEFAULT_PALETTE, DominantPalette, extractDominantColor } from '../utils/colorExtract';
 
 interface LrcLine {
   time: number;
@@ -38,8 +40,40 @@ export const NowPlayingOverlay: React.FC<{
   zone: ZoneState;
   onClose: () => void;
 }> = ({ zone, onClose }) => {
-  const { zoneControl } = useSonoraStore();
+  const { zoneControl, setDisplayCastOpen } = useSonoraStore();
+  const { t } = useI18n();
   const track = zone.currentTrack;
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const [palette, setPalette] = useState<DominantPalette>(DEFAULT_PALETTE);
+  useEffect(() => {
+    const url = resolveArtworkUrl(track?.cover_path || null);
+    if (!url) {
+      setPalette(DEFAULT_PALETTE);
+      return;
+    }
+    extractDominantColor(url).then(setPalette).catch(() => setPalette(DEFAULT_PALETTE));
+  }, [track?.cover_path]);
+
+  useEffect(() => {
+    const native = (window as any).SonoraNative;
+    if (native && typeof native.setStatusBarColor === 'function') {
+      native.setStatusBarColor(palette.hex);
+      return () => {
+        try {
+          native.setStatusBarColor('#141416');
+        } catch {
+          // ignore
+        }
+      };
+    }
+  }, [palette.hex]);
   const [tab, setTab] = useState<'lyrics' | 'bio'>('lyrics');
   const [lyrics, setLyrics] = useState<{ synced: string | null; plain: string | null; source?: string | null }>({
     synced: null,
@@ -189,29 +223,54 @@ export const NowPlayingOverlay: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-40 bg-canvas flex flex-col overflow-hidden pb-20">
+    <div
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden pb-20 text-white"
+      style={{ backgroundColor: '#141416', backgroundImage: palette.darkGradient }}
+    >
       {track.cover_path && (
         <div
           className="absolute inset-0 bg-cover bg-center blur-3xl pointer-events-none transition-transform duration-150"
           style={{
             backgroundImage: `url(${track.cover_path})`,
-            opacity: 0.14 + energy * 0.18,
+            opacity: 0.14 + energy * 0.16,
             transform: `scale(${1.1 + energy * 0.06})`,
           }}
         />
       )}
 
-      <div className="relative z-10 flex items-center justify-between px-4 sm:px-8 py-3 sm:py-5 pt-[max(0.75rem,env(safe-area-inset-top))] shrink-0">
-        <div className="text-[11px] sm:text-xs uppercase tracking-[0.2em] text-secondary font-semibold truncate">Now Playing</div>
-        <div className="flex items-center gap-1.5 sm:gap-2">
+      <div className="relative z-20 flex items-center justify-between px-4 sm:px-8 py-3 sm:py-4 pt-[max(0.75rem,env(safe-area-inset-top))] shrink-0 bg-black/25 backdrop-blur-md border-b border-white/10">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            onClick={onClose}
+            className="flex items-center gap-1.5 px-3 min-h-[38px] rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition shrink-0"
+            title={t('common.back', 'Volver')}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>{t('common.back', 'Volver')}</span>
+          </button>
+          <div className="hidden sm:block text-xs uppercase tracking-[0.2em] text-white/75 font-semibold truncate">Now Playing</div>
+          {(track.is_dsd === 1 || track.is_hires === 1 || track.is_lossless === 1) && (
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-white/15 backdrop-blur border border-white/20 text-white shrink-0">
+              {track.is_dsd === 1 ? 'DSD' : track.is_hires === 1 ? 'Hi-Res' : 'Lossless'}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            onClick={() => setDisplayCastOpen(true)}
+            title={t('display.title', 'Enviar a Pantalla / TV')}
+            className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white/90 transition"
+          >
+            <Tv className="w-4 h-4" />
+          </button>
           {tab === 'lyrics' && (
             <>
               {syncedLines.length === 0 && lyrics.plain && (
                 <button
                   onClick={() => setPlainAutoScroll((v) => !v)}
-                  title="Auto-scroll proporcional al avance"
+                  title="Auto-scroll"
                   className={`flex items-center gap-1 px-2.5 min-h-[38px] rounded-full text-[11px] font-medium transition ${
-                    plainAutoScroll ? 'bg-accent/20 text-accent' : 'bg-card text-secondary hover:text-primary'
+                    plainAutoScroll ? 'bg-accent text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
                   }`}
                 >
                   <ScrollText className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Auto-scroll</span>
@@ -219,8 +278,8 @@ export const NowPlayingOverlay: React.FC<{
               )}
               <button
                 onClick={() => fetchLyrics(true)}
-                title="Re-buscar letra en LRCLIB"
-                className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full bg-card hover:bg-elevated text-secondary hover:text-primary"
+                title={t('nowPlaying.refreshLyrics', 'Re-buscar letra en LRCLIB')}
+                className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white/90 transition"
               >
                 <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
               </button>
@@ -229,8 +288,8 @@ export const NowPlayingOverlay: React.FC<{
                   setDraft(lyrics.synced || lyrics.plain || '');
                   setEditing(!editing);
                 }}
-                title="Editar letra"
-                className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full bg-card hover:bg-elevated text-secondary hover:text-primary"
+                title={t('nowPlaying.editLyrics', 'Editar letra')}
+                className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 text-white/90 transition"
               >
                 <Edit3 className="w-4 h-4" />
               </button>
@@ -238,30 +297,32 @@ export const NowPlayingOverlay: React.FC<{
           )}
           <button
             onClick={() => setTab('lyrics')}
-            className={`flex items-center gap-1.5 px-3 min-h-[38px] rounded-full text-xs font-medium ${
-              tab === 'lyrics' ? 'bg-accent text-white' : 'bg-card text-secondary'
+            className={`flex items-center gap-1.5 px-3 min-h-[38px] rounded-full text-xs font-medium transition ${
+              tab === 'lyrics' ? 'bg-accent text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
             }`}
           >
-            <AlignLeft className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Letras</span>
+            <AlignLeft className="w-3.5 h-3.5" /> <span className="hidden sm:inline">{t('nowPlaying.lyrics', 'Letras')}</span>
           </button>
           <button
             onClick={() => setTab('bio')}
-            className={`flex items-center gap-1.5 px-3 min-h-[38px] rounded-full text-xs font-medium ${
-              tab === 'bio' ? 'bg-accent text-white' : 'bg-card text-secondary'
+            className={`flex items-center gap-1.5 px-3 min-h-[38px] rounded-full text-xs font-medium transition ${
+              tab === 'bio' ? 'bg-accent text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
             }`}
           >
-            <User className="w-3.5 h-3.5" /> <span className="hidden sm:inline">Álbum</span>
+            <User className="w-3.5 h-3.5" /> <span className="hidden sm:inline">{t('nowPlaying.album', 'Álbum')}</span>
           </button>
           <button
             onClick={onClose}
-            className="ml-1 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full bg-card hover:bg-elevated text-primary"
+            aria-label={t('common.close', 'Cerrar')}
+            title={t('common.close', 'Cerrar')}
+            className="ml-1 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full bg-white/20 hover:bg-white/30 text-white transition"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
       </div>
 
-      <div className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-10 px-4 sm:px-8 pb-4 lg:pb-6 overflow-y-auto lg:overflow-hidden items-center max-w-6xl mx-auto w-full min-w-0">
+      <div className="relative z-10 flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-10 px-4 sm:px-8 py-4 lg:py-6 overflow-y-auto lg:overflow-hidden items-center max-w-6xl mx-auto w-full min-w-0">
         <div className="flex flex-col items-center lg:items-start text-center lg:text-left min-w-0 w-full">
           <div
             className="w-44 h-44 sm:w-64 sm:h-64 lg:w-96 lg:h-96 rounded-2xl overflow-hidden mb-3 sm:mb-5 transition-transform duration-150 shrink-0"
@@ -331,7 +392,7 @@ export const NowPlayingOverlay: React.FC<{
           </div>
         </div>
 
-        <div ref={lyricsScrollRef} className="min-h-[240px] lg:h-full overflow-y-auto overflow-x-hidden pr-2 sm:pr-4 min-w-0 w-full">
+        <div ref={lyricsScrollRef} className="min-h-0 lg:h-full overflow-y-auto overflow-x-hidden pr-2 sm:pr-4 min-w-0 w-full">
           {tab === 'lyrics' ? (
             editing ? (
               <div className="bg-panel/90 border border-border rounded-2xl p-5 space-y-3">

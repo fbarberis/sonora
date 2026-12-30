@@ -21,6 +21,7 @@ export const AlbumsView: React.FC = () => {
   });
   const [focusOpen, setFocusOpen] = useState(false);
   const [showTagHelp, setShowTagHelp] = useState(false);
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'local' | 'plex' | 'streaming'>('all');
 
   useEffect(() => {
     apiGet('/api/genres').then(setFacets).catch(() => {});
@@ -40,6 +41,7 @@ export const AlbumsView: React.FC = () => {
     if (focus.label) p.set('label', focus.label);
     if (focus.mood) p.set('mood', focus.mood);
     if (focus.sort) p.set('sort', focus.sort);
+    if (sourceFilter !== 'all') p.set('source', sourceFilter);
 
     apiGet(`/api/albums?${p.toString()}`)
       .then((d) => {
@@ -47,7 +49,7 @@ export const AlbumsView: React.FC = () => {
         setTotal(d.total || 0);
       })
       .catch(() => {});
-  }, [focus]);
+  }, [focus, sourceFilter]);
 
   const saveBookmark = async () => {
     const name = await requestPrompt({
@@ -92,7 +94,25 @@ export const AlbumsView: React.FC = () => {
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-none">{t('albums.title', 'Álbumes')}</h1>
           <div className="text-xs text-secondary mt-1">{total} {t('common.albums', 'álbumes')}</div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center bg-panel border border-border rounded-full p-0.5 text-[11px] font-medium">
+            {([
+              ['all', t('sources.all', 'Todos')],
+              ['local', t('sources.local', 'Local')],
+              ['plex', 'Plex'],
+              ['streaming', t('sources.streaming', 'Streaming')],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setSourceFilter(key)}
+                className={`px-3 py-1 rounded-full transition ${
+                  sourceFilter === key ? 'bg-accent text-white font-semibold' : 'text-secondary hover:text-primary'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <button
             onClick={() => setFocusOpen(!focusOpen)}
             className={`flex items-center gap-2 px-3.5 min-h-[40px] rounded-xl border text-xs font-semibold transition ${
@@ -340,6 +360,11 @@ export const AlbumsView: React.FC = () => {
           >
             <div className="aspect-square rounded-md overflow-hidden bg-panel shadow-sm group-hover:shadow-lg transition relative">
               <Artwork src={a.cover_path} alt={a.title} rounded="rounded-md" />
+              {a.source && a.source !== 'local' && (
+                <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/70 backdrop-blur text-[9px] font-semibold uppercase tracking-wide text-white border border-white/15">
+                  {a.source === 'ytmusic' ? 'YT' : a.source === 'music_assistant' ? 'MA' : a.source}
+                </span>
+              )}
               {a.is_favorite === 1 && (
                 <Heart className="w-3.5 h-3.5 text-lowq fill-lowq absolute top-2 right-2 drop-shadow" />
               )}

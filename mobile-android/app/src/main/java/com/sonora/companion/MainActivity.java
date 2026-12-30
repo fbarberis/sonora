@@ -122,7 +122,18 @@ public class MainActivity extends Activity {
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
 
-        SonoraJsBridge jsBridge = new SonoraJsBridge(this, () -> runOnUiThread(this::showServerUrlDialog));
+        SonoraJsBridge jsBridge = new SonoraJsBridge(
+                this,
+                () -> runOnUiThread(this::showServerUrlDialog),
+                hex -> runOnUiThread(() -> {
+                    try {
+                        int c = Color.parseColor(hex);
+                        getWindow().setStatusBarColor(c);
+                        getWindow().setNavigationBarColor(c);
+                    } catch (Throwable ignored) {
+                    }
+                })
+        );
         webView.addJavascriptInterface(jsBridge, "SonoraNative");
 
         SonoraAudioService.setEventSink(json -> runOnUiThread(() -> {

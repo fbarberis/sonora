@@ -84,6 +84,7 @@ export interface Track {
   is_favorite: number;
   format_summary?: string;
   year?: number;
+  source?: string;
 }
 
 export interface Album {
@@ -99,6 +100,8 @@ export interface Album {
   moods_json?: string;
   cover_path?: string | null;
   review_es?: string | null;
+  review_en?: string | null;
+  review_i18n_json?: string | null;
   review_source?: string | null;
   format_summary?: string | null;
   primary_codec?: string | null;
@@ -114,13 +117,16 @@ export interface Album {
   genres?: string | null;
   artist_bio_es?: string | null;
   artist_image_path?: string | null;
+  source?: string;
 }
 
 export interface Artist {
   id: number;
   name: string;
+  source?: string;
   bio_es?: string | null;
   bio_en?: string | null;
+  bio_i18n_json?: string | null;
   bio_source?: string | null;
   image_path?: string | null;
   country?: string | null;

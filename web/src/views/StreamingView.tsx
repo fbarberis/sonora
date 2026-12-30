@@ -17,7 +17,9 @@ import { apiGet, apiPost } from '../api';
 import { formatTime } from '../types';
 import { useSonoraStore } from '../store';
 import { Artwork } from '../components/Artwork';
+import { showToast } from '../components/ToastHost';
 import { DirectYouTubeMusicPanel, DirectSpotifyPanel } from '../components/DirectStreamingPanel';
+import { PlexPanel } from '../components/PlexPanel';
 import { useI18n } from '../i18n/useI18n';
 
 const PROVIDER_BADGE: Record<string, { label: string; cls: string }> = {
@@ -38,7 +40,7 @@ const ProviderBadge: React.FC<{ provider: string }> = ({ provider }) => {
 
 export const StreamingView: React.FC = () => {
   const { t } = useI18n();
-  const [sourceMode, setSourceMode] = useState<'ytmusic' | 'spotify' | 'ma'>('ytmusic');
+  const [sourceMode, setSourceMode] = useState<'ytmusic' | 'spotify' | 'plex' | 'ma'>('ytmusic');
   const { zones, activeZoneId } = useSonoraStore();
   const localZones = zones.filter((z) => z.type === 'wasapi');
   const [status, setStatus] = useState<any>(null);
@@ -55,6 +57,7 @@ export const StreamingView: React.FC = () => {
   const [providerFilter, setProviderFilter] = useState<string>('all');
   const [query, setQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any>({ tracks: [], albums: [], artists: [], playlists: [] });
+  const [hasSearched, setHasSearched] = useState(false);
   const [libraryItems, setLibraryItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -120,9 +123,18 @@ export const StreamingView: React.FC = () => {
     if (!query.trim()) return;
     setTab('search');
     setLoading(true);
+    setHasSearched(true);
     try {
       const res = await apiGet(`/api/ma/search?q=${encodeURIComponent(query.trim())}&limit=15`);
-      setSearchResults(res);
+      setSearchResults({
+        tracks: res?.tracks || [],
+        albums: res?.albums || [],
+        artists: res?.artists || [],
+        playlists: res?.playlists || [],
+      });
+    } catch (err: any) {
+      setSearchResults({ tracks: [], albums: [], artists: [], playlists: [] });
+      showToast(err?.message || 'Music Assistant search failed', 'error');
     } finally {
       setLoading(false);
     }
@@ -184,6 +196,14 @@ export const StreamingView: React.FC = () => {
         Spotify (Directo)
       </button>
       <button
+        onClick={() => setSourceMode('plex')}
+        className={`px-4 py-1.5 rounded-full text-xs font-semibold border transition ${
+          sourceMode === 'plex' ? 'bg-amber-500/20 text-amber-300 border-amber-400/40' : 'bg-card border-border text-secondary hover:text-primary'
+        }`}
+      >
+        Plex Music Library
+      </button>
+      <button
         onClick={() => setSourceMode('ma')}
         className={`px-4 py-1.5 rounded-full text-xs font-semibold border transition ${
           sourceMode === 'ma' ? 'bg-accent/20 text-accent border-accent/40' : 'bg-card border-border text-secondary hover:text-primary'
@@ -211,6 +231,17 @@ export const StreamingView: React.FC = () => {
         {modeBar}
         <div className="px-8 py-4 max-w-7xl mx-auto pb-16">
           <DirectSpotifyPanel />
+        </div>
+      </div>
+    );
+  }
+
+  if (sourceMode === 'plex') {
+    return (
+      <div>
+        {modeBar}
+        <div className="px-8 py-4 max-w-7xl mx-auto pb-16">
+          <PlexPanel />
         </div>
       </div>
     );
@@ -482,6 +513,31 @@ export const StreamingView: React.FC = () => {
       {/* Search Results */}
       {!loading && tab === 'search' && (
         <div className="space-y-8">
+          {hasSearched &&
+            filterByProv(searchResults.tracks || []).length === 0 &&
+            filterByProv(searchResults.albums || []).length === 0 &&
+            filterByProv(searchResults.artists || []).length === 0 &&
+            filterByProv(searchResults.playlists || []).length === 0 && (
+              <div className="bg-card/40 border border-dashed border-border rounded-2xl p-8 text-center text-xs text-secondary">
+                No results found for "{query}".
+              </div>
+            )}
+          {filterByProv(searchResults.artists || []).length > 0 && (
+            <section className="space-y-3">
+              <h2 className="font-editorial text-2xl font-semibold">Artists</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-4">
+                {filterByProv(searchResults.artists).map((ar: any, i: number) => (
+                  <button key={`${ar.uri}-${i}`} onClick={() => playItem(ar.uri, ar.name)} className="text-center group space-y-1.5">
+                    <div className="w-24 h-24 mx-auto rounded-full overflow-hidden bg-card">
+                      <Artwork src={ar.image} alt={ar.name} rounded="rounded-full" />
+                    </div>
+                    <div className="text-xs font-semibold truncate group-hover:text-accent">{ar.name}</div>
+                    <ProviderBadge provider={ar.provider} />
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           {filterByProv(searchResults.tracks || []).length > 0 && (
             <section className="space-y-2">
               <h2 className="font-editorial text-2xl font-semibold">Tracks</h2>

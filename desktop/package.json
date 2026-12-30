@@ -1,6 +1,6 @@
 {
   "name": "@sonora/desktop",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "description": "Sonora Hi-Fi editorial & bit-perfect music library",
   "author": "fbarberis <fbarberis@users.noreply.github.com>",
   "homepage": "https://fbarberis.github.io/sonora/",
@@ -27,9 +27,15 @@
     },
     "files": [
       "dist/**/*",
+      "assets/**/*",
       "package.json"
     ],
     "extraResources": [
+      {
+        "from": "assets",
+        "to": "assets",
+        "filter": ["**/*"]
+      },
       {
         "from": "resources-stage/server",
         "to": "server",

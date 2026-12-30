@@ -1,4 +1,4 @@
-import { getDb } from '../db/index.js';
+import { getDb, getSetting } from '../db/index.js';
 
 export interface DailyMix {
   id: string;
@@ -110,6 +110,7 @@ export function applyRadioFeedback(trackId: number, liked: boolean): { radioScor
 
 export function generateDailyMixes(): DailyMix[] {
   const db = getDb();
+  const isEn = getSetting('ui_language', 'es') === 'en';
   const mixes: DailyMix[] = [];
 
   // Mix 1: Top Genres
@@ -136,7 +137,7 @@ export function generateDailyMixes(): DailyMix[] {
       mixes.push({
         id: `mix-genre-${g.id}`,
         title: `Sonora Mix ${idx + 1}: ${g.name}`,
-        subtitle: `${tracks.length} temas · Basado en tu biblioteca`,
+        subtitle: isEn ? `${tracks.length} tracks · Based on your library` : `${tracks.length} temas · Basado en tu biblioteca`,
         coverPaths: covers,
         trackIds: tracks.map((t) => t.id),
       });
@@ -155,8 +156,8 @@ export function generateDailyMixes(): DailyMix[] {
   if (hiresTracks.length >= 3) {
     mixes.push({
       id: 'mix-hires',
-      title: 'Referencia Hi-Res & DSD',
-      subtitle: `${hiresTracks.length} pistas · Máxima resolución`,
+      title: isEn ? 'Hi-Res & DSD Reference' : 'Referencia Hi-Res & DSD',
+      subtitle: isEn ? `${hiresTracks.length} tracks · Maximum resolution` : `${hiresTracks.length} pistas · Máxima resolución`,
       coverPaths: Array.from(new Set(hiresTracks.map((t) => t.cover_path).filter(Boolean) as string[])).slice(0, 4),
       trackIds: hiresTracks.map((t) => t.id),
     });
@@ -173,8 +174,8 @@ export function generateDailyMixes(): DailyMix[] {
   if (unplayed.length >= 3) {
     mixes.push({
       id: 'mix-rediscover',
-      title: 'Para Redescubrir',
-      subtitle: `${unplayed.length} joyas poco escuchadas`,
+      title: isEn ? 'Rediscover' : 'Para Redescubrir',
+      subtitle: isEn ? `${unplayed.length} rarely played gems` : `${unplayed.length} joyas poco escuchadas`,
       coverPaths: Array.from(new Set(unplayed.map((t) => t.cover_path).filter(Boolean) as string[])).slice(0, 4),
       trackIds: unplayed.map((t) => t.id),
     });

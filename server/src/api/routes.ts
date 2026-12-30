@@ -25,6 +25,7 @@ import { fetchAllMissingCovers, fetchAllMissingArtistImages } from '../metadata/
 import { AI_PROVIDERS, generateAlbumEditorialReview, testLlmConnection } from '../metadata/aiEditorial.js';
 import {
   getDirectStreamingStatus,
+  YTDLP_BINARY,
   ytSearch,
   ytResolveStreamUrl,
   saveSpotifyClientId,
@@ -32,7 +33,21 @@ import {
   handleSpotifyCallback,
   spotifySearch,
   spotifyUserPlaylists,
+  spotifyPlaylistTracks,
 } from '../integrations/directStreaming.js';
+import {
+  detectLocalPlex,
+  getPlexArtUrl,
+  getPlexConfig,
+  getPlexLibraryCounts,
+  getPlexStreamUrl,
+  pollPlexPin,
+  removePlexLibrary,
+  requestPlexPin,
+  savePlexConfig,
+  syncPlexMusicLibrary,
+  testPlexConnection,
+} from '../integrations/plexClient.js';
 import { applyRadioFeedback, generateDailyMixes, pickNextRadioTrack } from '../radio/sonoraRadio.js';
 import {
   getAlbumRecommendations,
@@ -111,8 +126,8 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     const losslessTracks = (db.prepare('SELECT COUNT(*) as c FROM tracks WHERE is_lossless = 1').get() as any).c;
     const unsupportedIso = (db.prepare('SELECT COUNT(*) as c FROM unsupported_files').get() as any).c;
     const folders = db.prepare('SELECT * FROM watched_folders ORDER BY id').all();
-    const withReview = (db.prepare('SELECT COUNT(*) as c FROM albums WHERE review_es IS NOT NULL').get() as any).c;
-    const withBio = (db.prepare('SELECT COUNT(*) as c FROM artists WHERE bio_es IS NOT NULL OR bio_en IS NOT NULL').get() as any).c;
+    const withReview = (db.prepare("SELECT COUNT(*) as c FROM albums WHERE review_es IS NOT NULL OR review_en IS NOT NULL OR COALESCE(review_i18n_json, '{}') != '{}'").get() as any).c;
+    const withBio = (db.prepare("SELECT COUNT(*) as c FROM artists WHERE bio_es IS NOT NULL OR bio_en IS NOT NULL OR COALESCE(bio_i18n_json, '{}') != '{}'").get() as any).c;
     const withArtistImg = (db.prepare('SELECT COUNT(*) as c FROM artists WHERE image_path IS NOT NULL').get() as any).c;
     const withLyrics = (db.prepare('SELECT COUNT(*) as c FROM tracks WHERE lyrics_lrc IS NOT NULL OR lyrics_plain IS NOT NULL').get() as any).c;
     const creditsCount = (db.prepare('SELECT COUNT(*) as c FROM credits').get() as any).c;
@@ -229,6 +244,18 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     if (q.search) {
       where.push('(a.title LIKE ? OR a.album_artist LIKE ?)');
       params.push(`%${q.search}%`, `%${q.search}%`);
+    }
+    if (q.source && q.source !== 'all') {
+      if (q.source === 'local') {
+        where.push("COALESCE(a.source, 'local') = 'local'");
+      } else if (q.source === 'plex') {
+        where.push("a.source = 'plex'");
+      } else if (q.source === 'streaming') {
+        where.push("a.source IN ('ytmusic', 'spotify', 'music_assistant')");
+      } else {
+        where.push('a.source = ?');
+        params.push(q.source);
+      }
     }
 
     let orderBy = 'a.added_at DESC';
@@ -422,24 +449,36 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   app.get('/api/artists', async (req) => {
     const q = req.query as Record<string, string>;
     const db = getDb();
-    const limit = Math.min(500, Math.max(1, parseInt(q.limit || '120', 10)));
+    const limit = Math.min(5000, Math.max(1, parseInt(q.limit || '2000', 10)));
     const search = q.search ? `%${q.search}%` : null;
-    const rows = search
-      ? db
-          .prepare(
-            `SELECT ar.*, COUNT(a.id) as album_count
-             FROM artists ar LEFT JOIN albums a ON a.artist_id = ar.id
-             WHERE ar.name LIKE ?
-             GROUP BY ar.id ORDER BY ar.name ASC LIMIT ?`
-          )
-          .all(search, limit)
-      : db
-          .prepare(
-            `SELECT ar.*, COUNT(a.id) as album_count
-             FROM artists ar LEFT JOIN albums a ON a.artist_id = ar.id
-             GROUP BY ar.id HAVING album_count > 0 ORDER BY ar.name ASC LIMIT ?`
-          )
-          .all(limit);
+    const conds: string[] = [];
+    const params: any[] = [];
+    if (search) {
+      conds.push('ar.name LIKE ?');
+      params.push(search);
+    }
+    if (q.source && q.source !== 'all') {
+      if (q.source === 'local') {
+        conds.push("COALESCE(ar.source, 'local') = 'local'");
+      } else if (q.source === 'plex') {
+        conds.push("ar.source = 'plex'");
+      } else if (q.source === 'streaming') {
+        conds.push("ar.source IN ('ytmusic', 'spotify', 'music_assistant')");
+      } else {
+        conds.push('ar.source = ?');
+        params.push(q.source);
+      }
+    }
+    const whereSql = conds.length > 0 ? `WHERE ${conds.join(' AND ')}` : '';
+    const havingSql = search ? '' : 'HAVING album_count > 0';
+    const rows = db
+      .prepare(
+        `SELECT ar.*, COUNT(a.id) as album_count
+         FROM artists ar LEFT JOIN albums a ON a.artist_id = ar.id
+         ${whereSql}
+         GROUP BY ar.id ${havingSql} ORDER BY LOWER(ar.name) ASC LIMIT ?`
+      )
+      .all(...params, limit);
     return { items: rows };
   });
 
@@ -1355,15 +1394,37 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     const q = req.query as Record<string, string>;
     const db = getDb();
     const track = db.prepare('SELECT * FROM tracks WHERE id = ?').get(trackId) as any;
-    if (!track || !fs.existsSync(track.file_path)) {
-      return reply.code(404).send({ error: 'Track file not found' });
+    if (!track) {
+      return reply.code(404).send({ error: 'Track not found' });
     }
 
     const useDsp = q.dsp === '1';
     const forceMp3 = q.format === 'mp3';
     const forCast = q.cast === '1';
     const startSec = Math.max(0, Number(q.start) || 0);
-    const isDsd = track.is_dsd === 1 || track.file_path.toLowerCase().endsWith('.dsf') || track.file_path.toLowerCase().endsWith('.dff');
+    const isPlex = track.source === 'plex' || String(track.file_path || '').startsWith('plex://');
+    const isYtMusic = track.source === 'ytmusic' || String(track.file_path || '').startsWith('ytmusic://');
+
+    let inputSource = String(track.file_path || '');
+    if (isPlex) {
+      if (!track.external_url) return reply.code(404).send({ error: 'Plex track missing part URL' });
+      try {
+        inputSource = getPlexStreamUrl(String(track.external_url));
+      } catch (err: any) {
+        return reply.code(503).send({ error: err?.message || 'Plex not configured' });
+      }
+    } else if (isYtMusic) {
+      if (!track.external_url) return reply.code(404).send({ error: 'YouTube Music track missing URL' });
+      try {
+        inputSource = await ytResolveStreamUrl(String(track.external_url));
+      } catch (err: any) {
+        return reply.code(502).send({ error: err?.message || 'Failed to resolve stream URL' });
+      }
+    } else if (!fs.existsSync(inputSource)) {
+      return reply.code(404).send({ error: 'Track file not found' });
+    }
+
+    const isDsd = track.is_dsd === 1 || inputSource.toLowerCase().endsWith('.dsf') || inputSource.toLowerCase().endsWith('.dff');
     const needsCastTranscode =
       forCast &&
       (startSec > 0 ||
@@ -1377,11 +1438,11 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     // Transcode on the fly if DSD, DSP active, Cast seek/compatibility (>96k/>2ch/ALAC/DSD), or mobile requested MP3 320k
     if (isDsd || forceMp3 || needsCastTranscode || (chain && chain.hasActiveProcessing)) {
       const format = forceMp3 ? 'mp3' : 'flac';
-      const args = ['-hide_banner', '-loglevel', 'error'];
+      const args = ['-hide_banner', '-loglevel', 'error', '-thread_queue_size', '4096'];
       if (startSec > 0) {
         args.push('-ss', startSec.toFixed(2));
       }
-      args.push('-i', track.file_path);
+      args.push('-i', inputSource);
       const filters: string[] = [];
       if (chain && chain.filters.length > 0) {
         filters.push(...chain.filters);
@@ -1399,7 +1460,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
         args.push('-c:a', 'libmp3lame', '-b:a', '320k', '-f', 'mp3', 'pipe:1');
         reply.header('Content-Type', 'audio/mpeg');
       } else {
-        args.push('-c:a', 'flac', '-compression_level', '2', '-f', 'flac', 'pipe:1');
+        args.push('-c:a', 'flac', '-compression_level', isDsd ? '0' : '2', '-f', 'flac', 'pipe:1');
         reply.header('Content-Type', 'audio/flac');
       }
       const proc = spawn('ffmpeg', args, { windowsHide: true });
@@ -1407,9 +1468,30 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
       return reply.send(proc.stdout);
     }
 
+    // Remote proxy stream for Plex / YouTube Music with Range forwarding
+    if (isPlex || isYtMusic) {
+      const fwdHeaders: Record<string, string> = {};
+      if (req.headers.range) fwdHeaders.Range = String(req.headers.range);
+      const upstream = await fetch(inputSource, { headers: fwdHeaders });
+      if (!upstream.ok && upstream.status !== 206) {
+        return reply.code(upstream.status).send({ error: `Upstream audio HTTP ${upstream.status}` });
+      }
+      reply.code(upstream.status);
+      const ct = upstream.headers.get('content-type');
+      const cl = upstream.headers.get('content-length');
+      const cr = upstream.headers.get('content-range');
+      const ar = upstream.headers.get('accept-ranges');
+      if (ct) reply.header('Content-Type', ct);
+      if (cl) reply.header('Content-Length', cl);
+      if (cr) reply.header('Content-Range', cr);
+      if (ar) reply.header('Accept-Ranges', ar);
+      if (!upstream.body) return reply.send();
+      return reply.send(upstream.body);
+    }
+
     // Direct Range streaming for bit-exact original file
-    const stat = fs.statSync(track.file_path);
-    const mime = getMimeType(track.file_path);
+    const stat = fs.statSync(inputSource);
+    const mime = getMimeType(inputSource);
     const range = req.headers.range;
 
     if (range) {
@@ -1422,7 +1504,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
       reply.header('Accept-Ranges', 'bytes');
       reply.header('Content-Length', chunkSize);
       reply.header('Content-Type', mime);
-      return reply.send(fs.createReadStream(track.file_path, { start, end }));
+      return reply.send(fs.createReadStream(inputSource, { start, end }));
     }
 
     reply.header('Accept-Ranges', 'bytes');
@@ -1554,7 +1636,26 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   });
 
   // AI Providers & Connection Tester
-  app.get('/api/ai/providers', async () => ({ providers: AI_PROVIDERS }));
+  app.get('/api/ai/providers', async () => {
+    const isEn = getSetting('ui_language', 'es') === 'en';
+    if (!isEn) return { providers: AI_PROVIDERS };
+    const enNotes: Record<string, string> = {
+      ollama: '100% offline and private on your own PC.',
+      freellm: 'Local OpenAI-compatible gateway at http://127.0.0.1:31415/v1.',
+      gemini: 'Great quality/cost ratio for editorial reviews (includes a free tier).',
+      openai: 'Official OpenAI API (pay-as-you-go).',
+      grok: 'Official xAI Grok API (pay-as-you-go).',
+      claude: 'Official Anthropic Claude API (pay-as-you-go).',
+      custom: 'Any OpenAI-compatible endpoint (OpenRouter, DeepSeek, LM Studio, etc.).',
+      off: 'Disable AI editorial reviews (keep free Wikipedia & MusicBrainz metadata).',
+    };
+    return {
+      providers: AI_PROVIDERS.map((p) => ({
+        ...p,
+        docsNote: enNotes[p.id] || p.docsNote,
+      })),
+    };
+  });
   app.post('/api/ai/test', async () => testLlmConnection());
 
   // Direct Streaming Integrations (YouTube Music $0 + Spotify PKCE)
@@ -1570,23 +1671,67 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     }
   });
 
+  app.get('/api/streaming/yt/audio', async (req, reply) => {
+    const q = req.query as Record<string, string>;
+    const videoUrl = String(q.url || '').trim();
+    if (!videoUrl) return reply.code(400).send({ error: 'url required' });
+    const proc = spawn(
+      YTDLP_BINARY,
+      ['-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--no-warnings', '-o', '-', videoUrl],
+      { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
+    );
+    req.raw.on('close', () => {
+      try { proc.kill(); } catch {}
+    });
+    reply.header('Content-Type', 'audio/mp4');
+    return reply.send(proc.stdout);
+  });
+
   app.post('/api/streaming/yt/play', async (req, reply) => {
     const body = (req.body as any) || {};
     if (!body.videoUrl) return reply.code(400).send({ error: 'videoUrl required' });
     try {
-      const streamUrl = await ytResolveStreamUrl(body.videoUrl);
-      const zone = await zoneManager.playDirectUrl(body.zoneId || 'wasapi-default', {
+      const targetZoneId = body.zoneId || 'wasapi-default';
+      const streamBase = zoneManager.getStreamBaseForZone(targetZoneId);
+      const streamUrl = `${streamBase}/api/streaming/yt/audio?url=${encodeURIComponent(String(body.videoUrl))}`;
+      const zone = await zoneManager.playDirectUrl(targetZoneId, {
         title: body.title || 'YouTube Music',
         artist_name: body.artist || 'YouTube Music',
-        album_title: 'YouTube Music',
+        album_title: body.album || 'YouTube Music',
         cover_path: body.thumbnail || null,
         duration_sec: Number(body.duration_sec) || 0,
         streamUrl,
-        codec: 'OPUS/AAC',
+        codec: 'AAC/M4A',
       });
       return { ok: true, zone };
     } catch (err: any) {
       return reply.code(502).send({ error: err?.message || 'Failed to play YouTube Music track' });
+    }
+  });
+
+  app.post('/api/streaming/yt/play-query', async (req, reply) => {
+    const body = (req.body as any) || {};
+    const q = String(body.query || `${body.artist || ''} ${body.title || ''}`).trim();
+    if (!q) return reply.code(400).send({ error: 'query required' });
+    try {
+      const hits = await ytSearch(q, 1);
+      if (!hits.length) return reply.code(404).send({ error: 'No matching audio found on YouTube Music' });
+      const hit = hits[0];
+      const targetZoneId = body.zoneId || 'wasapi-default';
+      const streamBase = zoneManager.getStreamBaseForZone(targetZoneId);
+      const streamUrl = `${streamBase}/api/streaming/yt/audio?url=${encodeURIComponent(hit.url)}`;
+      const zone = await zoneManager.playDirectUrl(targetZoneId, {
+        title: body.title || hit.title,
+        artist_name: body.artist || hit.artist,
+        album_title: body.album || 'Spotify',
+        cover_path: body.thumbnail || hit.thumbnail || null,
+        duration_sec: Number(body.duration_sec) || hit.duration_sec || 0,
+        streamUrl,
+        codec: 'AAC/M4A',
+      });
+      return { ok: true, zone, matchedUrl: hit.url };
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'Failed to play track' });
     }
   });
 
@@ -1630,6 +1775,233 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     } catch (err: any) {
       return reply.code(401).send({ error: err?.message || 'Spotify not connected', items: [] });
     }
+  });
+
+  app.get('/api/streaming/spotify/playlists/:id/tracks', async (req, reply) => {
+    const id = String((req.params as any)?.id || '').trim();
+    if (!id) return reply.code(400).send({ error: 'playlist id required', items: [] });
+    try {
+      return { items: await spotifyPlaylistTracks(id, 50) };
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'Failed to load playlist tracks', items: [] });
+    }
+  });
+
+  app.get('/api/library/imported-ids', async () => {
+    const db = getDb();
+    const rows = db
+      .prepare("SELECT DISTINCT external_id FROM tracks WHERE external_id IS NOT NULL AND COALESCE(source, 'local') != 'local'")
+      .all() as Array<{ external_id: string }>;
+    return { ids: rows.map((r) => String(r.external_id)) };
+  });
+
+  // ===== Plex Music Library Integration (v2.0) =====
+  app.get('/api/plex/status', async () => {
+    const cfg = getPlexConfig();
+    const localDetected = await detectLocalPlex();
+    const counts = getPlexLibraryCounts();
+    let connected = false;
+    let musicSections: Array<{ key: string; title: string }> = [];
+    let serverName = cfg.serverName;
+    if (cfg.token) {
+      const test = await testPlexConnection(cfg.url, cfg.token);
+      connected = test.ok;
+      musicSections = test.musicSections;
+      if (test.serverName) serverName = test.serverName;
+    }
+    return {
+      url: cfg.url,
+      tokenConfigured: Boolean(cfg.token),
+      serverName,
+      lastSync: cfg.lastSync,
+      connected,
+      localDetected,
+      musicSections,
+      counts,
+    };
+  });
+
+  app.post('/api/plex/config', async (req) => {
+    const body = (req.body as { url?: string; token?: string; serverName?: string }) || {};
+    const cfg = savePlexConfig(body);
+    const test = cfg.token ? await testPlexConnection(cfg.url, cfg.token) : { ok: false, musicSections: [] };
+    return {
+      url: cfg.url,
+      tokenConfigured: Boolean(cfg.token),
+      connected: test.ok,
+      serverName: test.serverName || cfg.serverName,
+      musicSections: test.musicSections,
+      error: test.ok ? undefined : (test as any).error,
+    };
+  });
+
+  app.post('/api/plex/pin', async (_req, reply) => {
+    try {
+      return await requestPlexPin();
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'Failed to create Plex PIN' });
+    }
+  });
+
+  app.get('/api/plex/pin/:id', async (req, reply) => {
+    const pinId = Number((req.params as any).id);
+    if (!pinId) return reply.code(400).send({ error: 'Invalid pin ID' });
+    try {
+      return await pollPlexPin(pinId);
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'Failed to poll Plex PIN' });
+    }
+  });
+
+  app.post('/api/plex/sync', async (req, reply) => {
+    const body = (req.body as { sectionKey?: string }) || {};
+    try {
+      const result = await syncPlexMusicLibrary(body.sectionKey);
+      emitMetadataUpdated({ kind: 'batch' });
+      return { ok: true, ...result };
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'Plex sync failed' });
+    }
+  });
+
+  app.delete('/api/plex/library', async () => {
+    const result = removePlexLibrary();
+    emitMetadataUpdated({ kind: 'batch' });
+    return { ok: true, ...result };
+  });
+
+  app.get('/api/plex/art', async (req, reply) => {
+    const q = req.query as Record<string, string>;
+    const artPath = String(q.path || '').trim();
+    if (!artPath) return reply.code(400).send({ error: 'path required' });
+    try {
+      const url = getPlexArtUrl(artPath);
+      const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      if (!res.ok) return reply.code(res.status).send({ error: 'Plex art fetch failed' });
+      const buf = Buffer.from(await res.arrayBuffer());
+      reply.header('Content-Type', res.headers.get('content-type') || 'image/jpeg');
+      reply.header('Cache-Control', 'public, max-age=86400');
+      return reply.send(buf);
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'Plex art proxy failed' });
+    }
+  });
+
+  app.get('/api/plex/stream/:trackId', async (req, reply) => {
+    const trackId = Number((req.params as any).trackId);
+    const db = getDb();
+    const track = db.prepare('SELECT * FROM tracks WHERE id = ?').get(trackId) as any;
+    if (!track || !track.external_url) return reply.code(404).send({ error: 'Plex track not found' });
+    try {
+      const url = getPlexStreamUrl(String(track.external_url));
+      const fwdHeaders: Record<string, string> = {};
+      if (req.headers.range) fwdHeaders.Range = String(req.headers.range);
+      const upstream = await fetch(url, { headers: fwdHeaders });
+      if (!upstream.ok && upstream.status !== 206) {
+        return reply.code(upstream.status).send({ error: `Plex stream HTTP ${upstream.status}` });
+      }
+      reply.code(upstream.status);
+      for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges']) {
+        const v = upstream.headers.get(h);
+        if (v) reply.header(h, v);
+      }
+      if (!upstream.body) return reply.send();
+      return reply.send(upstream.body);
+    } catch (err: any) {
+      return reply.code(502).send({ error: err?.message || 'Plex stream proxy failed' });
+    }
+  });
+
+  // ===== Unified Streaming -> Library Import (v2.0) =====
+  app.post('/api/library/import-stream', async (req, reply) => {
+    const body = (req.body as {
+      source?: string;
+      external_id?: string;
+      title?: string;
+      artist?: string;
+      album?: string;
+      duration_sec?: number;
+      external_url?: string;
+      cover_url?: string | null;
+      codec?: string;
+    }) || {};
+    const source = String(body.source || '').trim();
+    const externalId = String(body.external_id || '').trim();
+    const title = String(body.title || '').trim();
+    if (!source || !externalId || !title) {
+      return reply.code(400).send({ error: 'source, external_id, and title are required' });
+    }
+    const artistName = String(body.artist || 'Unknown Artist').trim();
+    const albumTitle = String(body.album || title).trim();
+    const codec = String(body.codec || (source === 'ytmusic' ? 'OPUS' : 'STREAM')).toUpperCase();
+    const coverPath = body.cover_url ? String(body.cover_url) : null;
+    const durationSec = Math.max(0, Number(body.duration_sec) || 0);
+    const externalUrl = String(body.external_url || '').trim();
+    const filePath = `${source}://${externalId}`;
+
+    const db = getDb();
+    let artistRow = db.prepare('SELECT id FROM artists WHERE name = ?').get(artistName) as { id: number } | undefined;
+    let artistId: number;
+    if (!artistRow) {
+      const info = db
+        .prepare('INSERT INTO artists (name, image_path, source, external_id) VALUES (?, ?, ?, ?)')
+        .run(artistName, coverPath, source, externalId);
+      artistId = Number(info.lastInsertRowid);
+    } else {
+      artistId = artistRow.id;
+    }
+
+    let albumRow = db
+      .prepare('SELECT id FROM albums WHERE title = ? AND album_artist = ? AND source = ?')
+      .get(albumTitle, artistName, source) as { id: number } | undefined;
+    let albumId: number;
+    if (!albumRow) {
+      const info = db
+        .prepare(
+          `INSERT INTO albums (title, artist_id, album_artist, folder_path, cover_path, format_summary, primary_codec, is_lossless, is_hires, is_dsd, source, external_id, external_url)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?, ?)`
+        )
+        .run(albumTitle, artistId, artistName, `${source}://album/${externalId}`, coverPath, codec, codec, source, externalId, externalUrl);
+      albumId = Number(info.lastInsertRowid);
+    } else {
+      albumId = albumRow.id;
+    }
+
+    db.prepare(
+      `INSERT INTO tracks (album_id, artist_id, title, artist_name, disc_number, track_number, duration_sec, file_path, codec, is_lossless, is_hires, is_dsd, source, external_id, external_url)
+       VALUES (?, ?, ?, ?, 1, 1, ?, ?, ?, 0, 0, 0, ?, ?, ?)
+       ON CONFLICT(file_path) DO UPDATE SET
+         title = excluded.title,
+         artist_name = excluded.artist_name,
+         duration_sec = excluded.duration_sec,
+         external_url = excluded.external_url`
+    ).run(albumId, artistId, title, artistName, durationSec, filePath, codec, source, externalId, externalUrl);
+
+    const trackRow = db.prepare('SELECT id FROM tracks WHERE file_path = ?').get(filePath) as { id: number };
+    db.prepare(
+      `UPDATE albums SET
+         track_count = (SELECT COUNT(*) FROM tracks WHERE album_id = albums.id),
+         total_duration_sec = COALESCE((SELECT SUM(duration_sec) FROM tracks WHERE album_id = albums.id), 0)
+       WHERE id = ?`
+    ).run(albumId);
+    rebuildFtsIndex();
+    emitMetadataUpdated({ kind: 'batch' });
+    return { ok: true, albumId, trackId: trackRow.id };
+  });
+
+  // ===== TV / Screen Display Casting (v2.0) =====
+  app.get('/api/display/info', async () => {
+    return zoneManager.getDisplayInfo();
+  });
+
+  app.post('/api/display/cast', async (req, reply) => {
+    const body = (req.body as { targetZoneId?: string; sourceZoneId?: string }) || {};
+    const targetZoneId = String(body.targetZoneId || '').trim();
+    if (!targetZoneId) return reply.code(400).send({ error: 'targetZoneId required' });
+    const info = zoneManager.getDisplayInfo();
+    const displayUrl = `${info.displayUrl}?zone=${encodeURIComponent(body.sourceZoneId || 'wasapi-default')}`;
+    const result = await zoneManager.castWebDisplay(targetZoneId, displayUrl);
+    return result;
   });
 
   app.post('/api/settings', async (req) => {

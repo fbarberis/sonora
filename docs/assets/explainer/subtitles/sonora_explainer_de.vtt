@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:15.014
+Entdecke Sonora Version zwei. Eine kostenlose, quelloffene Hi-Fi-Musikbibliothek mit redaktioneller Tiefe und Bit-Perfect-Wiedergabe. Ohne Abo, ohne Cloud-Zwang und ohne teure Lifetime-Lizenz.
+
+2
+00:00:16.314 --> 00:00:32.202
+Sonora nutzt eine klare dreiteilige Architektur im Heimnetz. Sonora Core indiziert und spielt ab. Steuer-Apps laufen auf Windows, macOS, Linux, im Browser und auf Android. Endpunkte liefern Bit-Perfect-Audio in jeden Raum.
+
+3
+00:00:33.502 --> 00:00:47.662
+Version zwei bietet ein ruhiges, redaktionelles Design im Dunkel- und Hellmodus. Mit einem Klick wechselst du zwischen dem vollen Expertenmodus und einem ultraminimalen Einfachmodus.
+
+4
+00:00:48.962 --> 00:01:05.378
+Jedes Bit zählt. Sonora liest Live-Hardware-Telemetrie aus mpv und exklusivem WASAPI sowie nativen USB-DAC-Ausgang ab Android 14. Der Signal Path meldet ehrlich jedes Resampling oder Kanal-Downmix.
+
+5
+00:01:06.678 --> 00:01:20.478
+Kopfhörer oder Raum feinabstimmen? Die MUSE-DSP-Engine bietet parametrischen EQ, AutoEQ-Presets, Headroom, Crossfeed und Lautstärkeanpassung, komplett umgehbar für reines Bit-Perfect-Hören.
+
+6
+00:01:21.778 --> 00:01:34.954
+Überall synchron hören. Gruppiere Windows-Ausgänge, Raspberry-Pi-Bridges und Chromecast-Audio-Lautsprecher mit einem Klick inklusive Millisekunden-Abgleich und echtem Gapless.
+
+7
+00:01:36.254 --> 00:01:51.446
+Deine Musik gehört an einen Ort. Sonora erkennt lokale Plex-Musikbibliotheken automatisch, bindet YouTube Music, Spotify und Music Assistant ein und vereint alles in einem durchsuchbaren Katalog.
+
+8
+00:01:52.746 --> 00:02:06.930
+Mach jeden Fernseher oder jedes Tablet zum Blickfang im Wohnzimmer. Öffne /display per QR-Code oder caste direkt via DashCast mit Künstlerfotos, Live-Wellenform und synchronen Songtexten.
+
+9
+00:02:08.230 --> 00:02:24.286
+Entdecke Komponisten, Produzenten, Toningenieure und Labels quer durch deine Sammlung. Erstelle dynamische Smart Playlists und nutze lokale kostenlose KI oder deinen eigenen API-Key für redaktionelle Texte.
+
+10
+00:02:25.586 --> 00:02:40.826
+Sonora steht unter GNU GPL v3.0, lebt von freiwilligen Spenden und läuft auf Windows, macOS, Linux, Docker, Raspberry Pi und Android. Deine Bibliothek bleibt für immer auf deiner Festplatte.

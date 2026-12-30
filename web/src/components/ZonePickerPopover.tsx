@@ -361,8 +361,9 @@ export const ZonePickerPopover: React.FC<{
                               title={t('zones.bufferTooltip', 'Tamaño de buffer de audio')}
                             >
                               <option value={0.2}>Buffer 0.2s</option>
-                              <option value={0.5}>Buffer 0.5s</option>
+                              <option value={0.5}>Buffer 0.5s (Recommended)</option>
                               <option value={1.0}>Buffer 1.0s</option>
+                              <option value={1.5}>Buffer 1.5s</option>
                             </select>
                             <select
                               value={z.audioFormat ?? 'auto'}

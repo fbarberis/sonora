@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sonora v2.0 Complete Explainer: Architecture, UI, TV Display and Audio</title>
+    <meta name="description" content="Watch the complete 10-chapter walkthrough of Sonora v2.0 covering Core, Control Apps, Bit-Perfect Endpoints, MUSE DSP, Multi-Room, Plex, TV Display, and Metadata Graph." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="./index.html"><span class="brand-mark" aria-hidden="true"></span>Sonora</a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="./index.html">Home</a>
+          <a href="./downloads.html">Downloads</a>
+          <a href="./onboarding.html">Visual Guide</a>
+          <a href="./explainer.html">Explainer</a>
+          <a href="./wiki.html">Wiki &amp; FAQs</a>
+          <a href="./changelog.html">Changelog</a>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Download</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="section">
+        <div class="wrap">
+          <h1 style="font-family: var(--font-display); font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 600; line-height: 1.05; margin: 0 0 12px;">Sonora v2.0 Complete Explainer</h1>
+          <p class="section-lead">A 10-chapter walkthrough of how Sonora works: Core, Control Apps, Bit-Perfect Endpoints, Editorial UI, Simple Mode, Plex, TV Display, and MUSE DSP.</p>
+
+          <div class="guarantee" style="margin-top: 24px; padding: 0; overflow: hidden;">
+            <video id="explainer-video" controls preload="metadata" poster="./assets/screenshots/sonora-v2-home-dark.png" style="width: 100%; display: block;">
+              <source src="https://github.com/fbarberis/sonora/releases/download/v2.0.0/Sonora_Complete_Explainer_EN_1080p.mp4" type="video/mp4" />
+              <track kind="subtitles" src="./assets/explainer/subtitles/sonora_explainer_en.vtt" srclang="en" label="English" default />
+              <track kind="subtitles" src="./assets/explainer/subtitles/sonora_explainer_es.vtt" srclang="es" label="Español" />
+              <track kind="subtitles" src="./assets/explainer/subtitles/sonora_explainer_pt.vtt" srclang="pt" label="Português" />
+              <track kind="subtitles" src="./assets/explainer/subtitles/sonora_explainer_fr.vtt" srclang="fr" label="Français" />
+              <track kind="subtitles" src="./assets/explainer/subtitles/sonora_explainer_de.vtt" srclang="de" label="Deutsch" />
+            </video>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <h2>Chapters</h2>
+          <p class="section-lead">Jump directly to any section of the explainer video.</p>
+          <div class="features-grid" style="margin-top: 20px;">
+            <button type="button" class="feature-card" data-seek="0" style="text-align: left; cursor: pointer;"><h3>01. Meet Sonora v2.0</h3><p>0:00 Local-first Hi-Fi overview</p></button>
+            <button type="button" class="feature-card" data-seek="15.964" style="text-align: left; cursor: pointer;"><h3>02. How Sonora Works</h3><p>0:16 Core, Control, and Endpoints</p></button>
+            <button type="button" class="feature-card" data-seek="33.152" style="text-align: left; cursor: pointer;"><h3>03. Editorial UI &amp; Simple Mode</h3><p>0:33 Dark, Light, and ultra-minimal mode</p></button>
+            <button type="button" class="feature-card" data-seek="48.612" style="text-align: left; cursor: pointer;"><h3>04. Bit-Perfect &amp; Signal Path</h3><p>0:49 Live hardware telemetry</p></button>
+            <button type="button" class="feature-card" data-seek="66.328" style="text-align: left; cursor: pointer;"><h3>05. MUSE DSP Engine</h3><p>1:06 PEQ, AutoEQ, headroom, and crossfeed</p></button>
+            <button type="button" class="feature-card" data-seek="81.428" style="text-align: left; cursor: pointer;"><h3>06. Multi-Room &amp; Gapless</h3><p>1:21 Grouping and millisecond sync</p></button>
+            <button type="button" class="feature-card" data-seek="95.904" style="text-align: left; cursor: pointer;"><h3>07. Local, Plex &amp; Streaming</h3><p>1:36 Unified catalog with source filters</p></button>
+            <button type="button" class="feature-card" data-seek="112.396" style="text-align: left; cursor: pointer;"><h3>08. TV Display &amp; Casting</h3><p>1:52 Fullscreen /display and DashCast</p></button>
+            <button type="button" class="feature-card" data-seek="127.88" style="text-align: left; cursor: pointer;"><h3>09. Metadata Graph &amp; AI</h3><p>2:08 Credits, Smart Playlists, local AI</p></button>
+            <button type="button" class="feature-card" data-seek="145.236" style="text-align: left; cursor: pointer;"><h3>10. Free Forever (GPL v3.0)</h3><p>2:25 Honest comparison and download</p></button>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="wrap">
+          <h2>Architecture at a Glance</h2>
+          <div class="features-grid" style="margin-top: 20px;">
+            <article class="feature-card">
+              <h3>1. Sonora Core</h3>
+              <p>Runs locally on Windows, Docker, or Raspberry Pi. Manages SQLite FTS5 indexing, enrichment, MUSE DSP, and live Signal Path telemetry.</p>
+            </article>
+            <article class="feature-card">
+              <h3>2. Control Apps</h3>
+              <p>Desktop (Windows, macOS, Linux), web PWA, Android Companion with Android Auto, and fullscreen TV /display with QR code.</p>
+            </article>
+            <article class="feature-card">
+              <h3>3. Audio Endpoints</h3>
+              <p>Exclusive WASAPI on Windows, native Android 14+ USB DAC, Raspberry Pi Sonora Bridge, Chromecast Audio, and DLNA speakers.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      const video = document.getElementById('explainer-video');
+      document.querySelectorAll('[data-seek]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sec = Number(btn.getAttribute('data-seek')) || 0;
+          if (video) {
+            video.currentTime = sec;
+            video.play().catch(() => {});
+            video.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        });
+      });
+    </script>
+  </body>
+</html>

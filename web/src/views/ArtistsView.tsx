@@ -6,48 +6,166 @@ import { Artist } from '../types';
 import { Artwork, FormatBadge, resolveArtworkUrl } from '../components/Artwork';
 import { useI18n } from '../i18n/useI18n';
 
+const ALPHABET = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
+
+function getArtistBucket(name: string): string {
+  const clean = (name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+  const ch = clean.charAt(0);
+  return ch >= 'A' && ch <= 'Z' ? ch : '#';
+}
+
 export const ArtistsView: React.FC = () => {
   const { navigate, metadataVersion } = useSonoraStore();
   const { t } = useI18n();
   const [artists, setArtists] = useState<Artist[]>([]);
   const [search, setSearch] = useState('');
+  const [sourceFilter, setSourceFilter] = useState<'all' | 'local' | 'plex' | 'streaming'>('all');
 
   useEffect(() => {
-    const q = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : '';
-    apiGet(`/api/artists${q}`).then((d) => setArtists(d.items || [])).catch(() => {});
-  }, [search, metadataVersion]);
+    const p = new URLSearchParams();
+    p.set('limit', '2000');
+    if (search.trim()) p.set('search', search.trim());
+    if (sourceFilter !== 'all') p.set('source', sourceFilter);
+    apiGet(`/api/artists?${p.toString()}`).then((d) => setArtists(d.items || [])).catch(() => {});
+  }, [search, sourceFilter, metadataVersion]);
+
+  const grouped = React.useMemo(() => {
+    const map = new Map<string, Artist[]>();
+    for (const ar of artists) {
+      const b = getArtistBucket(ar.name);
+      const list = map.get(b) || [];
+      list.push(ar);
+      map.set(b, list);
+    }
+    return ALPHABET.filter((l) => map.has(l)).map((letter) => ({ letter, items: map.get(letter)! }));
+  }, [artists]);
+
+  const availableLetters = React.useMemo(() => new Set(grouped.map((g) => g.letter)), [grouped]);
+  const showAlphabetRail = artists.length > 24;
+
+  const jumpToLetter = (letter: string) => {
+    const el = document.getElementById(`artist-letter-${letter === '#' ? 'num' : letter}`);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
-    <div className="p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6 max-w-7xl mx-auto min-w-0 pb-10">
+    <div className={`relative p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6 max-w-7xl mx-auto min-w-0 pb-14 ${showAlphabetRail ? 'pr-11 sm:pr-12' : ''}`}>
       <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
-        <h1 className="font-editorial text-3xl sm:text-4xl font-semibold">{t('artists.title', 'Artistas')}</h1>
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('artists.searchPlaceholder', 'Buscar artista...')}
-          className="w-full sm:w-56 bg-card border border-border rounded-full px-4 py-2 text-xs text-primary outline-none focus:border-accent"
-        />
+        <div>
+          <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-none">{t('artists.title', 'Artistas')}</h1>
+          <div className="text-xs text-secondary mt-1">{artists.length} {t('nav.artists', 'Artistas').toLowerCase()}</div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center bg-panel border border-border rounded-full p-0.5 text-[11px] font-medium">
+            {([
+              ['all', t('sources.all', 'Todos')],
+              ['local', t('sources.local', 'Local')],
+              ['plex', 'Plex'],
+              ['streaming', t('sources.streaming', 'Streaming')],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                onClick={() => setSourceFilter(key)}
+                className={`px-3 py-1 rounded-full transition ${
+                  sourceFilter === key ? 'bg-accent text-white font-semibold' : 'text-secondary hover:text-primary'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('artists.searchPlaceholder', 'Buscar artista...')}
+            className="w-full sm:w-56 bg-card border border-border rounded-full px-4 py-2 text-xs text-primary outline-none focus:border-accent"
+          />
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-4 sm:gap-6">
-        {artists.map((ar) => (
-          <button
-            key={ar.id}
-            onClick={() => navigate({ view: 'artist', id: ar.id })}
-            className="group flex flex-col items-center text-center gap-2"
-          >
-            <div className="w-32 h-32 rounded-full overflow-hidden bg-card border border-border/50 flex items-center justify-center shadow">
-              {ar.image_path ? (
-                <img src={resolveArtworkUrl(ar.image_path, metadataVersion) || ''} alt={ar.name} className="w-full h-full object-cover" />
-              ) : (
-                <User className="w-10 h-10 text-secondary opacity-40" />
-              )}
-            </div>
-            <div className="text-xs font-semibold group-hover:text-accent truncate max-w-full">{ar.name}</div>
-            <div className="text-[11px] text-secondary">{ar.album_count} {t('common.albums', 'álbumes')}</div>
-          </button>
-        ))}
-      </div>
+      {/* Vertical A-Z Jump Rail */}
+      {showAlphabetRail && (
+        <nav
+          aria-label="Jump to letter"
+          className="fixed right-2 sm:right-3 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center py-1.5 px-1 rounded-full bg-panel/85 backdrop-blur-md border border-border/60 shadow-lg"
+        >
+          {ALPHABET.map((letter) => {
+            const enabled = availableLetters.has(letter);
+            return (
+              <button
+                key={letter}
+                type="button"
+                disabled={!enabled}
+                onClick={() => jumpToLetter(letter)}
+                className={`w-5 h-[17px] flex items-center justify-center rounded-full text-[9px] font-bold leading-none transition ${
+                  enabled
+                    ? 'text-primary hover:bg-accent hover:text-white cursor-pointer'
+                    : 'text-secondary/25 cursor-default'
+                }`}
+                title={letter}
+              >
+                {letter}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {showAlphabetRail ? (
+        <div className="space-y-8">
+          {grouped.map(({ letter, items }) => (
+            <section
+              key={letter}
+              id={`artist-letter-${letter === '#' ? 'num' : letter}`}
+              className="space-y-4 scroll-mt-4"
+            >
+              <div className="flex items-center gap-3 border-b border-border/40 pb-1.5">
+                <span className="font-editorial text-2xl font-semibold text-accent leading-none">{letter}</span>
+                <span className="text-[11px] text-secondary font-mono">{items.length}</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-4 sm:gap-6">
+                {items.map((ar) => (
+                  <button
+                    key={ar.id}
+                    onClick={() => navigate({ view: 'artist', id: ar.id })}
+                    className="group flex flex-col items-center text-center gap-2 min-w-0"
+                  >
+                    <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden bg-card border border-border/50 flex items-center justify-center shadow group-hover:scale-[1.03] transition">
+                      {ar.image_path ? (
+                        <img src={resolveArtworkUrl(ar.image_path, metadataVersion) || ''} alt={ar.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <User className="w-10 h-10 text-secondary opacity-40" />
+                      )}
+                    </div>
+                    <div className="text-xs font-semibold group-hover:text-accent truncate max-w-full">{ar.name}</div>
+                    <div className="text-[11px] text-secondary">{ar.album_count} {t('common.albums', 'álbumes')}</div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-4 sm:gap-6">
+          {artists.map((ar) => (
+            <button
+              key={ar.id}
+              onClick={() => navigate({ view: 'artist', id: ar.id })}
+              className="group flex flex-col items-center text-center gap-2 min-w-0"
+            >
+              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden bg-card border border-border/50 flex items-center justify-center shadow group-hover:scale-[1.03] transition">
+                {ar.image_path ? (
+                  <img src={resolveArtworkUrl(ar.image_path, metadataVersion) || ''} alt={ar.name} className="w-full h-full object-cover" />
+                ) : (
+                  <User className="w-10 h-10 text-secondary opacity-40" />
+                )}
+              </div>
+              <div className="text-xs font-semibold group-hover:text-accent truncate max-w-full">{ar.name}</div>
+              <div className="text-[11px] text-secondary">{ar.album_count} {t('common.albums', 'álbumes')}</div>
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -76,7 +194,14 @@ export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
     labels = [],
     keyCollaborators = [],
   } = data;
-  const bio = lang === 'en' ? (artist.bio_en || artist.bio_es) : (artist.bio_es || artist.bio_en);
+  let artistBioMap: Record<string, string> = {};
+  try {
+    const bp = JSON.parse(artist.bio_i18n_json || '{}');
+    if (bp && typeof bp === 'object') artistBioMap = bp;
+  } catch {
+    // ignore
+  }
+  const bio = artistBioMap[lang] || (lang === 'en' ? (artist.bio_en || artist.bio_es) : (artist.bio_es || artist.bio_en));
   let artistTags: string[] = [];
   try {
     const parsed = JSON.parse(artist.tags_json || '[]');
@@ -282,7 +407,14 @@ export const CreditPersonView: React.FC<{ name: string }> = ({ name }) => {
   const labels: any[] = data?.labels || [];
   const byCategory: Array<{ category: string; count: number }> = data?.rolesSummary?.byCategory || [];
   const filtered = catFilter === 'all' ? rows : rows.filter((r) => r.role_category === catFilter);
-  const bio = lang === 'en' ? (linkedArtist?.bio_en || linkedArtist?.bio_es) : (linkedArtist?.bio_es || linkedArtist?.bio_en);
+  let linkedBioMap: Record<string, string> = {};
+  try {
+    const bp = JSON.parse(linkedArtist?.bio_i18n_json || '{}');
+    if (bp && typeof bp === 'object') linkedBioMap = bp;
+  } catch {
+    // ignore
+  }
+  const bio = linkedBioMap[lang] || (lang === 'en' ? (linkedArtist?.bio_en || linkedArtist?.bio_es) : (linkedArtist?.bio_es || linkedArtist?.bio_en));
 
   return (
     <div className="p-4 sm:p-6 md:p-8 space-y-6 sm:space-y-7 max-w-6xl mx-auto pb-20 min-w-0">

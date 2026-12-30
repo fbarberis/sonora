@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:15.014
+Conheça o Sonora versão dois. Uma biblioteca Hi-Fi editorial e reprodutor bit-perfect gratuito e de código aberto. Sem assinaturas, sem nuvem obrigatória e sem licenças de oitocentos e trinta dólares.
+
+2
+00:00:16.314 --> 00:00:32.202
+O Sonora usa uma arquitetura limpa em três partes na sua rede local. O Sonora Core indexa e reproduz. Os apps de controle rodam no Windows, macOS, Linux, navegador e Android. E os endpoints levam áudio bit-perfect a cada cômodo.
+
+3
+00:00:33.502 --> 00:00:47.662
+A versão dois traz um visual editorial limpo nos modos escuro e claro. E com um clique você alterna entre o modo Avançado completo e o modo Simples ultra minimalista com apenas Home, Álbuns, Artistas e Now Playing.
+
+4
+00:00:48.962 --> 00:01:05.378
+Cada bit importa. O Sonora lê telemetria real em tempo real do mpv e WASAPI exclusivo no Windows, além de saída USB DAC nativa no Android 14+. O Signal Path mostra com transparência qualquer resampling ou redução de canais.
+
+5
+00:01:06.678 --> 00:01:20.478
+Quer ajustar seus fones ou sala? Abra o motor MUSE DSP para equalização paramétrica, presets AutoEQ, controle de headroom, crossfeed e nivelamento de volume, tudo desativável para audição bit-perfect pura.
+
+6
+00:01:21.778 --> 00:01:34.954
+Toque em toda a casa em sincronia. Agrupe saídas do Windows, Sonora Bridge no Raspberry Pi e caixas Chromecast Audio em um clique com ajuste em milissegundos e reprodução gapless real.
+
+7
+00:01:36.254 --> 00:01:51.446
+Sua música não precisa ficar espalhada. O Sonora detecta automaticamente sua biblioteca Plex Music com login em um clique, integra YouTube Music, Spotify e Music Assistant e une tudo em um único catálogo.
+
+8
+00:01:52.746 --> 00:02:06.930
+Transforme qualquer TV, tablet ou monitor secundário no destaque da sala. Abra /display pelo QR code ou envie direto para a Chromecast TV via DashCast com fotos do artista, waveform ao vivo e letras sincronizadas.
+
+9
+00:02:08.230 --> 00:02:24.286
+Explore compositores, produtores, engenheiros e selos conectados em toda a coleção. Crie Smart Playlists dinâmicas com filtros Focus e gere resenhas editoriais ou traduções com IA local gratuita ou sua própria chave.
+
+10
+00:02:25.586 --> 00:02:40.826
+O Sonora é licenciado sob GNU GPL v3.0, mantido por doações voluntárias e roda em Windows, macOS, Linux, Docker, Raspberry Pi e Android. Sua biblioteca fica no seu disco para sempre. Baixe o Sonora hoje.

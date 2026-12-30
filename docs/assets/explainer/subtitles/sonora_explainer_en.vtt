@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:15.014
+Meet Sonora version two. A free, open-source, editorial Hi-Fi music library and bit-perfect player built for people who own their music. No subscriptions, no cloud lock-in, and no eight-hundred-thirty-dollar lifetime license.
+
+2
+00:00:16.314 --> 00:00:32.202
+Sonora runs a clean three-part architecture right on your home network. Sonora Core indexes your library and handles playback. Control apps run on Windows, macOS, Linux, browsers, and Android. And endpoints deliver bit-perfect audio to every room.
+
+3
+00:00:33.502 --> 00:00:47.662
+Version two introduces a calm, magazine-inspired design in both Dark and Light themes. And with one click, toggle between full Advanced mode and an ultra-minimal Simple mode showing just Home, Albums, Artists, and Now Playing.
+
+4
+00:00:48.962 --> 00:01:05.378
+Every bit matters. Sonora reads live hardware telemetry directly from mpv and exclusive WASAPI on Windows, plus native USB DAC output on Android fourteen and above. Signal Path honestly reports resampling, channel downmix, or digital volume.
+
+5
+00:01:06.678 --> 00:01:20.478
+Want to tailor your headphones or room? Open the MUSE DSP engine for parametric equalization, AutoEQ headphone presets, headroom management, crossfeed, and volume leveling—all fully bypassable for pure bit-perfect listening.
+
+6
+00:01:21.778 --> 00:01:34.954
+Play everywhere in sync. Group Windows outputs, Raspberry Pi Sonora Bridges, and Chromecast Audio speakers in one click with millisecond delay tuning and true gapless playback across live albums and classical suites.
+
+7
+00:01:36.254 --> 00:01:51.446
+Your music shouldn't be scattered. Sonora automatically detects local Plex Music libraries with one-click sign-in, pairs with YouTube Music, Spotify, and Music Assistant, and merges everything inside one searchable catalog with instant source filters.
+
+8
+00:01:52.746 --> 00:02:06.930
+Turn any TV, tablet, or second monitor into a living-room centerpiece. Open slash display via QR code or cast directly to Chromecast TV with DashCast for full-bleed artist photography, live waveforms, and synced lyrics.
+
+9
+00:02:08.230 --> 00:02:24.286
+Explore composers, producers, engineers, and record labels linked across every album you own. Build dynamic Smart Playlists with live Focus filters, and generate editorial reviews and translations with local zero-cost AI or your own API key.
+
+10
+00:02:25.586 --> 00:02:40.826
+Sonora is licensed under GNU GPL version three, sustained by voluntary donations, and runs on Windows, macOS, Linux, Docker, Raspberry Pi, and Android. Your library stays on your disk forever. Download Sonora today.

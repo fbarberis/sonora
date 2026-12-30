@@ -293,4 +293,21 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
   { table: 'tracks', column: 'lyrics_fetched_at', ddl: 'TEXT' },
   { table: 'tracks', column: 'work_title', ddl: 'TEXT' },
   { table: 'tracks', column: 'work_mbid', ddl: 'TEXT' },
+  // unified library sources (v2.0)
+  { table: 'albums', column: 'source', ddl: "TEXT NOT NULL DEFAULT 'local'" },
+  { table: 'albums', column: 'external_id', ddl: 'TEXT' },
+  { table: 'albums', column: 'external_url', ddl: 'TEXT' },
+  { table: 'albums', column: 'source_meta_json', ddl: 'TEXT' },
+  { table: 'tracks', column: 'source', ddl: "TEXT NOT NULL DEFAULT 'local'" },
+  { table: 'tracks', column: 'external_id', ddl: 'TEXT' },
+  { table: 'tracks', column: 'external_url', ddl: 'TEXT' },
+  { table: 'tracks', column: 'source_meta_json', ddl: 'TEXT' },
+  { table: 'artists', column: 'source', ddl: "TEXT NOT NULL DEFAULT 'local'" },
+  { table: 'artists', column: 'external_id', ddl: 'TEXT' },
+  { table: 'playlists', column: 'source', ddl: "TEXT NOT NULL DEFAULT 'local'" },
+  { table: 'playlists', column: 'external_id', ddl: 'TEXT' },
+  // multilingual enrichment preservation
+  { table: 'albums', column: 'review_en', ddl: 'TEXT' },
+  { table: 'albums', column: 'review_i18n_json', ddl: "TEXT NOT NULL DEFAULT '{}'" },
+  { table: 'artists', column: 'bio_i18n_json', ddl: "TEXT NOT NULL DEFAULT '{}'" },
 ];

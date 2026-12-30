@@ -6,7 +6,15 @@
 
 [Website (GitHub Pages)](https://fbarberis.github.io/sonora/) · [Wiki & Step-by-Step FAQs](https://fbarberis.github.io/sonora/wiki.html) · [Changelog](./CHANGELOG.md) · [Visual Guide + Videos](https://fbarberis.github.io/sonora/onboarding.html) · [Support with a Donation](#donations) · [Contact](mailto:sonoraaudio.app@gmail.com)
 
-<!-- Screenshots of the redesigned v2.0 UI will be added here once v2.0 ships -->
+## Screenshots (v2.0)
+
+| Editorial Dark Home | Editorial Light Home |
+| :---: | :---: |
+| ![Sonora v2.0 Dark Home](./docs/assets/screenshots/sonora-v2-home-dark.png) | ![Sonora v2.0 Light Home](./docs/assets/screenshots/sonora-v2-home-light.png) |
+
+| Ultra-Minimal Simple Mode | TV / Screen Display (`/display`) |
+| :---: | :---: |
+| ![Sonora v2.0 Simple Mode](./docs/assets/screenshots/sonora-v2-simple-mode.png) | ![Sonora v2.0 TV Display](./docs/assets/screenshots/sonora-v2-tv-display.png) |
 
 ---
 

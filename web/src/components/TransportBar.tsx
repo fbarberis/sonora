@@ -13,6 +13,7 @@ import {
   Radio,
   AlignLeft,
   Info,
+  Tv,
 } from 'lucide-react';
 import { useSonoraStore } from '../store';
 import { formatTime } from '../types';
@@ -39,6 +40,7 @@ export const TransportBar: React.FC = () => {
     setQueueOpen,
     nowPlayingOpen,
     setNowPlayingOpen,
+    setDisplayCastOpen,
     setTrackDetailId,
     mobileQuality,
     navigate,
@@ -398,8 +400,8 @@ export const TransportBar: React.FC = () => {
           </button>
         </div>
 
-        {/* Right: Lyrics, Info, DSP, Queue, Zones, Volume */}
-        <div className="hidden md:flex items-center gap-1.5 shrink-0 justify-end w-80">
+        {/* Right: Lyrics, Info, DSP, TV, Queue, Zones, Volume */}
+        <div className="hidden md:flex items-center gap-1.5 shrink-0 justify-end pr-2">
           {track && (
             <>
               <button
@@ -427,6 +429,13 @@ export const TransportBar: React.FC = () => {
           </button>
 
           <button
+            onClick={() => setDisplayCastOpen(true)}
+            title={t('display.title', 'Enviar a Pantalla / TV')}
+            className="p-2 rounded-lg text-secondary hover:text-primary hover:bg-card transition"
+          >
+            <Tv className="w-4 h-4" />
+          </button>
+          <button
             onClick={() => setQueueOpen(!queueOpen)}
             title={t('transport.queueTooltip', 'Cola de reproducción')}
             className={`p-2 rounded-lg transition ${queueOpen ? 'text-accent bg-accent/10' : 'text-secondary hover:text-primary hover:bg-card'}`}
@@ -437,7 +446,7 @@ export const TransportBar: React.FC = () => {
           <button
             onClick={() => setZonesOpen(!zonesOpen)}
             title={t('transport.zonesTooltip', 'Zonas y dispositivos de audio')}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition max-w-[140px] ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition max-w-[132px] shrink-0 ${
               zonesOpen ? 'border-accent bg-accent/10 text-primary' : 'border-border/70 bg-card text-secondary hover:text-primary'
             }`}
           >
@@ -449,7 +458,7 @@ export const TransportBar: React.FC = () => {
             </span>
           </button>
 
-          <div className="hidden xl:flex items-center gap-1.5 w-24">
+          <div className="hidden lg:flex items-center gap-1.5 w-24 shrink-0 pl-1">
             <Volume2 className="w-3.5 h-3.5 text-secondary shrink-0" />
             <input
               type="range"
@@ -457,7 +466,7 @@ export const TransportBar: React.FC = () => {
               max={100}
               value={zone.volume}
               onChange={(e) => zoneControl('volume', { volume: Number(e.target.value) })}
-              className="w-full accent-accent"
+              className="w-full min-w-[72px] accent-accent cursor-pointer"
             />
           </div>
         </div>

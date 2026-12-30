@@ -10,6 +10,25 @@ El flujo de **GitHub Actions** extrae automáticamente la sección de cada tag (
 
 ---
 
+## [v2.0.0] — 2026-12-29
+
+### Added
+- **Editorial UI Redesign (Light & Dark):** refreshed Hi-Fi magazine aesthetic with greeting header, 4-card stats strip (`Artists`, `Albums`, `Tracks`, `Credits`), accent-colored **Recent Activity** hero band (`Played | Added`), circular **Artists in your library** strip, and subtle card elevation.
+- **Ultra-Minimal Simple Mode:** 1-click **`Simple | Advanced`** toggle in the top bar/sidebar. Simple Mode hides the sidebar completely and shows only **Home · Albums · Artists · Now Playing**.
+- **TV / Screen Display Casting (`/display` + DashCast):** fullscreen `Now Playing` display with head-safe full-bleed artist photography, dominant-color frosted bottom bar, overlapping album art, live waveform, optional synced lyrics, QR code, and direct **DashCast (`84912283`)** casting to Chromecast TVs.
+- **Unified Local + Plex Music Library + Streaming:** idempotent SQLite source columns (`local`, `plex`, `ytmusic`, `spotify`, `music_assistant`), full **Plex Music Library** integration (auto-detection, Plex.tv PIN OAuth, music/playlist sync, artwork & bit-perfect stream proxy), `+ Library` button on YouTube Music results, and `All | Local | Plex | Streaming` filter pills in Albums and Artists.
+- **Dynamic Album-Color Now Playing & Enhanced Android Auto:** offline Canvas dominant-color tint in `NowPlayingOverlay` synced to Android system bars, `Lossless`/`Hi-Res`/`DSD` badge, and Android Auto **Playlists** browsing + queue `Next`/`Previous` controls.
+
+### Fixed
+- **Windows Electron Tray Icon:** replaced SVG data-URL with real `icon.ico` / `icon.png` (`32×32`), bundled `assets/**/*` in packaged builds, and added configurable **Window close behavior** (`Minimize to system tray` / `Quit Sonora completely`).
+- **DisplayView Head-Safety:** switched background artist framing from `object-center` to `object-top` so band/artist heads are never clipped on widescreen TVs.
+- **i18n & Multi-Language Enrichment Polish:** exhaustive EN/ES parity with synchronous `localStorage` caching, multi-language enrichment preservation (`albums.review_i18n_json`, `artists.bio_i18n_json`), and language-aware batch enrichment.
+- **UI & Mobile Companion Polish:** themed in-app toast notifications (`ToastHost`), sticky **A–Z** quick-jump rail in Artists (up to 2,000+ artists), mobile auto-follow of active server playback, `NowPlayingOverlay` Back/Close header, and right-edge volume slider layout fix.
+- **Streaming & Casting Fixes:** YouTube Music direct `yt-dlp` audio proxy + `✓ In Library` badge, Spotify playlist tracklists & counts, Music Assistant search error handling & artists results, and DashCast `castv2-client` ES5 controller fix.
+- **Audio Playback Stability:** restored clean `mpv` playback flags (`--cache=no`, `--ad-lavc-threads=2`, `--ytdl=no`).
+
+---
+
 ## [v1.3.0] — 2026-12-29
 
 ### Agregado

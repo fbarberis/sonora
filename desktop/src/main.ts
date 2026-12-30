@@ -11,6 +11,58 @@ let mainWindow: BrowserWindow | null = null;
 let coreProcess: ChildProcess | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
+let closeBehavior: 'minimize_tray' | 'quit' = 'minimize_tray';
+
+function getAssetPath(fileName: string): string {
+  const candidates = [
+    app.isPackaged ? path.join(process.resourcesPath, 'assets', fileName) : '',
+    path.resolve(__dirname, '../assets', fileName),
+    path.resolve(__dirname, '../../desktop/assets', fileName),
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return path.resolve(__dirname, '../assets', fileName);
+}
+
+function loadAppIcon(forTray = false): Electron.NativeImage {
+  const preferred = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const fallback = preferred === 'icon.ico' ? 'icon.png' : 'icon.ico';
+  let img = nativeImage.createFromPath(getAssetPath(preferred));
+  if (img.isEmpty()) {
+    img = nativeImage.createFromPath(getAssetPath(fallback));
+  }
+  if (!img.isEmpty() && forTray && process.platform !== 'win32') {
+    img = img.resize({ width: 32, height: 32 });
+  }
+  return img;
+}
+
+function refreshCloseBehavior(): Promise<void> {
+  return new Promise((resolve) => {
+    const req = http.get(`${CORE_URL}/api/settings`, { timeout: 1500 }, (res) => {
+      let body = '';
+      res.on('data', (chunk) => { body += chunk; });
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(body);
+          const val = parsed?.settings?.desktop_close_behavior;
+          if (val === 'quit' || val === 'minimize_tray') {
+            closeBehavior = val;
+          }
+        } catch {
+          // keep current
+        }
+        resolve();
+      });
+    });
+    req.on('error', () => resolve());
+    req.on('timeout', () => {
+      req.destroy();
+      resolve();
+    });
+  });
+}
 
 function checkHealth(): Promise<boolean> {
   return new Promise((resolve) => {
@@ -94,6 +146,7 @@ function sendZoneAction(action: string) {
 }
 
 function createWindow() {
+  const winIcon = loadAppIcon(false);
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 880,
@@ -101,6 +154,7 @@ function createWindow() {
     minHeight: 620,
     backgroundColor: '#181818',
     title: 'Sonora',
+    icon: winIcon.isEmpty() ? undefined : winIcon,
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -123,11 +177,21 @@ function createWindow() {
 
   mainWindow.loadURL(CORE_URL);
 
+  mainWindow.on('blur', () => {
+    refreshCloseBehavior().catch(() => {});
+  });
+
+  mainWindow.on('focus', () => {
+    refreshCloseBehavior().catch(() => {});
+  });
+
   mainWindow.on('close', (e) => {
-    if (!isQuitting && tray) {
+    if (!isQuitting && tray && closeBehavior === 'minimize_tray') {
       e.preventDefault();
       mainWindow?.hide();
+      return;
     }
+    isQuitting = true;
   });
 
   mainWindow.on('closed', () => {
@@ -137,9 +201,11 @@ function createWindow() {
 
 function createTray() {
   try {
-    // Simple 16x16 indigo dot icon
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><circle cx="16" cy="16" r="14" fill="#6B6ED9"/><circle cx="16" cy="16" r="5" fill="#181818"/></svg>`;
-    const icon = nativeImage.createFromDataURL(`data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`);
+    const icon = loadAppIcon(true);
+    if (icon.isEmpty()) {
+      console.warn('[Sonora Desktop] Tray icon image is empty; check desktop/assets/icon.ico and icon.png');
+      return;
+    }
     tray = new Tray(icon);
     tray.setToolTip('Sonora Core');
     const menu = Menu.buildFromTemplate([
@@ -154,13 +220,17 @@ function createTray() {
       mainWindow?.show();
       mainWindow?.focus();
     });
-  } catch {
-    // ignore tray error
+  } catch (err) {
+    console.warn('[Sonora Desktop] Failed to create tray icon:', err);
   }
 }
 
 app.whenReady().then(async () => {
   await startCoreIfNeeded();
+  await refreshCloseBehavior();
+  setInterval(() => {
+    refreshCloseBehavior().catch(() => {});
+  }, 15000);
   createTray();
   createWindow();
 

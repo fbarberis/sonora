@@ -191,11 +191,35 @@ export async function spotifySearch(query: string, limit = 12) {
 export async function spotifyUserPlaylists() {
   const data = await spotifyApi('/me/playlists?limit=30');
   const items = data?.items || [];
-  return items.map((p: any) => ({
-    id: p.id,
-    name: p.name,
-    owner: p.owner?.display_name || 'Spotify',
-    tracks_total: p.tracks?.total || 0,
-    thumbnail: p.images?.[0]?.url || null,
-  }));
+  return items
+    .filter(Boolean)
+    .map((p: any) => ({
+      id: p.id,
+      name: p.name,
+      owner: p.owner?.display_name || 'Spotify',
+      tracks_total: p.tracks?.total ?? p.items?.total ?? null,
+      thumbnail: p.images?.[0]?.url || null,
+    }));
+}
+
+export async function spotifyPlaylistTracks(playlistId: string, limit = 50) {
+  let data: any;
+  try {
+    data = await spotifyApi(`/playlists/${encodeURIComponent(playlistId)}/tracks?limit=${Math.min(100, limit)}`);
+  } catch {
+    data = await spotifyApi(`/playlists/${encodeURIComponent(playlistId)}/items?limit=${Math.min(100, limit)}`);
+  }
+  const rows = data?.items || [];
+  return rows
+    .map((it: any) => it?.track || it?.item || it)
+    .filter((t: any) => t && t.id && t.name)
+    .map((t: any) => ({
+      id: t.id,
+      title: t.name,
+      artist: (t.artists || []).map((a: any) => a.name).join(', ') || 'Spotify',
+      album: t.album?.name || '',
+      duration_sec: Math.round((t.duration_ms || 0) / 1000),
+      thumbnail: t.album?.images?.[0]?.url || null,
+      provider: 'spotify',
+    }));
 }

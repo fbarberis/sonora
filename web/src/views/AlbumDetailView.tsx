@@ -5,6 +5,7 @@ import { downloadAlbum } from '../offline/downloadManager';
 import { useSonoraStore } from '../store';
 import { Album, Track, formatTime } from '../types';
 import { Artwork, FormatBadge } from '../components/Artwork';
+import { showToast } from '../components/ToastHost';
 import { useI18n } from '../i18n/useI18n';
 
 const CREDIT_CATEGORIES: Array<{ key: string; label: string }> = [
@@ -17,7 +18,7 @@ const CREDIT_CATEGORIES: Array<{ key: string; label: string }> = [
 
 export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
   const { navigate, goBack, playAlbumTracks, zoneControl, setTrackDetailId, mobileQuality, setFocus, metadataVersion, zones, activeZoneId } = useSonoraStore();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const activeZone = zones.find((z) => z.id === activeZoneId) || zones[0];
   const [dlProgress, setDlProgress] = useState<string | null>(null);
   const [diskSaveStatus, setDiskSaveStatus] = useState<string | null>(null);
@@ -91,7 +92,7 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
     setBusyReview(true);
     try {
       const res = await apiPost(`/api/enrich/album/${album.id}/review`, {});
-      if (res?.error) alert(res.error);
+      if (res?.error) showToast(res.error, 'error');
       load();
     } finally {
       setBusyReview(false);
@@ -317,12 +318,24 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
 
         {/* Editorial Review Box */}
         <div className="bg-card/60 border border-border/50 rounded-2xl p-6">
-          {album.review_es ? (
+          {(() => {
+            let i18nMap: Record<string, string> = {};
+            try {
+              const p = JSON.parse(album.review_i18n_json || '{}');
+              if (p && typeof p === 'object') i18nMap = p;
+            } catch {
+              // ignore
+            }
+            const displayReview =
+              i18nMap[lang] ||
+              (lang === 'en' ? album.review_en || album.review_es : album.review_es || album.review_en) ||
+              null;
+            return displayReview ? (
             <div className="space-y-2">
               <div className="text-[11px] uppercase tracking-wider text-secondary font-semibold">
                 {t('album.editorialReview', 'Reseña editorial')} · {album.review_source || 'Editorial'}
               </div>
-              <p className="text-sm leading-7 text-primary/90 whitespace-pre-line">{album.review_es}</p>
+              <p className="text-sm leading-7 text-primary/90 whitespace-pre-line">{displayReview}</p>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -341,7 +354,8 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
                 {busyReview ? t('album.generating', 'Generando reseña...') : t('album.generateAiReview', 'Generar reseña editorial')}
               </button>
             </div>
-          )}
+          );
+          })()}
         </div>
 
         {/* Tabs */}

@@ -24,16 +24,19 @@ import java.util.List;
 
 /**
  * Native Android Auto media browser service for Sonora Companion.
- * Uses Android framework MediaBrowserService (zero extra Gradle dependencies).
+ * Supports Home, Albums, Playlists, Tracks, and Next/Prev queue navigation.
  */
 public class SonoraMediaBrowserService extends MediaBrowserService {
     private static final String ROOT_ID = "root";
     private static final String ALBUMS_ID = "albums";
+    private static final String PLAYLISTS_ID = "playlists";
     private static final String TRACKS_ID = "tracks";
     private static final String PREFS_NAME = "sonora_prefs";
     private static final String KEY_SERVER_URL = "server_url";
 
     private MediaSession mediaSession;
+    private final List<String> queueTrackIds = new ArrayList<>();
+    private int queueIndex = -1;
 
     @Override
     public void onCreate() {
@@ -44,6 +47,16 @@ public class SonoraMediaBrowserService extends MediaBrowserService {
             public void onPlayFromMediaId(String mediaId, Bundle extras) {
                 if (mediaId == null || !mediaId.startsWith("track:")) return;
                 String id = mediaId.substring("track:".length());
+                synchronized (queueTrackIds) {
+                    int idx = queueTrackIds.indexOf(id);
+                    if (idx >= 0) {
+                        queueIndex = idx;
+                    } else {
+                        queueTrackIds.clear();
+                        queueTrackIds.add(id);
+                        queueIndex = 0;
+                    }
+                }
                 playTrackById(id);
             }
 
@@ -63,6 +76,30 @@ public class SonoraMediaBrowserService extends MediaBrowserService {
                     svc.getEngine().pause();
                     setState(PlaybackState.STATE_PAUSED);
                 }
+            }
+
+            @Override
+            public void onSkipToNext() {
+                String nextId = null;
+                synchronized (queueTrackIds) {
+                    if (!queueTrackIds.isEmpty() && queueIndex + 1 < queueTrackIds.size()) {
+                        queueIndex++;
+                        nextId = queueTrackIds.get(queueIndex);
+                    }
+                }
+                if (nextId != null) playTrackById(nextId);
+            }
+
+            @Override
+            public void onSkipToPrevious() {
+                String prevId = null;
+                synchronized (queueTrackIds) {
+                    if (!queueTrackIds.isEmpty() && queueIndex > 0) {
+                        queueIndex--;
+                        prevId = queueTrackIds.get(queueIndex);
+                    }
+                }
+                if (prevId != null) playTrackById(prevId);
             }
 
             @Override
@@ -93,6 +130,13 @@ public class SonoraMediaBrowserService extends MediaBrowserService {
         return new BrowserRoot(ROOT_ID, null);
     }
 
+    private Uri resolveCoverUri(String baseUrl, String cover) {
+        if (cover == null || cover.trim().isEmpty()) return null;
+        String c = cover.trim();
+        if (c.startsWith("http://") || c.startsWith("https://")) return Uri.parse(c);
+        return Uri.parse(baseUrl + (c.startsWith("/") ? c : "/" + c));
+    }
+
     @Override
     public void onLoadChildren(String parentId, Result<List<MediaBrowser.MediaItem>> result) {
         if (ROOT_ID.equals(parentId)) {
@@ -100,14 +144,21 @@ public class SonoraMediaBrowserService extends MediaBrowserService {
             rootItems.add(new MediaBrowser.MediaItem(
                     new MediaDescription.Builder()
                             .setMediaId(ALBUMS_ID)
-                            .setTitle("Álbumes recientes")
+                            .setTitle("Albums")
+                            .build(),
+                    MediaBrowser.MediaItem.FLAG_BROWSABLE
+            ));
+            rootItems.add(new MediaBrowser.MediaItem(
+                    new MediaDescription.Builder()
+                            .setMediaId(PLAYLISTS_ID)
+                            .setTitle("Playlists")
                             .build(),
                     MediaBrowser.MediaItem.FLAG_BROWSABLE
             ));
             rootItems.add(new MediaBrowser.MediaItem(
                     new MediaDescription.Builder()
                             .setMediaId(TRACKS_ID)
-                            .setTitle("Tracks recientes")
+                            .setTitle("Recent Tracks")
                             .build(),
                     MediaBrowser.MediaItem.FLAG_BROWSABLE
             ));
@@ -119,6 +170,7 @@ public class SonoraMediaBrowserService extends MediaBrowserService {
         final String baseUrl = getServerUrl();
         new Thread(() -> {
             List<MediaBrowser.MediaItem> items = new ArrayList<>();
+            List<String> loadedTrackIds = new ArrayList<>();
             try {
                 if (ALBUMS_ID.equals(parentId)) {
                     JSONObject obj = fetchJson(baseUrl + "/api/albums?limit=30&sort=recent");
@@ -128,11 +180,44 @@ public class SonoraMediaBrowserService extends MediaBrowserService {
                             JSONObject a = arr.getJSONObject(i);
                             MediaDescription.Builder db = new MediaDescription.Builder()
                                     .setMediaId("album:" + a.optInt("id"))
-                                    .setTitle(a.optString("title", "Álbum"))
+                                    .setTitle(a.optString("title", "Album"))
                                     .setSubtitle(a.optString("album_artist", ""));
-                            String cover = a.optString("cover_path", "");
-                            if (!cover.isEmpty()) db.setIconUri(Uri.parse(baseUrl + cover));
+                            Uri iconUri = resolveCoverUri(baseUrl, a.optString("cover_path", ""));
+                            if (iconUri != null) db.setIconUri(iconUri);
                             items.add(new MediaBrowser.MediaItem(db.build(), MediaBrowser.MediaItem.FLAG_BROWSABLE));
+                        }
+                    }
+                } else if (PLAYLISTS_ID.equals(parentId)) {
+                    JSONObject obj = fetchJson(baseUrl + "/api/playlists");
+                    JSONArray arr = obj.optJSONArray("items");
+                    if (arr == null) arr = obj.optJSONArray("playlists");
+                    if (arr != null) {
+                        for (int i = 0; i < arr.length(); i++) {
+                            JSONObject p = arr.getJSONObject(i);
+                            MediaDescription desc = new MediaDescription.Builder()
+                                    .setMediaId("playlist:" + p.optInt("id"))
+                                    .setTitle(p.optString("name", "Playlist"))
+                                    .setSubtitle(p.optString("description", ""))
+                                    .build();
+                            items.add(new MediaBrowser.MediaItem(desc, MediaBrowser.MediaItem.FLAG_BROWSABLE));
+                        }
+                    }
+                } else if (parentId.startsWith("playlist:")) {
+                    String plId = parentId.substring("playlist:".length());
+                    JSONObject obj = fetchJson(baseUrl + "/api/playlists/" + plId);
+                    JSONArray tracks = obj.optJSONArray("tracks");
+                    if (tracks != null) {
+                        for (int i = 0; i < tracks.length(); i++) {
+                            JSONObject t = tracks.getJSONObject(i);
+                            String tid = String.valueOf(t.optInt("id"));
+                            loadedTrackIds.add(tid);
+                            MediaDescription.Builder db = new MediaDescription.Builder()
+                                    .setMediaId("track:" + tid)
+                                    .setTitle(t.optString("title", "Track"))
+                                    .setSubtitle(t.optString("artist_name", ""));
+                            Uri iconUri = resolveCoverUri(baseUrl, t.optString("cover_path", ""));
+                            if (iconUri != null) db.setIconUri(iconUri);
+                            items.add(new MediaBrowser.MediaItem(db.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
                         }
                     }
                 } else if (parentId.startsWith("album:")) {
@@ -140,16 +225,19 @@ public class SonoraMediaBrowserService extends MediaBrowserService {
                     JSONObject obj = fetchJson(baseUrl + "/api/albums/" + albumId);
                     JSONObject album = obj.optJSONObject("album");
                     String albumTitle = album != null ? album.optString("title", "") : "";
+                    Uri albumCover = album != null ? resolveCoverUri(baseUrl, album.optString("cover_path", "")) : null;
                     JSONArray tracks = obj.optJSONArray("tracks");
                     if (tracks != null) {
                         for (int i = 0; i < tracks.length(); i++) {
                             JSONObject t = tracks.getJSONObject(i);
-                            MediaDescription desc = new MediaDescription.Builder()
-                                    .setMediaId("track:" + t.optInt("id"))
+                            String tid = String.valueOf(t.optInt("id"));
+                            loadedTrackIds.add(tid);
+                            MediaDescription.Builder db = new MediaDescription.Builder()
+                                    .setMediaId("track:" + tid)
                                     .setTitle(t.optString("title", "Track"))
-                                    .setSubtitle(t.optString("artist_name", albumTitle))
-                                    .build();
-                            items.add(new MediaBrowser.MediaItem(desc, MediaBrowser.MediaItem.FLAG_PLAYABLE));
+                                    .setSubtitle(t.optString("artist_name", albumTitle));
+                            if (albumCover != null) db.setIconUri(albumCover);
+                            items.add(new MediaBrowser.MediaItem(db.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
                         }
                     }
                 } else if (TRACKS_ID.equals(parentId)) {
@@ -158,16 +246,26 @@ public class SonoraMediaBrowserService extends MediaBrowserService {
                     if (arr != null) {
                         for (int i = 0; i < arr.length(); i++) {
                             JSONObject t = arr.getJSONObject(i);
-                            MediaDescription desc = new MediaDescription.Builder()
-                                    .setMediaId("track:" + t.optInt("id"))
+                            String tid = String.valueOf(t.optInt("id"));
+                            loadedTrackIds.add(tid);
+                            MediaDescription.Builder db = new MediaDescription.Builder()
+                                    .setMediaId("track:" + tid)
                                     .setTitle(t.optString("title", "Track"))
-                                    .setSubtitle(t.optString("artist_name", ""))
-                                    .build();
-                            items.add(new MediaBrowser.MediaItem(desc, MediaBrowser.MediaItem.FLAG_PLAYABLE));
+                                    .setSubtitle(t.optString("artist_name", ""));
+                            Uri iconUri = resolveCoverUri(baseUrl, t.optString("cover_path", ""));
+                            if (iconUri != null) db.setIconUri(iconUri);
+                            items.add(new MediaBrowser.MediaItem(db.build(), MediaBrowser.MediaItem.FLAG_PLAYABLE));
                         }
                     }
                 }
             } catch (Throwable ignored) {
+            }
+            if (!loadedTrackIds.isEmpty()) {
+                synchronized (queueTrackIds) {
+                    queueTrackIds.clear();
+                    queueTrackIds.addAll(loadedTrackIds);
+                    queueIndex = -1;
+                }
             }
             result.sendResult(items);
         }).start();
@@ -212,8 +310,14 @@ public class SonoraMediaBrowserService extends MediaBrowserService {
 
     private void setState(int state) {
         if (mediaSession == null) return;
+        long actions = PlaybackState.ACTION_PLAY
+                | PlaybackState.ACTION_PAUSE
+                | PlaybackState.ACTION_STOP
+                | PlaybackState.ACTION_PLAY_FROM_MEDIA_ID
+                | PlaybackState.ACTION_SKIP_TO_NEXT
+                | PlaybackState.ACTION_SKIP_TO_PREVIOUS;
         PlaybackState ps = new PlaybackState.Builder()
-                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_STOP | PlaybackState.ACTION_PLAY_FROM_MEDIA_ID)
+                .setActions(actions)
                 .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, state == PlaybackState.STATE_PLAYING ? 1f : 0f)
                 .build();
         mediaSession.setPlaybackState(ps);

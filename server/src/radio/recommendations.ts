@@ -1,4 +1,8 @@
-import { getDb } from '../db/index.js';
+import { getDb, getSetting } from '../db/index.js';
+
+function isEnglish(): boolean {
+  return getSetting('ui_language', 'es') === 'en';
+}
 
 export interface RecommendedAlbum {
   id: number;
@@ -110,7 +114,11 @@ export function getAlbumRecommendations(albumId: number, limit = 8): Recommended
     for (const p of seedCredits) if (cCredits.has(p)) sharedCredits++;
     if (sharedCredits > 0 && c.artist_id !== seed.artist_id) {
       score += Math.min(12, sharedCredits * 4);
-      reasons.push(sharedCredits === 1 ? 'Crédito compartido' : `${sharedCredits} créditos compartidos`);
+      reasons.push(
+        isEnglish()
+          ? (sharedCredits === 1 ? 'Shared credit' : `${sharedCredits} shared credits`)
+          : (sharedCredits === 1 ? 'Crédito compartido' : `${sharedCredits} créditos compartidos`)
+      );
     }
 
     const { score: gJaccard, shared: sharedGenres } = jaccard(seedGenres, genreMap.get(c.id) || new Set());
@@ -121,7 +129,7 @@ export function getAlbumRecommendations(albumId: number, limit = 8): Recommended
 
     if (seed.artist_id && c.artist_id === seed.artist_id) {
       score += 2.2;
-      reasons.push('Mismo artista');
+      reasons.push(isEnglish() ? 'Same artist' : 'Mismo artista');
     }
 
     if (seed.label && c.label && c.label.toLowerCase() === seed.label.toLowerCase()) {
@@ -203,7 +211,7 @@ export function getArtistRecommendations(artistId: number, limit = 8): Recommend
     const rel = relMap.get(c.id);
     if (rel) {
       score += 8 * (rel.weight || 1);
-      reasons.push(`Relación: ${rel.relation_type}`);
+      reasons.push(isEnglish() ? `Relation: ${rel.relation_type}` : `Relación: ${rel.relation_type}`);
     }
 
     let cGenres = new Set<string>();
@@ -233,7 +241,7 @@ export function getArtistRecommendations(artistId: number, limit = 8): Recommend
       )?.cnt;
       if (sharedCr > 0) {
         score += Math.min(8, sharedCr * 3);
-        reasons.push('Créditos compartidos');
+        reasons.push(isEnglish() ? 'Shared credits' : 'Créditos compartidos');
       }
     }
 
@@ -298,7 +306,7 @@ export function getTrackRecommendations(trackId: number, limit = 10): Recommende
       for (const g of cg) if (seedGenres.has(g)) overlap++;
       if (overlap > 0) {
         score += overlap * 3.5;
-        reasons.push('Género similar');
+        reasons.push(isEnglish() ? 'Similar genre' : 'Género similar');
       }
     }
 
@@ -314,7 +322,7 @@ export function getTrackRecommendations(trackId: number, limit = 10): Recommende
 
     if (typeof seed.lufs === 'number' && typeof c.lufs === 'number' && Math.abs(seed.lufs - c.lufs) < 3) {
       score += 1.5;
-      reasons.push('Dinámica similar');
+      reasons.push(isEnglish() ? 'Similar dynamics' : 'Dinámica similar');
     }
 
     if (seedCredits.size > 0 && c.album_id && c.album_id !== seed.album_id) {
@@ -328,13 +336,13 @@ export function getTrackRecommendations(trackId: number, limit = 10): Recommende
       )?.cnt;
       if (cnt > 0) {
         score += Math.min(5, cnt * 2);
-        reasons.push('Créditos compartidos');
+        reasons.push(isEnglish() ? 'Shared credits' : 'Créditos compartidos');
       }
     }
 
     if (c.artist_id === seed.artist_id && c.album_id !== seed.album_id) {
       score += 2.0;
-      reasons.push('Mismo artista');
+      reasons.push(isEnglish() ? 'Same artist' : 'Mismo artista');
     }
 
     score += (c.radio_score || 0) * 1.5;

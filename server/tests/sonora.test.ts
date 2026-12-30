@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { initDb, closeDb, rebuildFtsIndex } from '../src/db/index.js';
+import { initDb, closeDb, getDb, rebuildFtsIndex } from '../src/db/index.js';
 import { parseAutoEqTxt } from '../src/audio/autoeqPresets.js';
 import { buildLavfiFilterChain, computeFrequencyResponse, DEFAULT_DSP_CONFIG } from '../src/audio/dspEngine.js';
 import { computeSignalPath } from '../src/audio/signalPath.js';
@@ -10,6 +10,7 @@ import { saveTrackLyrics, stripLrcTimestamps } from '../src/metadata/lyricsServi
 import { getAlbumRecommendations, getTrackRecommendations } from '../src/radio/recommendations.js';
 import { normalizeMaItem } from '../src/integrations/musicAssistant.js';
 import { ZoneManager } from '../src/zones/zoneManager.js';
+import { getPlexStreamUrl, removePlexLibrary, savePlexConfig } from '../src/integrations/plexClient.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -266,5 +267,52 @@ describe('Sonora Multi-Room Zone Grouping', () => {
     expect(afterTwo.find((z) => z.id === z2.id)?.groupId).toBeNull();
 
     zm.destroy();
+  });
+});
+
+describe('Sonora v2.0 Unified Library & Plex Client', () => {
+  beforeAll(() => {
+    initDb(':memory:');
+  });
+
+  afterAll(() => {
+    closeDb();
+  });
+
+  it('migrates unified source columns, builds Plex stream URLs, and removes Plex library cleanly', () => {
+    const db = getDb();
+    const albumCols = (db.prepare('PRAGMA table_info(albums)').all() as Array<{ name: string }>).map((c) => c.name);
+    const trackCols = (db.prepare('PRAGMA table_info(tracks)').all() as Array<{ name: string }>).map((c) => c.name);
+    expect(albumCols).toContain('source');
+    expect(albumCols).toContain('external_id');
+    expect(albumCols).toContain('review_en');
+    expect(albumCols).toContain('review_i18n_json');
+    expect(trackCols).toContain('source');
+    expect(trackCols).toContain('external_url');
+    const artistCols = (db.prepare('PRAGMA table_info(artists)').all() as Array<{ name: string }>).map((c) => c.name);
+    expect(artistCols).toContain('bio_i18n_json');
+
+    savePlexConfig({ url: 'http://127.0.0.1:32400/', token: 'TEST_TOKEN_123' });
+    expect(getPlexStreamUrl('/library/parts/42/file.flac')).toBe(
+      'http://127.0.0.1:32400/library/parts/42/file.flac?X-Plex-Token=TEST_TOKEN_123'
+    );
+
+    const arId = Number(
+      db.prepare("INSERT INTO artists (name, source, external_id) VALUES ('Plex Artist', 'plex', 'p-1')").run().lastInsertRowid
+    );
+    const alId = Number(
+      db.prepare("INSERT INTO albums (title, artist_id, album_artist, source, external_id) VALUES ('Plex Album', ?, 'Plex Artist', 'plex', 'pa-1')").run(arId).lastInsertRowid
+    );
+    db.prepare(
+      "INSERT INTO tracks (album_id, artist_id, title, artist_name, file_path, source, external_id, external_url) VALUES (?, ?, 'Plex Track', 'Plex Artist', 'plex://100', 'plex', '100', '/library/parts/100/file.flac')"
+    ).run(alId, arId);
+
+    const plexAlbums = db.prepare("SELECT * FROM albums WHERE source = 'plex'").all();
+    expect(plexAlbums.length).toBe(1);
+
+    const removed = removePlexLibrary();
+    expect(removed.removedTracks).toBe(1);
+    expect(removed.removedAlbums).toBe(1);
+    expect((db.prepare("SELECT COUNT(*) as c FROM artists WHERE source = 'plex'").get() as any).c).toBe(0);
   });
 });

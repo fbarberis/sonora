@@ -16,6 +16,9 @@ import {
   BookOpen,
   Lightbulb,
   FolderOpen,
+  Sun,
+  Moon,
+  Tv,
 } from 'lucide-react';
 import { useSonoraStore } from './store';
 import { apiGet, apiPost } from './api';
@@ -25,6 +28,7 @@ import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { TrackDetailModal } from './components/TrackDetailModal';
 import { OnboardingModal } from './components/OnboardingModal';
 import { PromptModalHost, requestPrompt } from './components/PromptModal';
+import { ToastHost } from './components/ToastHost';
 import { HomeView } from './views/HomeView';
 import { AlbumsView } from './views/AlbumsView';
 import { AlbumDetailView } from './views/AlbumDetailView';
@@ -38,6 +42,8 @@ import { ExploreMetadataView, LabelDetailView } from './views/ExploreMetadataVie
 import { GuideView } from './views/GuideView';
 import { RoadmapView } from './views/RoadmapView';
 import { FoldersView } from './views/FoldersView';
+import { DisplayView } from './views/DisplayView';
+import { DisplayCastModal } from './components/DisplayCastModal';
 
 const NAV_GROUPS = [
   {
@@ -86,6 +92,10 @@ const MOBILE_NAV = [
 export const App: React.FC = () => {
   const { t } = useI18n();
   const {
+    theme,
+    setTheme,
+    viewMode,
+    setViewMode,
     route,
     navigate,
     zones,
@@ -97,6 +107,9 @@ export const App: React.FC = () => {
     bumpMetadataVersion,
     loadLanguages,
     setSearchOpen,
+    setNowPlayingOpen,
+    displayCastOpen,
+    setDisplayCastOpen,
     scanStatus,
     enrichmentStatus,
     trackDetailId,
@@ -107,6 +120,14 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     loadLanguages();
+    if (!localStorage.getItem('sonora-view-mode')) {
+      apiGet('/api/settings')
+        .then((d) => {
+          const m = d?.settings?.ui_view_mode;
+          if (m === 'simple' || m === 'advanced') setViewMode(m, false);
+        })
+        .catch(() => {});
+    }
     apiGet('/api/profiles')
       .then((d) => {
         if (d?.profiles) {
@@ -205,11 +226,105 @@ export const App: React.FC = () => {
     }
   };
 
+  if (typeof window !== 'undefined' && window.location.pathname === '/display') {
+    return <DisplayView />;
+  }
+
+  const activeZone = zones.find((z) => z.id === activeZoneId) || zones[0];
+
+  const viewModeToggle = (
+    <div className="flex items-center bg-canvas/70 border border-border rounded-full p-0.5 text-[11px] font-medium shrink-0">
+      <button
+        onClick={() => setViewMode('simple')}
+        className={`px-2.5 py-1 rounded-full transition ${
+          viewMode === 'simple' ? 'bg-accent text-white font-semibold' : 'text-secondary hover:text-primary'
+        }`}
+      >
+        {t('viewMode.simple', 'Simple')}
+      </button>
+      <button
+        onClick={() => setViewMode('advanced')}
+        className={`px-2.5 py-1 rounded-full transition ${
+          viewMode === 'advanced' ? 'bg-accent text-white font-semibold' : 'text-secondary hover:text-primary'
+        }`}
+      >
+        {t('viewMode.advanced', 'Avanzada')}
+      </button>
+    </div>
+  );
+
   return (
     <div className="h-[100dvh] w-full flex flex-col bg-canvas text-primary overflow-hidden">
       <GlobalSearchModal />
+      {displayCastOpen && <DisplayCastModal onClose={() => setDisplayCastOpen(false)} />}
       {trackDetailId !== null && <TrackDetailModal trackId={trackDetailId} onClose={() => setTrackDetailId(null)} />}
       {onboardingOpen && <OnboardingModal onClose={() => setOnboardingOpen(false)} />}
+
+      {/* Ultra-Minimal Simple Mode Desktop Top Bar */}
+      {viewMode === 'simple' && (
+        <header className="hidden md:flex items-center justify-between px-6 h-16 bg-panel/90 backdrop-blur border-b border-border/60 shrink-0">
+          <button onClick={() => navigate({ view: 'home' })} className="flex items-center gap-2.5 shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-accent flex items-center justify-center shadow">
+              <Radio className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-editorial text-2xl font-bold leading-none">Sonora</span>
+          </button>
+
+          <nav className="flex items-center gap-1.5">
+            {([
+              { id: 'home', label: t('nav.home', 'Home'), active: route.view === 'home', onClick: () => navigate({ view: 'home' }) },
+              { id: 'albums', label: t('nav.albums', 'Álbumes'), active: route.view === 'albums' || route.view === 'album', onClick: () => navigate({ view: 'albums' }) },
+              { id: 'artists', label: t('nav.artists', 'Artistas'), active: route.view === 'artists' || route.view === 'artist' || route.view === 'credit', onClick: () => navigate({ view: 'artists' }) },
+              {
+                id: 'now-playing',
+                label: t('nav.nowPlaying', 'Now Playing'),
+                active: route.view === 'queue',
+                onClick: () => {
+                  if (activeZone?.currentTrack) setNowPlayingOpen(true);
+                  else navigate({ view: 'queue' });
+                },
+              },
+            ]).map((item) => (
+              <button
+                key={item.id}
+                onClick={item.onClick}
+                className={`px-4 py-1.5 rounded-full text-sm font-medium transition ${
+                  item.active
+                    ? 'bg-accent text-white shadow-sm'
+                    : 'text-secondary hover:text-primary hover:bg-card'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => setSearchOpen(true)}
+              className="p-2 rounded-full text-secondary hover:text-primary hover:bg-card transition"
+              title={t('nav.searchPlaceholder', 'Buscar...')}
+            >
+              <Search className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setDisplayCastOpen(true)}
+              className="p-2 rounded-full text-secondary hover:text-primary hover:bg-card transition"
+              title={t('display.title', 'Enviar a Pantalla / TV')}
+            >
+              <Tv className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              className="p-2 rounded-full text-secondary hover:text-primary hover:bg-card transition"
+              title={t('settings.themeSection', 'Tema visual')}
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            {viewModeToggle}
+          </div>
+        </header>
+      )}
 
       {/* Mobile Top Bar (< md) */}
       <header className="flex md:hidden items-center justify-between px-3 py-2 min-h-[56px] bg-panel/95 backdrop-blur border-b border-border/70 shrink-0 pt-[max(0.5rem,env(safe-area-inset-top))]">
@@ -245,7 +360,8 @@ export const App: React.FC = () => {
       </header>
 
       <div className="flex-1 flex overflow-hidden">
-        {/* Sidebar (Desktop) */}
+        {/* Sidebar (Desktop - Advanced Mode only) */}
+        {viewMode === 'advanced' && (
         <aside className="hidden md:flex w-56 bg-panel border-r border-border/70 flex-col shrink-0">
           <div className="px-5 py-5 flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-accent flex items-center justify-center shadow">
@@ -254,6 +370,19 @@ export const App: React.FC = () => {
             <div>
               <div className="font-editorial text-2xl font-bold leading-none tracking-tight">Sonora</div>
               <div className="text-[10px] text-secondary uppercase tracking-widest">Hi-Fi Library</div>
+            </div>
+          </div>
+
+          <div className="px-3 mb-2">
+            <div className="flex items-center justify-between gap-1.5 px-1">
+              {viewModeToggle}
+              <button
+                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                className="p-1.5 rounded-full text-secondary hover:text-primary hover:bg-card transition"
+                title={t('settings.themeSection', 'Tema visual')}
+              >
+                {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              </button>
             </div>
           </div>
 
@@ -344,7 +473,7 @@ export const App: React.FC = () => {
                         >
                           {p.name.slice(0, 1).toUpperCase()}
                         </span>
-                        <span className="truncate">{p.name}</span>
+                        <span className="truncate">{p.name === 'Principal' ? t('profile.defaultName', 'Principal') : p.name}</span>
                       </button>
                     ))}
                     <button
@@ -378,12 +507,15 @@ export const App: React.FC = () => {
                   >
                     {activeProf.name.slice(0, 1).toUpperCase()}
                   </span>
-                  <span className="text-xs font-medium text-primary truncate flex-1 text-left">{activeProf.name}</span>
+                  <span className="text-xs font-medium text-primary truncate flex-1 text-left">
+                    {activeProf.name === 'Principal' ? t('profile.defaultName', 'Principal') : activeProf.name}
+                  </span>
                 </button>
               </div>
             );
           })()}
         </aside>
+        )}
 
         {/* Main Content */}
         <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden">{renderView()}</main>
@@ -411,6 +543,7 @@ export const App: React.FC = () => {
         })}
       </nav>
       <PromptModalHost />
+      <ToastHost />
     </div>
   );
 };

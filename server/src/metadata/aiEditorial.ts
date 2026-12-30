@@ -290,7 +290,22 @@ export async function generateAlbumEditorialReview(albumId: number): Promise<{ r
 
   try {
     const res = await callLlm(prompt);
-    db.prepare('UPDATE albums SET review_es = ?, review_source = ? WHERE id = ?').run(res.text, res.source, albumId);
+    let i18nMap: Record<string, string> = {};
+    try {
+      const parsed = JSON.parse(album.review_i18n_json || '{}');
+      if (parsed && typeof parsed === 'object') i18nMap = { ...parsed };
+    } catch {
+      // ignore
+    }
+    i18nMap[uiLang] = res.text;
+    const jsonStr = JSON.stringify(i18nMap);
+    if (uiLang === 'en') {
+      db.prepare('UPDATE albums SET review_en = ?, review_i18n_json = ?, review_source = ? WHERE id = ?').run(res.text, jsonStr, res.source, albumId);
+    } else if (uiLang === 'es') {
+      db.prepare('UPDATE albums SET review_es = ?, review_i18n_json = ?, review_source = ? WHERE id = ?').run(res.text, jsonStr, res.source, albumId);
+    } else {
+      db.prepare('UPDATE albums SET review_i18n_json = ?, review_source = ? WHERE id = ?').run(jsonStr, res.source, albumId);
+    }
     return { review: res.text, source: res.source };
   } catch {
     return null;

@@ -256,6 +256,16 @@ async function fetchDeezerArtistImage(artistName: string, artistId: number): Pro
   }
 }
 
+function parseI18nMap(raw: any): Record<string, string> {
+  if (!raw) return {};
+  try {
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    return parsed && typeof parsed === 'object' ? { ...parsed } : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function enrichArtist(artistId: number): Promise<any | null> {
   const db = getDb();
   const artist = db.prepare('SELECT * FROM artists WHERE id = ?').get(artistId) as any;
@@ -263,13 +273,31 @@ export async function enrichArtist(artistId: number): Promise<any | null> {
   if (!artist.name || artist.name === 'Unknown Artist') return artist;
 
   let currentImagePath: string | null = artist.image_path || null;
+  const bioMap = parseI18nMap(artist.bio_i18n_json);
 
-  // 1. Wikipedia (preferred UI language first, fallback EN/ES)
+  // 1. Wikipedia (preferred UI language first, preserving all downloaded languages)
   const wikiLangs = getPreferredWikiLangs();
   const primaryLang = wikiLangs[0];
-  let gotPreferredBio = false;
+  let hasPrimaryBio =
+    (primaryLang === 'es' && Boolean(artist.bio_es)) ||
+    (primaryLang === 'en' && Boolean(artist.bio_en)) ||
+    Boolean(bioMap[primaryLang]);
+
   for (const lang of wikiLangs) {
-    if (gotPreferredBio && lang !== 'es' && lang !== 'en') continue;
+    // Skip languages we already have stored (never overwrite an existing language)
+    if (lang === 'es' && artist.bio_es) {
+      if (lang === primaryLang) hasPrimaryBio = true;
+      continue;
+    }
+    if (lang === 'en' && artist.bio_en) {
+      if (lang === primaryLang) hasPrimaryBio = true;
+      continue;
+    }
+    if (bioMap[lang]) {
+      if (lang === primaryLang) hasPrimaryBio = true;
+      continue;
+    }
+    if (hasPrimaryBio && lang !== 'es' && lang !== 'en') continue;
     try {
       const searchUrl = `https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
         artist.name
@@ -293,30 +321,36 @@ export async function enrichArtist(artistId: number): Promise<any | null> {
 
       const wikiPage = sum?.content_urls?.desktop?.page || null;
       if (sum?.extract && sum.extract.length > 40) {
+        bioMap[lang] = sum.extract;
+        const bioJson = JSON.stringify(bioMap);
         if (lang === 'es') {
-          db.prepare('UPDATE artists SET bio_es = ?, bio_source = ?, wikipedia_url = COALESCE(wikipedia_url, ?) WHERE id = ?').run(
+          db.prepare('UPDATE artists SET bio_es = ?, bio_i18n_json = ?, bio_source = COALESCE(bio_source, ?), wikipedia_url = COALESCE(wikipedia_url, ?) WHERE id = ?').run(
             sum.extract,
+            bioJson,
             wikiPage || 'Wikipedia ES',
             wikiPage,
             artistId
           );
+          artist.bio_es = sum.extract;
         } else if (lang === 'en') {
-          db.prepare('UPDATE artists SET bio_en = ?, bio_source = ?, wikipedia_url = COALESCE(wikipedia_url, ?) WHERE id = ?').run(
+          db.prepare('UPDATE artists SET bio_en = ?, bio_i18n_json = ?, bio_source = COALESCE(bio_source, ?), wikipedia_url = COALESCE(wikipedia_url, ?) WHERE id = ?').run(
             sum.extract,
+            bioJson,
             wikiPage || 'Wikipedia EN',
             wikiPage,
             artistId
           );
+          artist.bio_en = sum.extract;
         } else {
-          db.prepare('UPDATE artists SET bio_es = ?, bio_source = ?, wikipedia_url = ? WHERE id = ?').run(
-            sum.extract,
+          db.prepare('UPDATE artists SET bio_i18n_json = ?, bio_source = COALESCE(bio_source, ?), wikipedia_url = COALESCE(wikipedia_url, ?) WHERE id = ?').run(
+            bioJson,
             wikiPage || `Wikipedia ${lang.toUpperCase()}`,
             wikiPage,
             artistId
           );
         }
         if (lang === primaryLang) {
-          gotPreferredBio = true;
+          hasPrimaryBio = true;
         }
       }
 
@@ -645,14 +679,18 @@ export async function enrichAlbum(albumId: number, force = false): Promise<any |
     }
   }
 
-  // 2. Wikipedia album summary (preferred UI language first; replace if existing review is from a different Wikipedia language)
+  // 2. Wikipedia album summary (preserve ALL downloaded languages; only fetch missing languages)
   const wikiLangs = getPreferredWikiLangs();
   const primaryLang = wikiLangs[0];
-  const existingSource = String(album.review_source || '').toLowerCase();
-  const isManualOrAi = existingSource === 'manual' || existingSource.includes('ollama') || existingSource.includes('gemini') || existingSource.includes('gpt') || existingSource.includes('claude') || existingSource.includes('grok');
-  const alreadyMatchesLang = existingSource.includes(`${primaryLang}.wikipedia.org`) || existingSource.includes(`wikipedia ${primaryLang}`);
-  if (!album.review_es || (!isManualOrAi && !alreadyMatchesLang)) {
+  const reviewMap = parseI18nMap(album.review_i18n_json);
+  const hasLangReview = (l: string) =>
+    (l === 'es' && Boolean(album.review_es)) ||
+    (l === 'en' && Boolean(album.review_en)) ||
+    Boolean(reviewMap[l]);
+
+  if (!hasLangReview(primaryLang)) {
     for (const lang of wikiLangs) {
+      if (hasLangReview(lang)) continue;
       try {
         const suffix = wikiAlbumSuffix(lang);
         const q = `${cleanTitle} ${album.album_artist || ''} ${suffix}`;
@@ -675,12 +713,33 @@ export async function enrichAlbum(albumId: number, force = false): Promise<any |
         if (!sumRes.ok) continue;
         const sum = (await sumRes.json()) as any;
         if (sum?.extract && sum.extract.length > 60) {
-          db.prepare('UPDATE albums SET review_es = ?, review_source = ? WHERE id = ?').run(
-            sum.extract,
-            sum.content_urls?.desktop?.page || `Wikipedia ${lang.toUpperCase()}`,
-            albumId
-          );
-          break;
+          const src = sum.content_urls?.desktop?.page || `Wikipedia ${lang.toUpperCase()}`;
+          reviewMap[lang] = sum.extract;
+          const reviewJson = JSON.stringify(reviewMap);
+          if (lang === 'en') {
+            db.prepare('UPDATE albums SET review_en = ?, review_i18n_json = ?, review_source = COALESCE(review_source, ?) WHERE id = ?').run(
+              sum.extract,
+              reviewJson,
+              src,
+              albumId
+            );
+            album.review_en = sum.extract;
+          } else if (lang === 'es') {
+            db.prepare('UPDATE albums SET review_es = ?, review_i18n_json = ?, review_source = COALESCE(review_source, ?) WHERE id = ?').run(
+              sum.extract,
+              reviewJson,
+              src,
+              albumId
+            );
+            album.review_es = sum.extract;
+          } else {
+            db.prepare('UPDATE albums SET review_i18n_json = ?, review_source = COALESCE(review_source, ?) WHERE id = ?').run(
+              reviewJson,
+              src,
+              albumId
+            );
+          }
+          if (lang === primaryLang) break;
         }
       } catch {
         // ignore

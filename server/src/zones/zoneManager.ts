@@ -7,6 +7,7 @@ import { listWindowsAudioDevices, MpvAudioFormat, MpvAudioParams, MpvZonePlayer 
 import { NetworkDeviceDiscovery, DiscoveredDevice } from './discovery.js';
 import { pickNextRadioTrack } from '../radio/sonoraRadio.js';
 import { enqueueTrackAnalysis } from '../library/analyzer.js';
+import { ytResolveStreamUrl } from '../integrations/directStreaming.js';
 
 export interface ZoneState {
   id: string;
@@ -494,7 +495,7 @@ export class ZoneManager extends EventEmitter {
       nextTrack = zone.queue[0];
     }
 
-    if (!nextTrack || nextTrack.id < 0 || !nextTrack.file_path) {
+    if (!nextTrack || nextTrack.id < 0 || !nextTrack.file_path || String(nextTrack.file_path).startsWith('ytmusic://') || String(nextTrack.file_path).startsWith('plex://')) {
       await mpv.clearQueuedNext();
       return;
     }
@@ -702,7 +703,8 @@ export class ZoneManager extends EventEmitter {
         if (member.type === 'wasapi') {
           const mpv = this.getOrCreateMpv(member);
           const chain = buildLavfiFilterChain(member.dsp, track);
-          await mpv.playFileScheduled(track.file_path, chain.lavfiArg, startSec, memberDelayMs);
+          const playablePath = await this.resolveTrackPlayablePath(track);
+          await mpv.playFileScheduled(playablePath, chain.lavfiArg, startSec, memberDelayMs);
           await mpv.setVolume(member.volume).catch(() => {});
         } else if (member.type === 'bridge') {
           const url = `http://${ip}:${this.serverPort}/api/stream/${track.id}?zone=${encodeURIComponent(member.id)}&dsp=${member.dsp.enabled ? 1 : 0}`;
@@ -727,7 +729,8 @@ export class ZoneManager extends EventEmitter {
     if (zone.type === 'wasapi') {
       const mpv = this.getOrCreateMpv(zone);
       const chain = buildLavfiFilterChain(zone.dsp, track);
-      await mpv.playFile(track.file_path, chain.lavfiArg, startSec);
+      const playablePath = await this.resolveTrackPlayablePath(track);
+      await mpv.playFile(playablePath, chain.lavfiArg, startSec);
       await mpv.setVolume(zone.volume).catch(() => {});
       await this.scheduleGaplessNext(zone);
     } else if (zone.type === 'bridge') {
@@ -741,6 +744,21 @@ export class ZoneManager extends EventEmitter {
     }
 
     this.broadcastState(true);
+  }
+
+  private async resolveTrackPlayablePath(track: any): Promise<string> {
+    const fp = String(track?.file_path || '');
+    if (track?.source === 'plex' || fp.startsWith('plex://')) {
+      return `http://127.0.0.1:${this.serverPort}/api/plex/stream/${track.id}`;
+    }
+    if ((track?.source === 'ytmusic' || fp.startsWith('ytmusic://')) && track?.external_url) {
+      try {
+        return await ytResolveStreamUrl(String(track.external_url));
+      } catch {
+        return fp;
+      }
+    }
+    return fp;
   }
 
   private clearCastSession(zoneId: string, closeClient = true): void {
@@ -1288,6 +1306,8 @@ export class ZoneManager extends EventEmitter {
       await mpv.setVolume(zone.volume).catch(() => {});
     } else if (zone.type === 'bridge') {
       this.sendBridgeCmd(zone.id, { type: 'play', url: item.streamUrl, startSec: 0, volume: zone.volume });
+    } else if (zone.type === 'cast' && zone.host) {
+      this.playOnCast(zone, syntheticTrack, 0).catch(() => {});
     }
 
     this.broadcastState(true);
@@ -1343,6 +1363,106 @@ export class ZoneManager extends EventEmitter {
 
     this.broadcastState(true);
     return { from, to };
+  }
+
+  public getDisplayInfo() {
+    const ip = getLanIp();
+    const castDevices = Array.from(this.zones.values())
+      .filter((z) => z.type === 'cast' && z.host)
+      .map((z) => ({ id: z.id, name: z.name, host: z.host, port: z.port || 8009 }));
+    return {
+      lanIp: ip,
+      port: this.serverPort,
+      displayUrl: `http://${ip}:${this.serverPort}/display`,
+      castDevices,
+    };
+  }
+
+  public getStreamBaseForZone(zoneId?: string): string {
+    const z = zoneId ? this.getZone(zoneId) : undefined;
+    if (z && (z.type === 'cast' || z.type === 'bridge')) {
+      return `http://${getLanIp(z.host)}:${this.serverPort}`;
+    }
+    return `http://127.0.0.1:${this.serverPort}`;
+  }
+
+  public async castWebDisplay(
+    targetZoneId: string,
+    displayUrl: string
+  ): Promise<{ ok: boolean; method?: string; fallback?: string; displayUrl: string; error?: string }> {
+    const zone = this.zones.get(targetZoneId);
+    if (!zone || zone.type !== 'cast' || !zone.host) {
+      return { ok: false, fallback: 'manual_url', displayUrl, error: 'Cast device not found' };
+    }
+    try {
+      const castMod: any = await import('castv2-client');
+      const Client = castMod.Client || castMod.default?.Client;
+      const Application = castMod.Application || castMod.default?.Application;
+      const JsonController = castMod.JsonController || castMod.default?.JsonController;
+      if (!Client || !Application || !JsonController) {
+        return { ok: false, fallback: 'manual_url', displayUrl, error: 'castv2-client unavailable' };
+      }
+
+      function DashCastJsonController(this: any, c: any, sourceId: string, destinationId: string) {
+        JsonController.call(this, c, sourceId, destinationId, 'urn:x-cast:com.madmod.dashcast');
+      }
+      DashCastJsonController.prototype = Object.create(JsonController.prototype);
+      DashCastJsonController.prototype.constructor = DashCastJsonController;
+      DashCastJsonController.prototype.loadUrl = function (this: any, url: string) {
+        this.send({ url, force: true, reload: true, reload_time: 0 });
+      };
+
+      function DashCastController(this: any, c: any, session: any) {
+        Application.call(this, c, session);
+        this.ctrl = this.createController(DashCastJsonController);
+      }
+      DashCastController.prototype = Object.create(Application.prototype);
+      DashCastController.prototype.constructor = DashCastController;
+      (DashCastController as any).APP_ID = '84912283';
+      DashCastController.prototype.loadUrl = function (this: any, url: string, cb: (err?: any) => void) {
+        try {
+          this.ctrl.loadUrl(url);
+          cb();
+        } catch (err) {
+          cb(err);
+        }
+      };
+
+      const result = await new Promise<{ ok: boolean; method?: string; fallback?: string; displayUrl: string; error?: string }>((resolve) => {
+        const client = new Client();
+        const timer = setTimeout(() => {
+          try { client.close(); } catch {}
+          resolve({ ok: false, fallback: 'manual_url', displayUrl, error: 'DashCast timeout (10s)' });
+        }, 10000);
+
+        client.on('error', (err: any) => {
+          clearTimeout(timer);
+          try { client.close(); } catch {}
+          resolve({ ok: false, fallback: 'manual_url', displayUrl, error: err?.message || 'Cast error' });
+        });
+
+        client.connect({ host: zone.host, port: zone.port || 8009 }, () => {
+          client.launch(DashCastController, (err: any, app: any) => {
+            if (err) {
+              clearTimeout(timer);
+              try { client.close(); } catch {}
+              return resolve({ ok: false, fallback: 'manual_url', displayUrl, error: err?.message || 'DashCast launch failed' });
+            }
+            app.loadUrl(displayUrl, () => {
+              clearTimeout(timer);
+              setTimeout(() => {
+                try { client.close(); } catch {}
+              }, 1500);
+              resolve({ ok: true, method: 'dashcast', displayUrl });
+            });
+          });
+        });
+      });
+
+      return result;
+    } catch (err: any) {
+      return { ok: false, fallback: 'manual_url', displayUrl, error: err?.message || 'DashCast failed' };
+    }
   }
 
   public destroy(): void {

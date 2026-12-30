@@ -33,7 +33,7 @@ export function listWindowsAudioDevices(): WindowsAudioDevice[] {
       if (!allowed.has(driver) && id !== 'auto') continue;
       devices.push({
         id,
-        name: id === 'auto' ? 'Sistema (Predeterminado)' : name,
+        name: id === 'auto' ? 'System Default' : name,
         driver,
         isDefault: id === 'auto',
       });
@@ -53,7 +53,7 @@ export function listWindowsAudioDevices(): WindowsAudioDevice[] {
   return [
     {
       id: 'auto',
-      name: 'Sistema Windows (Predeterminado)',
+      name: 'Windows System Default',
       driver: 'wasapi',
       isDefault: true,
     },
@@ -121,6 +121,7 @@ export class MpvZonePlayer extends EventEmitter {
         '--no-video',
         '--no-terminal',
         '--audio-display=no',
+        '--ytdl=no',
         `--gapless-audio=${this.exclusive ? 'weak' : 'yes'}`,
         '--keep-open=no',
         '--cache=no',

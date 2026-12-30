@@ -12,7 +12,9 @@ export interface LanguageEntry {
 
 interface SonoraStore {
   theme: ThemeMode;
+  viewMode: 'simple' | 'advanced';
   uiLang: string;
+  userPickedZone: boolean;
   i18nStrings: Record<string, string>;
   i18nLanguages: LanguageEntry[];
   route: ViewRoute;
@@ -29,9 +31,11 @@ interface SonoraStore {
   dspOpen: boolean;
   queueOpen: boolean;
   nowPlayingOpen: boolean;
+  displayCastOpen: boolean;
   trackDetailId: number | null;
   onboardingOpen: boolean;
   setTheme: (theme: ThemeMode) => void;
+  setViewMode: (mode: 'simple' | 'advanced', persist?: boolean) => void;
   loadLanguages: () => Promise<void>;
   loadLanguage: (lang?: string) => Promise<void>;
   selectLanguage: (lang: string) => Promise<void>;
@@ -51,6 +55,7 @@ interface SonoraStore {
   setDspOpen: (open: boolean) => void;
   setQueueOpen: (open: boolean) => void;
   setNowPlayingOpen: (open: boolean) => void;
+  setDisplayCastOpen: (open: boolean) => void;
   setTrackDetailId: (id: number | null) => void;
   setOnboardingOpen: (open: boolean) => void;
   zoneControl: (action: string, payload?: any, targetZoneId?: string) => Promise<void>;
@@ -64,10 +69,33 @@ function isMobileOrNative(): boolean {
   return /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '');
 }
 
+function readCachedI18n(lang: string): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(`sonora-i18n-cache-${lang}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return {};
+}
+
+function writeCachedI18n(lang: string, strings: Record<string, string>): void {
+  try {
+    localStorage.setItem(`sonora-i18n-cache-${lang}`, JSON.stringify(strings));
+  } catch {
+    // ignore
+  }
+}
+
 export const useSonoraStore = create<SonoraStore>((set, get) => ({
   theme: (localStorage.getItem('sonora-theme') as ThemeMode) || 'dark',
+  viewMode: (localStorage.getItem('sonora-view-mode') as 'simple' | 'advanced') || 'advanced',
   uiLang: localStorage.getItem('sonora-lang') || 'es',
-  i18nStrings: {},
+  userPickedZone: false,
+  i18nStrings: readCachedI18n(localStorage.getItem('sonora-lang') || 'es'),
   i18nLanguages: [],
   route: { view: 'home' },
   historyStack: [],
@@ -83,6 +111,7 @@ export const useSonoraStore = create<SonoraStore>((set, get) => ({
   dspOpen: false,
   queueOpen: false,
   nowPlayingOpen: false,
+  displayCastOpen: false,
   trackDetailId: null,
   onboardingOpen: false,
 
@@ -90,6 +119,14 @@ export const useSonoraStore = create<SonoraStore>((set, get) => ({
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('sonora-theme', theme);
     set({ theme });
+  },
+
+  setViewMode: (mode, persist = true) => {
+    localStorage.setItem('sonora-view-mode', mode);
+    set({ viewMode: mode });
+    if (persist) {
+      apiPost('/api/settings', { ui_view_mode: mode }).catch(() => {});
+    }
   },
 
   loadLanguages: async () => {
@@ -112,9 +149,11 @@ export const useSonoraStore = create<SonoraStore>((set, get) => ({
         `/api/i18n/${encodeURIComponent(code)}`
       );
       if (bundle?.strings) {
-        document.documentElement.lang = bundle.lang || code;
-        localStorage.setItem('sonora-lang', bundle.lang || code);
-        set({ uiLang: bundle.lang || code, i18nStrings: bundle.strings });
+        const activeCode = bundle.lang || code;
+        document.documentElement.lang = activeCode;
+        localStorage.setItem('sonora-lang', activeCode);
+        writeCachedI18n(activeCode, bundle.strings);
+        set({ uiLang: activeCode, i18nStrings: bundle.strings });
       }
     } catch {
       // ignore
@@ -126,6 +165,7 @@ export const useSonoraStore = create<SonoraStore>((set, get) => ({
     if (bundle?.strings) {
       document.documentElement.lang = bundle.lang;
       localStorage.setItem('sonora-lang', bundle.lang);
+      writeCachedI18n(bundle.lang, bundle.strings);
       set({ uiLang: bundle.lang, i18nStrings: bundle.strings });
     }
   },
@@ -167,8 +207,14 @@ export const useSonoraStore = create<SonoraStore>((set, get) => ({
     }),
 
   setZones: (zones) => {
-    const saved = localStorage.getItem('sonora-zone');
     const current = get().activeZoneId;
+    const picked = get().userPickedZone;
+    const playingZone = zones.find((z) => z.isPlaying && z.currentTrack) || zones.find((z) => z.currentTrack);
+    if (!picked && playingZone) {
+      set({ zones, activeZoneId: playingZone.id });
+      return;
+    }
+    const saved = localStorage.getItem('sonora-zone');
     if (!saved && isMobileOrNative() && zones.some((z) => z.id === 'web-browser')) {
       set({ zones, activeZoneId: 'web-browser' });
       return;
@@ -182,7 +228,7 @@ export const useSonoraStore = create<SonoraStore>((set, get) => ({
 
   setActiveZoneId: (id) => {
     localStorage.setItem('sonora-zone', id);
-    set({ activeZoneId: id });
+    set({ activeZoneId: id, userPickedZone: true });
   },
 
   setFocus: (focus) => set({ focus }),
@@ -198,6 +244,7 @@ export const useSonoraStore = create<SonoraStore>((set, get) => ({
   setDspOpen: (dspOpen) => set({ dspOpen }),
   setQueueOpen: (queueOpen) => set({ queueOpen }),
   setNowPlayingOpen: (nowPlayingOpen) => set({ nowPlayingOpen }),
+  setDisplayCastOpen: (displayCastOpen) => set({ displayCastOpen }),
   setTrackDetailId: (trackDetailId) => set({ trackDetailId }),
   setOnboardingOpen: (onboardingOpen) => set({ onboardingOpen }),
 

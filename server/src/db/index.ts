@@ -95,6 +95,8 @@ export function initDb(dbPath: string = DB_PATH): DbHandle {
     auto_enrich: 'true',
     auto_analyze: 'true',
     download_dir: 'D:\\SonoraDownloads',
+    desktop_close_behavior: 'minimize_tray',
+    ui_view_mode: 'advanced',
   };
   const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) {

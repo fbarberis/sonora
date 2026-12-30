@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.350 --> 00:00:15.014
+Découvrez Sonora version deux. Une bibliothèque Hi-Fi éditoriale et un lecteur bit-perfect gratuit et open-source. Sans abonnement, sans cloud imposé et sans licence à huit cent trente dollars.
+
+2
+00:00:16.314 --> 00:00:32.202
+Sonora repose sur une architecture claire en trois couches sur votre réseau local. Sonora Core indexe et lit la musique. Les apps de contrôle tournent sur Windows, macOS, Linux, navigateur et Android. Les endpoints diffusent en bit-perfect partout.
+
+3
+00:00:33.502 --> 00:00:47.662
+La version deux inaugure un design éditorial épuré en thème sombre et clair. En un clic, basculez entre le mode Avancé complet et un mode Simple ultra minimaliste affichant Accueil, Albums, Artistes et Lecture en cours.
+
+4
+00:00:48.962 --> 00:01:05.378
+Chaque bit compte. Sonora lit la télémétrie matérielle en direct depuis mpv et WASAPI exclusif sous Windows, ainsi que le USB DAC natif sous Android 14+. Le Signal Path signale toute conversion ou réduction de canaux.
+
+5
+00:01:06.678 --> 00:01:20.478
+Envie d'ajuster votre casque ou votre pièce ? Ouvrez le moteur MUSE DSP pour l'égalisation paramétrique, les préréglages AutoEQ, le headroom, le crossfeed et la normalisation, entièrement désactivables.
+
+6
+00:01:21.778 --> 00:01:34.954
+Diffusez partout en synchronisation. Groupez vos sorties Windows, Sonora Bridge sur Raspberry Pi et enceintes Chromecast Audio en un clic, avec réglage à la milliseconde et lecture gapless.
+
+7
+00:01:36.254 --> 00:01:51.446
+Votre musique ne doit plus être dispersée. Sonora détecte automatiquement votre bibliothèque Plex Music, intègre YouTube Music, Spotify et Music Assistant et réunit tout dans un seul catalogue filtrable.
+
+8
+00:01:52.746 --> 00:02:06.930
+Transformez n'importe quel téléviseur ou tablette en écran Hi-Fi de salon. Ouvrez /display via QR code ou diffusez sur Chromecast TV avec DashCast pour profiter des photos d'artistes, de la forme d'onde et des paroles.
+
+9
+00:02:08.230 --> 00:02:24.286
+Explorez compositeurs, producteurs, ingénieurs et labels reliés à travers toute votre collection. Créez des playlists intelligentes dynamiques et générez des critiques éditoriales avec une IA locale gratuite ou votre clé API.
+
+10
+00:02:25.586 --> 00:02:40.826
+Sonora est sous licence GNU GPL v3.0, soutenu par des dons volontaires et fonctionne sur Windows, macOS, Linux, Docker, Raspberry Pi et Android. Votre bibliothèque reste sur votre disque pour toujours.
