@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Changelog de Sonora: Novedades y versiones publicadas</title>
-    <meta name="description" content="Historial de versiones, nuevas funciones y correcciones de Sonora Audio." />
+    <title>Sonora Changelog: Releases and Updates</title>
+    <meta name="description" content="Version history, new features, and fixes for Sonora Audio." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -14,16 +14,16 @@
     <header class="nav">
       <div class="wrap nav-inner">
         <a class="brand" href="./index.html"><span class="brand-mark" aria-hidden="true"></span>Sonora</a>
-        <nav class="nav-links" aria-label="Principal">
-          <a href="./index.html">Inicio</a>
-          <a href="./downloads.html">Descargas</a>
-          <a href="./onboarding.html">Guía Visual</a>
-          <a href="./wiki.html">Wiki y FAQs</a>
+        <nav class="nav-links" aria-label="Primary">
+          <a href="./index.html">Home</a>
+          <a href="./downloads.html">Downloads</a>
+          <a href="./onboarding.html">Visual Guide</a>
+          <a href="./wiki.html">Wiki &amp; FAQs</a>
           <a href="./changelog.html">Changelog</a>
-          <a href="./index.html#donaciones">Donaciones</a>
+          <a href="./index.html#donaciones">Donations</a>
         </nav>
         <div class="nav-actions">
-          <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Última versión</a>
+          <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Latest release</a>
         </div>
       </div>
     </header>
@@ -31,11 +31,11 @@
     <main>
       <section class="section">
         <div class="wrap">
-          <h1 style="font-family: var(--font-display); font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 600; line-height: 1.05; margin: 0 0 12px;">Changelog de Sonora</h1>
-          <p class="section-lead">Todas las novedades, mejoras de audio y correcciones publicadas en cada versión.</p>
+          <h1 style="font-family: var(--font-display); font-size: clamp(2.4rem, 5vw, 4rem); font-weight: 600; line-height: 1.05; margin: 0 0 12px;">Sonora Changelog</h1>
+          <p class="section-lead">Every new feature, audio improvement, and fix shipped in each release.</p>
           <div class="hero-actions">
-            <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Ir a GitHub Releases</a>
-            <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">Ver CHANGELOG.md</a>
+            <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Go to GitHub Releases</a>
+            <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">View CHANGELOG.md</a>
           </div>
         </div>
       </section>
@@ -44,96 +44,96 @@
         <div class="wrap" style="display: grid; gap: 24px;">
           <article class="guarantee" id="v2.1.0">
             <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
-              <h2 style="margin: 0; font-size: 2rem;">v2.1.0: Motor audiófilo, convolución FIR, auditorías R1 a R4 y Now Playing limpio</h2>
-              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v2.1.0" target="_blank" rel="noreferrer">Ver release v2.1.0</a>
+              <h2 style="margin: 0; font-size: 2rem;">v2.1.0: Audiophile engine, FIR convolution, R1 to R4 audits, and clean Now Playing</h2>
+              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v2.1.0" target="_blank" rel="noreferrer">View release v2.1.0</a>
             </div>
-            <p class="section-lead" style="margin: 0 0 14px;">30 de diciembre de 2026</p>
+            <p class="section-lead" style="margin: 0 0 14px;">December 30, 2026</p>
             <ol class="steps-list">
-              <li><strong>Funciones v2.1 y v2.2:</strong> rango dinámico DR14, búsqueda difusa, scrobbling Last.fm/ListenBrainz, backup/restore JSON, booklets digitales, convolución FIR (REW <code>.wav</code>), Party Mode con PIN <code>scrypt</code> + rate limit, perfiles de hardware (<code>auto</code> / <code>low_power</code> / <code>balanced</code> / <code>high</code>) y selector nativo de carpetas.</li>
-              <li><strong>Audio estable y Signal Path veraz:</strong> buffer WASAPI nativo, precarga en RAM de 128 MiB con prioridad alta para <code>mpv</code>, eliminación de picos <code>ffmpeg</code> al dar play, fix de streams MP3 con portadas embebidas (<code>-vn -map 0:a:0</code>), convolución FIR real en streaming web/cast, clasificación correcta de DSD en Plex y calidad lossless por defecto en escritorio.</li>
-              <li><strong>Now Playing limpio y letras corregidas:</strong> vista por defecto solo con portada y controles (Letras/Álbum a pedido), panel móvil sin solapamientos ni colisiones en la barra superior, y fix de extracción de letras embebidas <code>music-metadata</code> v10+ (<code>[object Object]</code> resuelto).</li>
-              <li><strong>Traducción ES/EN al 100% y accesibilidad:</strong> <code>712/712</code> claves sin faltantes en MUSE DSP, Guía rápida, Tracks, Playlists, Historial, Descargas, Sleep Timer, Hardware &amp; Backup y Now Playing, más <code>ErrorBoundary</code>, modales accesibles, contraste WCAG AA y normalización de géneros.</li>
-              <li><strong>Seguridad y hardening:</strong> enmascarado de secretos en API y backups, guardado no destructivo en Settings, CORS restringido a LAN/Tailscale, <code>setWindowOpenHandler</code> en Electron y <code>tsc --noEmit</code> obligatorio en el build web.</li>
+              <li><strong>v2.1 and v2.2 features:</strong> DR14 dynamic range analysis, fuzzy search, Last.fm and ListenBrainz scrobbling, JSON backup and restore, digital booklets, FIR convolution (REW <code>.wav</code>), Party Mode with <code>scrypt</code> PIN and rate limiting, hardware profiles (<code>auto</code> / <code>low_power</code> / <code>balanced</code> / <code>high</code>), and native folder picker.</li>
+              <li><strong>Stable audio and truthful Signal Path:</strong> native WASAPI buffer, 128 MiB RAM pre-buffering with high priority for <code>mpv</code>, removal of <code>ffmpeg</code> spikes on playback start, fix for MP3 streams with embedded artwork (<code>-vn -map 0:a:0</code>), real FIR convolution on web and cast streams, accurate DSD classification in Plex, and lossless streaming by default on desktop.</li>
+              <li><strong>Clean Now Playing and fixed lyrics:</strong> default view shows only artwork and controls (Lyrics and Album info open on demand), mobile panel has no overlaps or top-bar collisions, and embedded lyrics extraction for <code>music-metadata</code> v10+ is fixed (<code>[object Object]</code> resolved).</li>
+              <li><strong>100% ES/EN translation and accessibility:</strong> <code>712/712</code> keys with zero missing entries across MUSE DSP, Quick Guide, Tracks, Playlists, History, Downloads, Sleep Timer, Hardware &amp; Backup, and Now Playing, plus <code>ErrorBoundary</code>, accessible modals, WCAG AA contrast, and genre normalization.</li>
+              <li><strong>Security and hardening:</strong> secret masking in API responses and backups, non-destructive saves in Settings, CORS restricted to LAN and Tailscale origins, <code>setWindowOpenHandler</code> in Electron, and mandatory <code>tsc --noEmit</code> during the web build.</li>
             </ol>
           </article>
 
           <article class="guarantee" id="v2.0.1">
             <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
-              <h2 style="margin: 0; font-size: 2rem;">v2.0.1: Actualizaciones automáticas, instalación limpia y APK</h2>
-              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v2.0.1" target="_blank" rel="noreferrer">Ver release v2.0.1</a>
+              <h2 style="margin: 0; font-size: 2rem;">v2.0.1: Automatic updates, clean install, and APK download</h2>
+              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v2.0.1" target="_blank" rel="noreferrer">View release v2.0.1</a>
             </div>
-            <p class="section-lead" style="margin: 0 0 14px;">30 de diciembre de 2026</p>
+            <p class="section-lead" style="margin: 0 0 14px;">December 30, 2026</p>
             <ol class="steps-list">
-              <li><strong>Búsqueda automática de actualizaciones (ON por defecto):</strong> nueva sección <strong>Actualizaciones</strong> en Settings con consulta ligera a GitHub Releases (sin telemetría), banner superior no intrusivo y opción de ocultar por versión.</li>
-              <li><strong>Actualización limpia desde Desktop:</strong> descarga en streaming con barra de progreso, verificación <code>SHA-256</code> contra <code>SHA256SUMS.txt</code>, ejecución del instalador y cierre limpio de Sonora Core + Electron.</li>
-              <li><strong>Enlace directo a la APK Android:</strong> descarga de la <code>sonora-mobile-android.apk</code> correspondiente a la misma versión desde Settings y el aviso de actualización.</li>
-              <li><strong>Versión real en <code>/api/health</code>:</strong> el endpoint ahora reporta dinámicamente la versión desde <code>package.json</code>.</li>
+              <li><strong>Automatic update checks (ON by default):</strong> new <strong>Updates</strong> section in Settings with a lightweight GitHub Releases query (no telemetry), non-intrusive top banner, and dismiss-per-version support.</li>
+              <li><strong>Clean in-app Desktop update:</strong> streaming download with progress bar, <code>SHA-256</code> verification against <code>SHA256SUMS.txt</code>, installer launch, and clean shutdown of Sonora Core and Electron.</li>
+              <li><strong>Direct Android APK link:</strong> download the matching <code>sonora-mobile-android.apk</code> for the same version from Settings and the update notification.</li>
+              <li><strong>Real version in <code>/api/health</code>:</strong> the endpoint now dynamically reports the version from <code>package.json</code>.</li>
             </ol>
           </article>
 
           <article class="guarantee" id="v2.0.0">
             <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
-              <h2 style="margin: 0; font-size: 2rem;">v2.0.0: Rediseño editorial, Vista Simple, TV Display y Plex</h2>
-              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Ver versión más reciente</a>
+              <h2 style="margin: 0; font-size: 2rem;">v2.0.0: Editorial redesign, Simple View, TV Display, and Plex</h2>
+              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v2.0.0" target="_blank" rel="noreferrer">View release v2.0.0</a>
             </div>
-            <p class="section-lead" style="margin: 0 0 14px;">29 de diciembre de 2026</p>
+            <p class="section-lead" style="margin: 0 0 14px;">December 29, 2026</p>
             <ol class="steps-list">
-              <li><strong>Rediseño editorial Claro y Oscuro:</strong> nuevo Home con saludo personalizado, franja de 4 estadísticas, banda hero de Actividad reciente (Escuchados / Agregados) y retratos circulares de artistas.</li>
-              <li><strong>Vista Simple ultra minimalista:</strong> interruptor <code>Simple | Avanzada</code> que oculta la barra lateral y deja solo Home, Álbumes, Artistas y Now Playing.</li>
-              <li><strong>TV / Screen Display híbrido ($0):</strong> vista <code>/display</code> a pantalla completa con foto del artista, barra tintada con color dominante, waveform, letras opcionales, QR y envío directo a Chromecast TV vía DashCast.</li>
-              <li><strong>Biblioteca unificada con Plex y Streaming:</strong> conector <strong>Plex Music Library</strong> con login Plex.tv PIN OAuth, reproducción bit-perfect directa, botón <code>+ Library</code> en YouTube Music y filtros <code>Todos | Local | Plex | Streaming</code>.</li>
-              <li><strong>Now Playing dinámico, Tray Windows y Android Auto:</strong> tintado automático del sistema en Android, playlists y controles Siguiente/Anterior en Android Auto, y fix del ícono de la bandeja del sistema en Windows con opción de cerrar o minimizar.</li>
+              <li><strong>Light and Dark editorial redesign:</strong> new Home screen with personalized greeting, 4-stat summary strip, Recent Activity hero band (Played / Added), and circular artist portraits.</li>
+              <li><strong>Ultra-minimal Simple View:</strong> <code>Simple | Advanced</code> toggle that hides the sidebar and keeps only Home, Albums, Artists, and Now Playing.</li>
+              <li><strong>Hybrid TV and Screen Display ($0):</strong> fullscreen <code>/display</code> view with artist photography, dominant-color tinted bar, waveform, optional lyrics, QR code, and direct casting to Chromecast TVs via DashCast.</li>
+              <li><strong>Unified library with Plex and streaming:</strong> <strong>Plex Music Library</strong> connector with Plex.tv PIN OAuth login, direct bit-perfect playback, <code>+ Library</code> button on YouTube Music results, and <code>All | Local | Plex | Streaming</code> filters.</li>
+              <li><strong>Dynamic Now Playing, Windows tray, and Android Auto:</strong> automatic system bar tinting on Android, playlists and Next/Previous controls in Android Auto, and Windows system tray icon fix with minimize or quit options.</li>
             </ol>
           </article>
 
           <article class="guarantee" id="v1.3.0">
             <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
-              <h2 style="margin: 0; font-size: 2rem;">v1.3.0: Multi-Room sincronizado y Gapless real</h2>
-              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v1.3.0" target="_blank" rel="noreferrer">Ver release v1.3.0</a>
+              <h2 style="margin: 0; font-size: 2rem;">v1.3.0: Synchronized Multi-Room and true Gapless</h2>
+              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v1.3.0" target="_blank" rel="noreferrer">View release v1.3.0</a>
             </div>
-            <p class="section-lead" style="margin: 0 0 14px;">29 de diciembre de 2026</p>
+            <p class="section-lead" style="margin: 0 0 14px;">December 29, 2026</p>
             <ol class="steps-list">
-              <li><strong>Multi-Room sincronizado:</strong> agrupación en 1 clic entre WASAPI, Sonora Bridge y parlantes de red desde el selector de zonas, con volumen independiente y ajuste fino de sincronía (<code>-500</code> a <code>+500 ms</code>).</li>
-              <li><strong>Reproducción Gapless real en mpv:</strong> pre-encolado nativo sin silencios entre temas para discos en vivo, música clásica y álbumes conceptuales.</li>
-              <li><strong>Donaciones integradas en la app:</strong> <code>DonateModal</code> y endpoint <code>GET /api/donations</code> incluidos en los instaladores multiplataforma (Ko-fi, Cafecito, Mercado Pago y Crypto).</li>
-              <li><strong>Correcciones y roadmap:</strong> limpieza de textos <code>\$0</code> literales en 5 vistas, actualización del roadmap oficial en la app y tests unitarios de agrupación Multi-Room.</li>
+              <li><strong>Synchronized Multi-Room:</strong> 1-click grouping across WASAPI, Sonora Bridge, and network speakers from the zone selector, with independent volume and fine sync adjustment (<code>-500</code> to <code>+500 ms</code>).</li>
+              <li><strong>True Gapless playback in mpv:</strong> native pre-queuing with zero silence between tracks for live records, classical music, and concept albums.</li>
+              <li><strong>Built-in donations inside the app:</strong> <code>DonateModal</code> and the <code>GET /api/donations</code> endpoint bundled in cross-platform installers (Ko-fi, Cafecito, Mercado Pago, and Crypto).</li>
+              <li><strong>Fixes and roadmap:</strong> cleanup of literal <code>\$0</code> strings across 5 views, updated official in-app roadmap, and unit tests for Multi-Room grouping.</li>
             </ol>
           </article>
 
           <article class="guarantee" id="v1.2.0">
             <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
-              <h2 style="margin: 0; font-size: 2rem;">v1.2.0: Windows 0-deps, carpetas reales y NAS</h2>
-              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v1.2.0" target="_blank" rel="noreferrer">Ver release v1.2.0</a>
+              <h2 style="margin: 0; font-size: 2rem;">v1.2.0: Windows 0-deps, real folders, and NAS</h2>
+              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v1.2.0" target="_blank" rel="noreferrer">View release v1.2.0</a>
             </div>
-            <p class="section-lead" style="margin: 0 0 14px;">29 de diciembre de 2026</p>
+            <p class="section-lead" style="margin: 0 0 14px;">December 29, 2026</p>
             <ol class="steps-list">
-              <li><strong>Windows 0-dependencias:</strong> instalador <code>.exe</code> y <code>.zip</code> portable con <code>mpv.exe</code> y <code>ffmpeg.exe</code> integrados, más buffer WASAPI Exclusivo de 75 ms sin underruns.</li>
-              <li><strong>Carpetas reales y auto-descubrimiento:</strong> vista <code>Folder Browsing</code>, descubrimiento automático UDP <code>:4748</code> (<code>SONORA_CORE=auto</code>), Smart Playlists y Perfiles familiares.</li>
-              <li><strong>Portabilidad y servidores 24/7:</strong> letras offline <code>.lrc</code>, Android Auto, Sonora Appliance y plantillas Docker para Synology, QNAP, TrueNAS y Unraid.</li>
-              <li><strong>Guía visual y videos:</strong> página de onboarding visual y 2 videos 1080p con subtítulos en 5 idiomas (ES, EN, PT, FR, DE).</li>
+              <li><strong>Zero-dependency Windows build:</strong> <code>.exe</code> installer and portable <code>.zip</code> with bundled <code>mpv.exe</code> and <code>ffmpeg.exe</code>, plus a 75 ms WASAPI Exclusive buffer with zero underruns.</li>
+              <li><strong>Real folders and auto-discovery:</strong> <code>Folder Browsing</code> view, UDP <code>:4748</code> auto-discovery (<code>SONORA_CORE=auto</code>), Smart Playlists, and Family Profiles.</li>
+              <li><strong>Portability and 24/7 servers:</strong> offline <code>.lrc</code> lyrics, Android Auto, Sonora Appliance, and Docker templates for Synology, QNAP, TrueNAS, and Unraid.</li>
+              <li><strong>Visual guide and videos:</strong> visual onboarding page and two 1080p tutorial videos with subtitles in 5 languages (ES, EN, PT, FR, DE).</li>
             </ol>
           </article>
 
           <article class="guarantee" id="v1.1.0">
             <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
-              <h2 style="margin: 0; font-size: 2rem;">v1.1.0: Instaladores multiplataforma</h2>
-              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v1.1.0" target="_blank" rel="noreferrer">Ver release v1.1.0</a>
+              <h2 style="margin: 0; font-size: 2rem;">v1.1.0: Cross-platform installers</h2>
+              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v1.1.0" target="_blank" rel="noreferrer">View release v1.1.0</a>
             </div>
-            <p class="section-lead" style="margin: 0 0 14px;">29 de diciembre de 2026</p>
+            <p class="section-lead" style="margin: 0 0 14px;">December 29, 2026</p>
             <ol class="steps-list">
-              <li><strong>Compilación automática en GitHub Actions:</strong> Windows (<code>.exe</code>/<code>.zip</code>), macOS (<code>arm64</code>/<code>x64</code> <code>.dmg</code>), Linux (<code>.AppImage</code>/<code>.deb</code>), Android APK y Docker multi-arch (<code>amd64</code>/<code>arm64</code>) con <code>SHA256SUMS.txt</code>.</li>
+              <li><strong>Automated GitHub Actions builds:</strong> Windows (<code>.exe</code>/<code>.zip</code>), macOS (<code>arm64</code>/<code>x64</code> <code>.dmg</code>), Linux (<code>.AppImage</code>/<code>.deb</code>), Android APK, and multi-arch Docker (<code>amd64</code>/<code>arm64</code>) with <code>SHA256SUMS.txt</code>.</li>
             </ol>
           </article>
 
           <article class="guarantee" id="v1.0.0">
             <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
-              <h2 style="margin: 0; font-size: 2rem;">v1.0.0: Lanzamiento inicial</h2>
-              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v1.0.0" target="_blank" rel="noreferrer">Ver release v1.0.0</a>
+              <h2 style="margin: 0; font-size: 2rem;">v1.0.0: Initial release</h2>
+              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v1.0.0" target="_blank" rel="noreferrer">View release v1.0.0</a>
             </div>
-            <p class="section-lead" style="margin: 0 0 14px;">29 de diciembre de 2026</p>
+            <p class="section-lead" style="margin: 0 0 14px;">December 29, 2026</p>
             <ol class="steps-list">
-              <li><strong>Core local-first SQLite FTS5:</strong> biblioteca editorial con grafo cruzado de compositores, productores, músicos, sellos, estudios y obras.</li>
-              <li><strong>Signal Path veraz y audio bit-perfect:</strong> telemetría real desde <code>mpv</code>/WASAPI, Android 14+ USB DAC bit-perfect, letras reactivas a 60 FPS y soporte multilenguaje con traducción única vía LLM.</li>
+              <li><strong>Local-first SQLite FTS5 core:</strong> editorial library with a cross-referenced graph of composers, producers, musicians, labels, studios, and works.</li>
+              <li><strong>Truthful Signal Path and bit-perfect audio:</strong> real telemetry from <code>mpv</code>/WASAPI, Android 14+ USB DAC bit-perfect playback, 60 FPS reactive lyrics, and multilingual support with one-time LLM translation.</li>
             </ol>
           </article>
         </div>
@@ -142,7 +142,7 @@
 
     <footer class="wrap footer">
       <span>Sonora Audio Project (GPL-3.0)</span>
-      <span>Gratuito, local-first y sostenido por la comunidad · <a href="mailto:sonoraaudio.app@gmail.com" style="color: var(--lossless); text-decoration: underline;">sonoraaudio.app@gmail.com</a></span>
+      <span>Free, local-first, and community-supported · <a href="mailto:sonoraaudio.app@gmail.com" style="color: var(--lossless); text-decoration: underline;">sonoraaudio.app@gmail.com</a></span>
     </footer>
 
     <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "541fa8a1f421450ca1434cde5f7e26fd"}'></script><!-- End Cloudflare Web Analytics -->
