@@ -1,6 +1,7 @@
-import { app, BrowserWindow, globalShortcut, Tray, Menu, nativeImage } from 'electron';
+import { app, BrowserWindow, globalShortcut, Tray, Menu, nativeImage, ipcMain, shell } from 'electron';
 import { ChildProcess, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 
@@ -226,6 +227,52 @@ function createTray() {
 }
 
 app.whenReady().then(async () => {
+  ipcMain.handle('sonora:open-external', async (_e, url: string) => {
+    if (typeof url !== 'string' || !/^https:\/\//i.test(url)) {
+      return { ok: false, error: 'Only https:// URLs are allowed' };
+    }
+    await shell.openExternal(url);
+    return { ok: true };
+  });
+
+  ipcMain.handle('sonora:install-update', async (_e, filePath: string) => {
+    if (typeof filePath !== 'string' || !filePath.trim()) {
+      return { ok: false, error: 'Invalid installer path' };
+    }
+    const allowedRoot = path.resolve(os.tmpdir(), 'sonora-updates') + path.sep;
+    const resolvedPath = path.resolve(filePath);
+    if (!resolvedPath.toLowerCase().startsWith(allowedRoot.toLowerCase()) && process.platform === 'win32') {
+      return { ok: false, error: 'Installer path outside updates directory' };
+    }
+    if (process.platform !== 'win32' && !resolvedPath.startsWith(allowedRoot)) {
+      return { ok: false, error: 'Installer path outside updates directory' };
+    }
+    if (!fs.existsSync(resolvedPath)) {
+      return { ok: false, error: 'Installer file not found' };
+    }
+
+    if (process.platform === 'win32') {
+      const child = spawn(resolvedPath, [], {
+        detached: true,
+        stdio: 'ignore',
+      });
+      child.unref();
+      isQuitting = true;
+      if (coreProcess) {
+        coreProcess.kill('SIGTERM');
+        coreProcess = null;
+      }
+      setTimeout(() => app.quit(), 400);
+      return { ok: true };
+    }
+
+    const openErr = await shell.openPath(resolvedPath);
+    if (openErr) {
+      return { ok: false, error: openErr };
+    }
+    return { ok: true };
+  });
+
   await startCoreIfNeeded();
   await refreshCloseBehavior();
   setInterval(() => {

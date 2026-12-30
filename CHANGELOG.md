@@ -10,6 +10,16 @@ El flujo de **GitHub Actions** extrae automáticamente la sección de cada tag (
 
 ---
 
+## [v2.0.1] — 2026-12-30
+
+### Added
+- **Automatic Update Check (ON by default):** new **Updates** section in Settings (`check_updates: true` by default) with a lightweight cached GitHub Releases check (no telemetry), non-intrusive top update banner, and dismiss-per-version support.
+- **Clean In-App Desktop Updater:** streams the platform installer with live progress, verifies its SHA-256 checksum against `SHA256SUMS.txt`, launches the installer detached, and cleanly quits Sonora Core + Electron so no files remain locked.
+- **Matching Android Companion APK Link:** direct download link for the release's matching `sonora-mobile-android.apk` in both Settings and the Update banner/modal.
+- **Dynamic Health Version:** `/api/health` now reads and reports the real version from `package.json`.
+
+---
+
 ## [v2.0.0] — 2026-12-29
 
 ### Added

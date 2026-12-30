@@ -19,6 +19,9 @@ import {
   Sun,
   Moon,
   Tv,
+  ArrowUpCircle,
+  Download,
+  X,
 } from 'lucide-react';
 import { useSonoraStore } from './store';
 import { apiGet, apiPost } from './api';
@@ -44,6 +47,7 @@ import { RoadmapView } from './views/RoadmapView';
 import { FoldersView } from './views/FoldersView';
 import { DisplayView } from './views/DisplayView';
 import { DisplayCastModal } from './components/DisplayCastModal';
+import { UpdateModal, UpdateCheckInfo } from './components/UpdateModal';
 
 const NAV_GROUPS = [
   {
@@ -141,6 +145,35 @@ export const App: React.FC = () => {
   const [profiles, setProfiles] = useState<Array<{ id: number; name: string; avatar_color: string }>>([]);
   const [activeProfileId, setActiveProfileId] = useState(1);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckInfo | null>(null);
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+
+  const checkUpdatesSilently = (force = false) => {
+    apiGet(`/api/updates/check${force ? '?force=1' : ''}`)
+      .then((info: UpdateCheckInfo) => {
+        if (!info) return;
+        setUpdateInfo(info);
+        if (info.updateAvailable) {
+          const dismissed = localStorage.getItem('sonora-dismissed-update');
+          setUpdateBannerDismissed(!force && dismissed === info.latestVersion);
+        }
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      apiGet('/api/settings')
+        .then((d) => {
+          if (d?.settings?.check_updates !== 'false') {
+            checkUpdatesSilently(false);
+          }
+        })
+        .catch(() => {});
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const refreshProfiles = () => {
     apiGet('/api/profiles')
@@ -259,6 +292,54 @@ export const App: React.FC = () => {
       {displayCastOpen && <DisplayCastModal onClose={() => setDisplayCastOpen(false)} />}
       {trackDetailId !== null && <TrackDetailModal trackId={trackDetailId} onClose={() => setTrackDetailId(null)} />}
       {onboardingOpen && <OnboardingModal onClose={() => setOnboardingOpen(false)} />}
+      <UpdateModal
+        open={updateModalOpen}
+        onClose={() => setUpdateModalOpen(false)}
+        updateInfo={updateInfo}
+        onRefresh={() => checkUpdatesSilently(true)}
+      />
+
+      {updateInfo?.updateAvailable && !updateBannerDismissed && (
+        <div className="bg-accent/15 border-b border-accent/40 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <ArrowUpCircle className="w-4 h-4 text-accent shrink-0" />
+            <span className="font-medium truncate">
+              {t('updates.availableBanner', 'Nueva versión disponible')}:{' '}
+              <strong className="font-mono">v{updateInfo.latestVersion}</strong>
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setUpdateModalOpen(true)}
+              className="px-3 py-1 rounded-full bg-accent hover:bg-accent-hover text-white font-semibold"
+            >
+              {t('updates.updateNow', 'Actualizar')}
+            </button>
+            {updateInfo.apkUrl && (
+              <a
+                href={updateInfo.apkUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1 px-3 py-1 rounded-full bg-panel hover:bg-card border border-accent/40 text-accent font-semibold"
+              >
+                <Download className="w-3 h-3" /> APK
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.setItem('sonora-dismissed-update', updateInfo.latestVersion);
+                setUpdateBannerDismissed(true);
+              }}
+              className="p-1 rounded-md text-secondary hover:text-primary"
+              aria-label={t('updates.dismiss', 'Ocultar aviso')}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Ultra-Minimal Simple Mode Desktop Top Bar */}
       {viewMode === 'simple' && (

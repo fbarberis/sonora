@@ -69,6 +69,12 @@ import {
   fetchMaImage,
 } from '../integrations/musicAssistant.js';
 import { sendspinBridge, SENDSPIN_CLIENT_ID } from '../integrations/sendspinBridge.js';
+import {
+  getCurrentVersion,
+  checkForUpdates,
+  getUpdateDownloadStatus,
+  startUpdateDownload,
+} from '../system/updater.js';
 
 function getNetworkUrls(port: number) {
   const urls: Array<{ label: string; url: string }> = [{ label: 'Localhost', url: `http://127.0.0.1:${port}` }];
@@ -108,11 +114,26 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   app.get('/api/health', async () => ({
     status: 'ok',
     name: 'Sonora Core',
-    version: '1.0.0',
+    version: getCurrentVersion(),
     networkUrls: getNetworkUrls(port),
     scan: getScanProgress(),
     analysis: getAnalysisProgress(),
   }));
+
+  // Updates (GitHub Releases)
+  app.get('/api/updates/check', async (req) => {
+    const query = (req.query as any) || {};
+    const force = query.force === '1' || query.force === 'true';
+    const info = await checkForUpdates(force);
+    return {
+      ...info,
+      autoCheckEnabled: getSetting('check_updates', 'true') !== 'false',
+    };
+  });
+
+  app.get('/api/updates/status', async () => getUpdateDownloadStatus());
+
+  app.post('/api/updates/download', async () => startUpdateDownload());
 
   // Library stats
   app.get('/api/library/stats', async () => {

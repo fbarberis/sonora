@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, FolderPlus, Trash2, Sun, Moon, Wifi, Activity, Sparkles, Tag, ExternalLink, Compass, FolderOpen, Globe2, Loader2, Heart } from 'lucide-react';
+import { RefreshCw, FolderPlus, Trash2, Sun, Moon, Wifi, Activity, Sparkles, Tag, ExternalLink, Compass, FolderOpen, Globe2, Loader2, Heart, ArrowUpCircle, Download, Smartphone, CheckCircle2 } from 'lucide-react';
 import { apiDelete, apiGet, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { useI18n } from '../i18n/useI18n';
 import { DonateModal } from '../components/DonateModal';
+import { UpdateModal, UpdateCheckInfo } from '../components/UpdateModal';
 import { showToast } from '../components/ToastHost';
 
 export const SettingsView: React.FC = () => {
@@ -27,6 +28,21 @@ export const SettingsView: React.FC = () => {
   const [customLangCode, setCustomLangCode] = useState('');
   const [customLangLabel, setCustomLangLabel] = useState('');
   const [donateOpen, setDonateOpen] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckInfo | null>(null);
+  const [checkingUpdates, setCheckingUpdates] = useState(false);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+
+  const checkUpdates = async (force = true) => {
+    setCheckingUpdates(true);
+    try {
+      const info: UpdateCheckInfo = await apiGet(`/api/updates/check${force ? '?force=1' : ''}`);
+      setUpdateInfo(info);
+    } catch (err: any) {
+      showToast(err?.message || t('updates.error', 'Error al comprobar o descargar la actualización'), 'error');
+    } finally {
+      setCheckingUpdates(false);
+    }
+  };
 
   const load = () => {
     loadLanguages();
@@ -49,6 +65,9 @@ export const SettingsView: React.FC = () => {
 
   useEffect(() => {
     load();
+    apiGet('/api/updates/check')
+      .then((info: UpdateCheckInfo) => setUpdateInfo(info))
+      .catch(() => {});
   }, []);
 
   const addFolder = async () => {
@@ -89,6 +108,102 @@ export const SettingsView: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Updates */}
+      <section className="bg-card border border-border/50 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <ArrowUpCircle className="w-4 h-4 text-accent" />
+              {t('updates.title', 'Actualizaciones')}
+            </div>
+            <p className="text-xs text-secondary max-w-2xl leading-relaxed">
+              {t(
+                'updates.desc',
+                'Comprobá nuevas versiones desde GitHub Releases, instalá de forma limpia en Desktop y descargá la APK correspondiente para Android.'
+              )}
+            </p>
+          </div>
+          {updateInfo && (
+            <span className="text-[11px] px-2.5 py-1 rounded-full bg-panel border border-border font-mono shrink-0">
+              {t('updates.currentVersion', 'Versión actual')}: v{updateInfo.currentVersion}
+            </span>
+          )}
+        </div>
+
+        <label className="flex items-start gap-3 cursor-pointer select-none bg-panel/60 border border-border/50 rounded-xl p-3.5">
+          <input
+            type="checkbox"
+            checked={settings.check_updates !== 'false'}
+            onChange={(e) => saveSettings({ check_updates: e.target.checked ? 'true' : 'false' })}
+            className="mt-0.5 accent-accent w-4 h-4 shrink-0"
+          />
+          <div className="space-y-0.5">
+            <div className="text-xs font-semibold">
+              {t('updates.autoCheckLabel', 'Buscar actualizaciones automáticamente')}
+            </div>
+            <div className="text-[11px] text-secondary">
+              {t(
+                'updates.autoCheckDesc',
+                'Activado por defecto. Solo consulta GitHub Releases de forma ligera (sin telemetría) y muestra un aviso si hay una versión nueva.'
+              )}
+            </div>
+          </div>
+        </label>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={checkingUpdates}
+              onClick={() => checkUpdates(true)}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-panel hover:bg-elevated border border-border text-xs font-semibold disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdates ? 'animate-spin' : ''}`} />
+              {checkingUpdates ? t('updates.checking', 'Buscando...') : t('updates.checkNow', 'Buscar ahora')}
+            </button>
+
+            {updateInfo?.updateAvailable && (
+              <button
+                type="button"
+                onClick={() => setUpdateModalOpen(true)}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {t('updates.updateNow', 'Actualizar')} (v{updateInfo.latestVersion})
+              </button>
+            )}
+
+            {updateInfo?.apkUrl && (
+              <a
+                href={updateInfo.apkUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-panel hover:bg-elevated border border-accent/40 text-accent text-xs font-semibold"
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                {t('updates.downloadApk', 'Descargar APK Android')} (v{updateInfo.latestVersion})
+              </a>
+            )}
+          </div>
+
+          {updateInfo && !updateInfo.error && (
+            <span className={`text-xs flex items-center gap-1.5 ${updateInfo.updateAvailable ? 'text-accent font-semibold' : 'text-highq'}`}>
+              {updateInfo.updateAvailable ? (
+                <>
+                  <ArrowUpCircle className="w-3.5 h-3.5" />
+                  {t('updates.availableBanner', 'Nueva versión disponible')}: v{updateInfo.latestVersion}
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {t('updates.upToDate', 'Tenés la última versión instalada.')}
+                </>
+              )}
+            </span>
+          )}
+        </div>
+      </section>
 
       {/* Language / i18n (Native es/en + One-Time LLM Translation Cache) */}
       <section className="bg-card border border-border/50 rounded-2xl p-5 sm:p-6 space-y-4">
@@ -755,6 +870,12 @@ export const SettingsView: React.FC = () => {
       </section>
 
       <DonateModal open={donateOpen} onClose={() => setDonateOpen(false)} />
+      <UpdateModal
+        open={updateModalOpen}
+        onClose={() => setUpdateModalOpen(false)}
+        updateInfo={updateInfo}
+        onRefresh={() => checkUpdates(true)}
+      />
     </div>
   );
 };

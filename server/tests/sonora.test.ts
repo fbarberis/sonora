@@ -11,6 +11,7 @@ import { getAlbumRecommendations, getTrackRecommendations } from '../src/radio/r
 import { normalizeMaItem } from '../src/integrations/musicAssistant.js';
 import { ZoneManager } from '../src/zones/zoneManager.js';
 import { getPlexStreamUrl, removePlexLibrary, savePlexConfig } from '../src/integrations/plexClient.js';
+import { compareSemver, parseGitHubReleaseAssets } from '../src/system/updater.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -314,5 +315,40 @@ describe('Sonora v2.0 Unified Library & Plex Client', () => {
     expect(removed.removedTracks).toBe(1);
     expect(removed.removedAlbums).toBe(1);
     expect((db.prepare("SELECT COUNT(*) as c FROM artists WHERE source = 'plex'").get() as any).c).toBe(0);
+  });
+});
+
+describe('Sonora Updater (Semver & GitHub Release Assets)', () => {
+  it('compares semantic versions accurately', () => {
+    expect(compareSemver('v2.1.0', '2.0.0')).toBe(1);
+    expect(compareSemver('2.0.0', 'v2.0.0')).toBe(0);
+    expect(compareSemver('1.9.9', '2.0.0')).toBe(-1);
+    expect(compareSemver('2.0.1', '2.0.0')).toBe(1);
+  });
+
+  it('extracts platform installer, Android APK, and SHA256SUMS assets from GitHub release', () => {
+    const parsed = parseGitHubReleaseAssets(
+      {
+        tag_name: 'v2.1.0',
+        html_url: 'https://github.com/fbarberis/sonora/releases/tag/v2.1.0',
+        published_at: '2026-12-30T05:00:00Z',
+        body: 'Release notes here',
+        assets: [
+          { name: 'Sonora-Setup-2.1.0.exe', browser_download_url: 'https://example.com/setup.exe', size: 1024 },
+          { name: 'Sonora-2.1.0-win.zip', browser_download_url: 'https://example.com/win.zip', size: 2048 },
+          { name: 'Sonora-2.1.0-arm64.dmg', browser_download_url: 'https://example.com/mac.dmg', size: 3072 },
+          { name: 'Sonora-2.1.0-x86_64.AppImage', browser_download_url: 'https://example.com/linux.AppImage', size: 4096 },
+          { name: 'sonora-mobile-android.apk', browser_download_url: 'https://example.com/app.apk', size: 512 },
+          { name: 'SHA256SUMS.txt', browser_download_url: 'https://example.com/SHA256SUMS.txt', size: 256 },
+        ],
+      },
+      'win32'
+    );
+    expect(parsed.latestVersion).toBe('2.1.0');
+    expect(parsed.platformAsset?.name).toBe('Sonora-Setup-2.1.0.exe');
+    expect(parsed.apkUrl).toBe('https://example.com/app.apk');
+    expect(parsed.checksumsUrl).toBe('https://example.com/SHA256SUMS.txt');
+    expect(parsed.macosName).toBe('Sonora-2.1.0-arm64.dmg');
+    expect(parsed.linuxName).toBe('Sonora-2.1.0-x86_64.AppImage');
   });
 });

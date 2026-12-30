@@ -42,6 +42,20 @@
 
       <section class="section">
         <div class="wrap" style="display: grid; gap: 24px;">
+          <article class="guarantee" id="v2.0.1">
+            <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
+              <h2 style="margin: 0; font-size: 2rem;">v2.0.1: Actualizaciones automáticas, instalación limpia y APK</h2>
+              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v2.0.1" target="_blank" rel="noreferrer">Ver release v2.0.1</a>
+            </div>
+            <p class="section-lead" style="margin: 0 0 14px;">30 de diciembre de 2026</p>
+            <ol class="steps-list">
+              <li><strong>Búsqueda automática de actualizaciones (ON por defecto):</strong> nueva sección <strong>Actualizaciones</strong> en Settings con consulta ligera a GitHub Releases (sin telemetría), banner superior no intrusivo y opción de ocultar por versión.</li>
+              <li><strong>Actualización limpia desde Desktop:</strong> descarga en streaming con barra de progreso, verificación <code>SHA-256</code> contra <code>SHA256SUMS.txt</code>, ejecución del instalador y cierre limpio de Sonora Core + Electron.</li>
+              <li><strong>Enlace directo a la APK Android:</strong> descarga de la <code>sonora-mobile-android.apk</code> correspondiente a la misma versión desde Settings y el aviso de actualización.</li>
+              <li><strong>Versión real en <code>/api/health</code>:</strong> el endpoint ahora reporta dinámicamente la versión desde <code>package.json</code>.</li>
+            </ol>
+          </article>
+
           <article class="guarantee" id="v2.0.0">
             <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
               <h2 style="margin: 0; font-size: 2rem;">v2.0.0: Rediseño editorial, Vista Simple, TV Display y Plex</h2>
