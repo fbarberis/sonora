@@ -1,12 +1,12 @@
 # Changelog — Sonora
 
-Todos los cambios notables de cada versión publicada de **Sonora** se documentan en este archivo.
-El flujo de **GitHub Actions** extrae automáticamente la sección de cada tag (`vX.Y.Z`) para armar las notas del Release.
+All notable changes for each published release of **Sonora** are documented in this file.
+The **GitHub Actions** workflow automatically extracts the section for each tag (`vX.Y.Z`) to build the Release notes.
 
-> **Regla de publicación (Release Checklist):**
-> 1. Agregar la nueva sección `## [vX.Y.Z] — AAAA-MM-DD` arriba de este archivo.
-> 2. Si hay nuevas funciones, sumarlas a [`docs/index.html`](./docs/index.html) y [`docs/changelog.html`](./docs/changelog.html).
-> 3. Validar las páginas con `sloplint.mjs` (`0 FAIL`) antes de hacer push y taggear.
+> **Release Checklist:**
+> 1. Add the new `## [vX.Y.Z] — YYYY-MM-DD` section at the top of this file.
+> 2. When adding new features, update [`docs/index.html`](./docs/index.html) and [`docs/changelog.html`](./docs/changelog.html).
+> 3. Validate the pages with `sloplint.mjs` (`0 FAIL`) before pushing and tagging.
 
 ---
 
@@ -64,36 +64,36 @@ El flujo de **GitHub Actions** extrae automáticamente la sección de cada tag (
 
 ## [v1.3.0] — 2026-12-29
 
-### Agregado
-- **Multi-Room sincronizado (Agrupación de zonas):** agrupación 1-clic entre WASAPI, Sonora Bridge y parlantes de red desde `ZonePickerPopover`, con volumen individual y ajuste fino de sincronía (`-500` a `+500 ms`), redirección automática de controles al líder y reloj sincronizado (`startAtMs` / `serverNowMs`) en `bridge/sonora-bridge.mjs`.
-- **Reproducción Gapless real en `mpv`:** pre-encolado nativo (`playlist-clear` + `loadfile append` + observación de `path`) sin silencios entre temas para discos en vivo, música clásica y álbumes conceptuales.
-- **Donaciones integradas en la app:** `DonateModal` y endpoint `GET /api/donations` incluidos en los instaladores multiplataforma (Ko-fi, Cafecito, Mercado Pago Alias/CVU y Crypto USDT/BTC).
-- **Tests unitarios:** cobertura de agrupación Multi-Room, ajuste de delay, redirección al líder y disolución limpia (`8/8` tests en verde).
+### Added
+- **Synchronized Multi-Room (Zone Grouping):** 1-click grouping across WASAPI, Sonora Bridge, and network speakers from `ZonePickerPopover`, with independent volume and fine sync adjustment (`-500` to `+500 ms`), automatic control forwarding to the leader, and synchronized clock (`startAtMs` / `serverNowMs`) in `bridge/sonora-bridge.mjs`.
+- **True Gapless playback in `mpv`:** native pre-queuing (`playlist-clear` + `loadfile append` + `path` observation) with zero silence between tracks for live records, classical music, and concept albums.
+- **Built-in in-app donations:** `DonateModal` and `GET /api/donations` endpoint bundled in cross-platform installers (Ko-fi, Cafecito, Mercado Pago Alias/CVU, and Crypto USDT/BTC).
+- **Unit tests:** coverage for Multi-Room grouping, delay adjustment, leader forwarding, and clean disbanding (`8/8` passing tests).
 
-### Mejorado y corregido
-- Limpieza de textos `\$0` literales en 5 vistas de la interfaz (`DirectStreamingPanel`, `OnboardingModal`, `AlbumDetailView`, `SettingsView`, `StreamingView`).
-- Actualización del Roadmap oficial dentro de la app (`GET /api/roadmap`): funciones entregadas movidas a *Recién lanzado* (`shipped`: 10 ítems).
+### Improved and Fixed
+- Removed literal `\$0` strings across 5 UI views (`DirectStreamingPanel`, `OnboardingModal`, `AlbumDetailView`, `SettingsView`, `StreamingView`).
+- Updated the official in-app Roadmap (`GET /api/roadmap`): delivered features moved to *Recently shipped* (`shipped`: 10 items).
 
 ---
 
 ## [v1.2.0] — 2026-12-29
 
-### Agregado
-- **Windows 0-dependencias:** instalador `.exe` y `.zip` portable con `mpv.exe` y `ffmpeg.exe` integrados, más buffer de hardware WASAPI Exclusivo de 75 ms sin underruns.
-- **Navegación y organización:** vista de carpetas reales (`Folder Browsing`), auto-descubrimiento UDP `:4748` (`SONORA_CORE=auto`), Playlists Inteligentes (Smart Playlists) y Perfiles familiares independientes.
-- **Portabilidad y despliegue:** letras offline `.lrc`, Android Auto, **Sonora Appliance** (`install-appliance.sh`) y plantillas Docker para NAS (Synology, QNAP, TrueNAS, Unraid).
-- **Guía visual y videos:** página de onboarding visual y 2 videos 1080p con subtítulos en 5 idiomas (`ES`, `EN`, `PT`, `FR`, `DE`).
+### Added
+- **Zero-dependency Windows build:** `.exe` installer and portable `.zip` with bundled `mpv.exe` and `ffmpeg.exe`, plus a 75 ms WASAPI Exclusive hardware buffer with zero underruns.
+- **Navigation and organization:** real folder view (`Folder Browsing`), UDP `:4748` auto-discovery (`SONORA_CORE=auto`), Smart Playlists, and independent Family Profiles.
+- **Portability and deployment:** offline `.lrc` lyrics, Android Auto, **Sonora Appliance** (`install-appliance.sh`), and Docker templates for NAS (Synology, QNAP, TrueNAS, Unraid).
+- **Visual guide and videos:** visual onboarding page and two 1080p tutorial videos with subtitles in 5 languages (`ES`, `EN`, `PT`, `FR`, `DE`).
 
 ---
 
 ## [v1.1.0] — 2026-12-29
 
-### Agregado
-- Pipeline de **GitHub Actions** multiplataforma: Windows (`.exe`/`.zip`), macOS (`arm64`/`x64` `.dmg`), Linux (`.AppImage`/`.deb`), Android APK y Docker multi-arch (`ghcr.io/fbarberis/sonora:latest`, `amd64`/`arm64`) con `SHA256SUMS.txt`.
+### Added
+- Cross-platform **GitHub Actions** pipeline: Windows (`.exe`/`.zip`), macOS (`arm64`/`x64` `.dmg`), Linux (`.AppImage`/`.deb`), Android APK, and multi-arch Docker (`ghcr.io/fbarberis/sonora:latest`, `amd64`/`arm64`) with `SHA256SUMS.txt`.
 
 ---
 
 ## [v1.0.0] — 2026-12-29
 
-### Agregado
-- **Lanzamiento inicial:** Core local-first SQLite FTS5, grafo cruzado de metadatos (compositores, productores, músicos, sellos, estudios y obras), **Signal Path veraz** con telemetría en vivo desde `mpv`/WASAPI, **Android 14+ Bit-Perfect USB DAC**, letras reactivas a 60 FPS y soporte multilenguaje con traducción única vía LLM.
+### Added
+- **Initial release:** local-first SQLite FTS5 core, cross-referenced metadata graph (composers, producers, musicians, labels, studios, and works), **truthful Signal Path** with live telemetry from `mpv`/WASAPI, **Android 14+ Bit-Perfect USB DAC**, 60 FPS reactive lyrics, and multilingual support with one-time LLM translation.
