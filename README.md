@@ -87,6 +87,7 @@ http://<your-pc-ip>:4747/api/companion/download
 ```bash
 bash bridge/install-rpi.sh ws://<your-pc-ip>:4747/ws/bridge "Living Room RPi DAC" auto
 ```
+For 32-bit / ARMv6 hardware (e.g. Raspberry Pi Zero W v1, no Node 22+), use the zero-dependency Python 3 bridge: `bash bridge/install-rpi-python.sh ws://<your-pc-ip>:4747/ws/bridge "Kitchen RPi Zero" auto`.
 
 ### Windows Portable Bundle
 ```powershell
@@ -97,13 +98,12 @@ bash bridge/install-rpi.sh ws://<your-pc-ip>:4747/ws/bridge "Living Room RPi DAC
 
 ## Roadmap
 
-Upcoming milestones planned for Sonora:
+See the full research-backed roadmap (built from Roon Community, `r/roonlabs`, `r/audiophile`, `r/selfhosted`, ASR, and Head-Fi) in **[ROADMAP.md](./ROADMAP.md)**:
 
-- **Library & Settings Backup / Restore:** one-click export and restore of your Sonora database, playlists, play history, enrichments, and audio/DSP settings.
-- **v2.0 Editorial UI Redesign + Simple / Advanced Toggle:** cleaner editorial layout in Light and Dark modes, plus an ultra-minimal Simple Mode for distraction-free listening.
-- **TV / Screen Display Casting:** fullscreen `/display` view (full-bleed artist photography, album cover, live waveform, and synced lyrics) for Chromecast TVs, tablets, and secondary monitors.
-- **Unified Local + Streaming + Plex Library:** seamless merging of local files, Plex Music libraries, YouTube Music, Spotify, and Music Assistant inside your main catalog.
-- **Dynamic Range (DR14) Analysis:** background Crest Factor / DR14 measurement per album across your lossless collection.
+- **Phase 1 — v2.1 (Trust, Curation & Daily Pain Points):** 1-click Backup/Restore, inline tag/cover editor & `.m3u8`/`.csv` export, DR14 dynamic range analysis, personal notes & links, reactive *Listen Later* + Smart Playlists, native PDF Booklet viewer, offline Fuzzy Search, Sleep Timer, Last.fm/ListenBrainz scrobbling, and listening stats.
+- **Phase 2 — v2.2 (Audiophile DSP & Hardware Freedom):** per-zone DSP profiles, REW FIR convolution (`.wav`) + OPRA/AutoEQ catalog, Party Mode ("Do No Harm") & volume limits, open endpoints (UPnP/DLNA, AirPlay, Squeezelite), direct Android USB Audio, and TV mode + shareable Signal Path card.
+- **Phase 3 — v2.3 (Collectors, Classical & Hi-Res Streaming):** Box Sets & *Versions* tab, Composer → Work → Movements classical browser, native Qobuz/TIDAL library unification, and per-profile streaming accounts.
+- **Phase 4 — v3.0 (ARC Killer & AI Discovery):** offline-first mobile downloads with Opus transcoding & MicroSD support, automatic LAN ↔ Tailscale switching, multi-seed Sonora Radio, and local AI DJ (Ollama / FreeLLMAPI).
 
 ---
 

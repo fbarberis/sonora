@@ -679,16 +679,38 @@ export const PlaylistsView: React.FC = () => {
         <div className="md:col-span-2 bg-card/50 border border-border/50 rounded-2xl p-5">
           {selected ? (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="font-editorial text-2xl font-semibold">{selected.playlist.name}</h2>
-                {selected.tracks.length > 0 && (
-                  <button
-                    onClick={() => playAlbumTracks(selected.tracks.map((t: any) => t.id), 0)}
-                    className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-accent text-white text-xs font-semibold"
+                <div className="flex items-center gap-1.5">
+                  <a
+                    href={
+                      selected.isSmart
+                        ? `/api/smart-playlists/${selected.playlist.id}/export?format=m3u`
+                        : `/api/playlists/${selected.playlist.id}/export?format=m3u`
+                    }
+                    className="px-2.5 py-1.5 rounded-full bg-card border border-border hover:border-accent text-[11px] font-medium"
                   >
-                    <Play className="w-3.5 h-3.5 fill-current" /> Reproducir
-                  </button>
-                )}
+                    .M3U8
+                  </a>
+                  <a
+                    href={
+                      selected.isSmart
+                        ? `/api/smart-playlists/${selected.playlist.id}/export?format=csv`
+                        : `/api/playlists/${selected.playlist.id}/export?format=csv`
+                    }
+                    className="px-2.5 py-1.5 rounded-full bg-card border border-border hover:border-accent text-[11px] font-medium"
+                  >
+                    .CSV
+                  </a>
+                  {selected.tracks.length > 0 && (
+                    <button
+                      onClick={() => playAlbumTracks(selected.tracks.map((t: any) => t.id), 0)}
+                      className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-accent text-white text-xs font-semibold"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" /> Reproducir
+                    </button>
+                  )}
+                </div>
               </div>
               {selected.tracks.length === 0 && selected.isSmart ? (
                 <div className="bg-panel/80 border border-border/60 rounded-xl p-5 text-center space-y-3">
@@ -731,14 +753,40 @@ export const HistoryView: React.FC = () => {
   const { playAlbumTracks } = useSonoraStore();
   const { t } = useI18n();
   const [items, setItems] = useState<any[]>([]);
+  const [stats, setStats] = useState<any>(null);
 
   useEffect(() => {
     apiGet('/api/history').then(setItems).catch(() => {});
+    apiGet('/api/stats/listening').then(setStats).catch(() => {});
   }, []);
 
   return (
     <div className="p-8 space-y-6 max-w-5xl mx-auto">
       <h1 className="font-editorial text-4xl font-semibold">{t('history.title', 'Historial')}</h1>
+      {stats && (
+        <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="bg-card border border-border/50 rounded-2xl p-4">
+            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">Reproducciones</div>
+            <div className="font-editorial text-3xl font-semibold mt-1">{stats.totalPlays}</div>
+          </div>
+          <div className="bg-card border border-border/50 rounded-2xl p-4">
+            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">Horas escuchadas</div>
+            <div className="font-editorial text-3xl font-semibold mt-1">{stats.totalHours} h</div>
+          </div>
+          <div className="bg-card border border-border/50 rounded-2xl p-4">
+            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">Top Artista</div>
+            <div className="text-sm font-semibold mt-2 truncate">{stats.topArtists?.[0]?.name || '—'}</div>
+            <div className="text-[11px] text-secondary">{stats.topArtists?.[0]?.plays || 0} plays</div>
+          </div>
+          <div className="bg-card border border-border/50 rounded-2xl p-4">
+            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">Biblioteca Lossless</div>
+            <div className="text-xs font-mono mt-2 space-y-0.5 text-primary/90">
+              <div>DSD: {stats.formatBreakdown?.dsd || 0} · Hi-Res: {stats.formatBreakdown?.hires || 0}</div>
+              <div>Lossless: {stats.formatBreakdown?.lossless || 0} · Lossy: {stats.formatBreakdown?.lossy || 0}</div>
+            </div>
+          </div>
+        </section>
+      )}
       <div className="space-y-1">
         {items.map((h) => (
           <div

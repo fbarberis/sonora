@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, Minimize2, Mic2, Radio } from 'lucide-react';
-import { apiGet } from '../api';
+import { apiGet, apiPost } from '../api';
 import { formatTime, ZoneState } from '../types';
 import { resolveArtworkUrl } from '../components/Artwork';
 import { WaveformScrubber } from '../components/WaveformScrubber';
 import { DEFAULT_PALETTE, DominantPalette, extractDominantColor } from '../utils/colorExtract';
+import { useSonoraStore } from '../store';
 
 interface LrcLine {
   time: number;
@@ -22,6 +23,7 @@ function parseLrc(lrc: string): LrcLine[] {
 }
 
 export const DisplayView: React.FC = () => {
+  const { lowPowerMode } = useSonoraStore();
   const [zones, setZones] = useState<ZoneState[]>([]);
   const [zoneId, setZoneId] = useState<string>(() => {
     const p = new URLSearchParams(window.location.search);
@@ -92,9 +94,16 @@ export const DisplayView: React.FC = () => {
 
   useEffect(() => {
     let raf = 0;
+    let lastUiUpdate = 0;
+    const minIntervalMs = lowPowerMode ? 66 : 0;
     const playing = Boolean(zone?.isPlaying && !zone?.isPaused);
     const dur = zone?.durationSec || track?.duration_sec || 0;
     const tick = (now: number) => {
+      if (minIntervalMs > 0 && now - lastUiUpdate < minIntervalMs) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      lastUiUpdate = now;
       let pos = anchorPosRef.current;
       if (playing) {
         pos += (now - anchorTsRef.current) / 1000;
@@ -105,7 +114,7 @@ export const DisplayView: React.FC = () => {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [zone?.isPlaying, zone?.isPaused, zone?.durationSec, track?.duration_sec]);
+  }, [zone?.isPlaying, zone?.isPaused, zone?.durationSec, track?.duration_sec, lowPowerMode]);
 
   useEffect(() => {
     if (!coverUrl) {
@@ -176,6 +185,42 @@ export const DisplayView: React.FC = () => {
   const dur = zone?.durationSec || track?.duration_sec || 0;
   const hasLyrics = Boolean(lrcLines.length > 0 || lyrics.plain);
   const qualityBadge = track?.is_dsd ? 'DSD' : track?.is_hires ? 'HI-RES' : track?.is_lossless ? 'LOSSLESS' : null;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!zone) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        apiPost(`/api/zones/${encodeURIComponent(zone.id)}/control`, { action: 'toggle' }).catch(() => {});
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        apiPost(`/api/zones/${encodeURIComponent(zone.id)}/control`, { action: 'next' }).catch(() => {});
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        apiPost(`/api/zones/${encodeURIComponent(zone.id)}/control`, { action: 'prev' }).catch(() => {});
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        apiPost(`/api/zones/${encodeURIComponent(zone.id)}/control`, {
+          action: 'volume',
+          payload: { volume: Math.min(100, (zone.volume ?? 80) + 5) },
+        }).catch(() => {});
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        apiPost(`/api/zones/${encodeURIComponent(zone.id)}/control`, {
+          action: 'volume',
+          payload: { volume: Math.max(0, (zone.volume ?? 80) - 5) },
+        }).catch(() => {});
+      } else if (e.key === 'l' || e.key === 'L') {
+        setShowLyrics((v) => !v);
+      } else if (e.key === 'Escape') {
+        window.history.back();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [zone?.id, zone?.volume]);
 
   return (
     <div

@@ -1,6 +1,6 @@
 import React from 'react';
 import { SignalPathReport } from '../types';
-import { Sparkles, X } from 'lucide-react';
+import { Sparkles, X, Download } from 'lucide-react';
 
 const DOT_COLORS: Record<string, string> = {
   lossless: '#9797F6',
@@ -68,15 +68,85 @@ export const SignalPathPopover: React.FC<{
           })}
         </div>
 
-        <button
-          onClick={() => {
-            onClose();
-            onOpenDsp();
-          }}
-          className="w-full mt-2 py-2.5 min-h-[44px] text-xs font-semibold rounded-xl bg-card hover:bg-elevated border border-border text-primary transition"
-        >
-          Abrir MUSE DSP
-        </button>
+        <div className="grid grid-cols-1 gap-2 mt-2">
+          <button
+            onClick={() => {
+              const canvas = document.createElement('canvas');
+              canvas.width = 960;
+              canvas.height = 540;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return;
+
+              const bg = ctx.createLinearGradient(0, 0, 960, 540);
+              bg.addColorStop(0, '#0f1018');
+              bg.addColorStop(1, '#1a1c2a');
+              ctx.fillStyle = bg;
+              ctx.fillRect(0, 0, 960, 540);
+
+              ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+              ctx.lineWidth = 2;
+              ctx.strokeRect(28, 28, 904, 484);
+
+              ctx.fillStyle = '#9ca3af';
+              ctx.font = '600 18px sans-serif';
+              ctx.fillText('SONORA HI-FI SIGNAL PATH', 64, 78);
+
+              ctx.fillStyle = report.color;
+              ctx.font = '700 42px sans-serif';
+              ctx.fillText(report.label, 64, 130);
+
+              let y = 195;
+              const maxStages = report.stages.slice(0, 5);
+              maxStages.forEach((st, idx) => {
+                const c = DOT_COLORS[st.quality] || '#9797F6';
+                if (idx < maxStages.length - 1) {
+                  ctx.strokeStyle = c;
+                  ctx.globalAlpha = 0.35;
+                  ctx.lineWidth = 3;
+                  ctx.beginPath();
+                  ctx.moveTo(76, y + 10);
+                  ctx.lineTo(76, y + 58);
+                  ctx.stroke();
+                  ctx.globalAlpha = 1;
+                }
+                ctx.fillStyle = c;
+                ctx.beginPath();
+                ctx.arc(76, y, 10, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#f8fafc';
+                ctx.font = '600 22px sans-serif';
+                ctx.fillText(st.title.slice(0, 54), 108, y - 2);
+
+                ctx.fillStyle = '#a1a1aa';
+                ctx.font = '400 16px sans-serif';
+                ctx.fillText(st.subtitle.slice(0, 72), 108, y + 22);
+                y += 64;
+              });
+
+              ctx.fillStyle = '#71717a';
+              ctx.font = '500 14px monospace';
+              ctx.fillText('github.com/fbarberis/sonora · Bit-Perfect Local-First Audio', 64, 492);
+
+              const link = document.createElement('a');
+              link.download = 'sonora-signal-path.png';
+              link.href = canvas.toDataURL('image/png');
+              link.click();
+            }}
+            className="w-full py-2 min-h-[40px] flex items-center justify-center gap-1.5 text-xs font-semibold rounded-xl bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent transition"
+          >
+            <Download className="w-3.5 h-3.5" /> Descargar Tarjeta Hi-Fi (.png)
+          </button>
+          <button
+            onClick={() => {
+              onClose();
+              onOpenDsp();
+            }}
+            className="w-full py-2.5 min-h-[44px] text-xs font-semibold rounded-xl bg-card hover:bg-elevated border border-border text-primary transition"
+          >
+            Abrir MUSE DSP
+          </button>
+        </div>
       </div>
     </div>
   );

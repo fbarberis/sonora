@@ -41,6 +41,10 @@ export interface DspConfig {
   crossfeed: 'off' | 'default' | 'cmoy' | 'jmeier';
   resampling: 'native' | 'max_pcm' | 'power_of_2';
   targetSampleRate: number;
+  resamplerQuality?: 'auto' | 'soxr_high' | 'soxr_balanced' | 'swr';
+  convolutionEnabled?: boolean;
+  convolutionIrPath?: string | null;
+  convolutionDryWet?: number;
 }
 
 export interface SignalStage {

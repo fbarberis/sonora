@@ -1,8 +1,9 @@
+import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { getDb } from '../db/index.js';
+import { getEffectiveHardwareProfile } from '../system/hardwareProfile.js';
 
 const WAVEFORM_POINTS = 200;
-const MAX_CONCURRENCY = 2;
 
 let activeWorkers = 0;
 let queue: number[] = [];
@@ -20,6 +21,10 @@ let onAnalysisCb: ((p: AnalysisProgress) => void) | null = null;
 
 export function setAnalysisProgressListener(cb: (p: AnalysisProgress) => void) {
   onAnalysisCb = cb;
+}
+
+function getMaxConcurrency(): number {
+  return getEffectiveHardwareProfile().analyzerConcurrency;
 }
 
 export function getAnalysisProgress(): AnalysisProgress {
@@ -51,10 +56,11 @@ export function enqueueMissingAnalysis(limit = 100): void {
 }
 
 function drainQueue(): void {
-  if (running && activeWorkers >= MAX_CONCURRENCY) return;
+  const maxConcurrency = getMaxConcurrency();
+  if (running && activeWorkers >= maxConcurrency) return;
   running = true;
 
-  while (activeWorkers < MAX_CONCURRENCY && queue.length > 0) {
+  while (activeWorkers < maxConcurrency && queue.length > 0) {
     const trackId = queue.shift()!;
     activeWorkers++;
     analyzeTrackById(trackId)
@@ -72,82 +78,124 @@ function drainQueue(): void {
   }
 }
 
-export async function analyzeTrackById(trackId: number): Promise<{ lufs: number | null; peakDb: number | null; peaks: number[] }> {
+export async function analyzeTrackById(
+  trackId: number
+): Promise<{ lufs: number | null; peakDb: number | null; dynamicRange: number | null; peaks: number[] }> {
   const db = getDb();
-  const row = db.prepare('SELECT id, file_path, duration_sec FROM tracks WHERE id = ?').get(trackId) as
-    | { id: number; file_path: string; duration_sec: number }
+  const row = db.prepare('SELECT id, album_id, file_path, duration_sec FROM tracks WHERE id = ?').get(trackId) as
+    | { id: number; album_id: number | null; file_path: string; duration_sec: number }
     | undefined;
-  if (!row) return { lufs: null, peakDb: null, peaks: [] };
+  if (!row) return { lufs: null, peakDb: null, dynamicRange: null, peaks: [] };
 
-  const [loudness, peaks] = await Promise.all([
-    computeLoudness(row.file_path),
-    computeWaveformPeaks(row.file_path, WAVEFORM_POINTS),
-  ]);
+  const result = await analyzeAudioSinglePass(row.file_path, row.duration_sec, WAVEFORM_POINTS);
 
-  db.prepare('UPDATE tracks SET lufs = ?, peak_db = ?, waveform_peaks_json = ? WHERE id = ?').run(
-    loudness.lufs,
-    loudness.peakDb,
-    JSON.stringify(peaks),
-    trackId
-  );
+  db.prepare(
+    'UPDATE tracks SET lufs = ?, peak_db = ?, dynamic_range = ?, waveform_peaks_json = ? WHERE id = ?'
+  ).run(result.lufs, result.peakDb, result.dynamicRange, JSON.stringify(result.peaks), trackId);
 
-  return { lufs: loudness.lufs, peakDb: loudness.peakDb, peaks };
+  if (row.album_id && result.dynamicRange !== null) {
+    const avgRow = db
+      .prepare(
+        'SELECT ROUND(AVG(dynamic_range), 1) as avgDr FROM tracks WHERE album_id = ? AND dynamic_range IS NOT NULL'
+      )
+      .get(row.album_id) as { avgDr: number | null } | undefined;
+    if (avgRow && avgRow.avgDr !== null) {
+      db.prepare('UPDATE albums SET dynamic_range = ? WHERE id = ?').run(avgRow.avgDr, row.album_id);
+    }
+  }
+
+  return result;
 }
 
-function computeLoudness(filePath: string): Promise<{ lufs: number | null; peakDb: number | null }> {
+/**
+ * Pure Crest-Factor / DR14-style dynamic range estimate from RMS block samples.
+ * Takes active blocks (> 0.001), averages the loudest 20% in RMS, and compares
+ * against peak dBFS (measured by ebur128 or estimated from max block level).
+ */
+export function computeDynamicRange(samples: number[], peakDb: number | null): number | null {
+  const active = samples.filter((s) => Number.isFinite(s) && s > 0.001);
+  if (active.length < 4) return null;
+  active.sort((a, b) => b - a);
+  const topCount = Math.max(1, Math.floor(active.length * 0.2));
+  let sumSq = 0;
+  for (let i = 0; i < topCount; i++) {
+    sumSq += active[i] * active[i];
+  }
+  const top20Rms = Math.sqrt(sumSq / topCount);
+  if (top20Rms <= 0.0001) return null;
+  const top20RmsDb = 20 * Math.log10(top20Rms);
+  const effectivePeakDb =
+    typeof peakDb === 'number' && Number.isFinite(peakDb)
+      ? peakDb
+      : 20 * Math.log10(Math.max(active[0], 0.0001));
+  const rawDr = effectivePeakDb - top20RmsDb;
+  if (!Number.isFinite(rawDr)) return null;
+  return Number(Math.max(1, Math.min(24, rawDr)).toFixed(1));
+}
+
+function analyzeAudioSinglePass(
+  filePath: string,
+  durationSec: number,
+  numBars: number
+): Promise<{ lufs: number | null; peakDb: number | null; dynamicRange: number | null; peaks: number[] }> {
   return new Promise((resolve) => {
-    const args = ['-hide_banner', '-nostats', '-i', filePath, '-af', 'ebur128=peak=true', '-f', 'null', '-'];
+    const args = [
+      '-hide_banner',
+      '-nostats',
+      '-i',
+      filePath,
+      '-filter_complex',
+      '[0:a]asplit=2[a][b];[a]ebur128=peak=true[nullout];[b]aresample=4000,aformat=channel_layouts=mono[pcmout]',
+      '-map',
+      '[nullout]',
+      '-f',
+      'null',
+      '-',
+      '-map',
+      '[pcmout]',
+      '-f',
+      's16le',
+      'pipe:1',
+    ];
     const proc = spawn('ffmpeg', args, { windowsHide: true });
+    if (proc.pid) {
+      try {
+        os.setPriority(proc.pid, os.constants.priority.PRIORITY_LOW);
+      } catch {
+        // ignore if unsupported by OS/permissions
+      }
+    }
+
+    const timeoutMs = Math.max(45000, Math.min(300000, Math.round((durationSec || 240) * 350)));
     let stderr = '';
+    const samples: number[] = [];
+    let leftover: Buffer | null = null;
+    let bucketSum = 0;
+    let bucketCount = 0;
+    const bucketSize = 1000; // 0.25s buckets at 4kHz
+    let settled = false;
+
+    const finish = (
+      lufs: number | null,
+      peakDb: number | null,
+      dynamicRange: number | null,
+      peaks: number[]
+    ) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ lufs, peakDb, dynamicRange, peaks });
+    };
+
     const timer = setTimeout(() => {
       proc.kill();
-      resolve({ lufs: null, peakDb: null });
-    }, 30000);
+      finish(null, null, null, fallbackPeaks(numBars));
+    }, timeoutMs);
 
     proc.stderr.on('data', (chunk) => {
       stderr += chunk.toString('utf8');
       if (stderr.length > 65536) stderr = stderr.slice(-32768);
     });
-    proc.on('close', () => {
-      clearTimeout(timer);
-      const lufsMatch = stderr.match(/I:\s*(-?\d+(?:\.\d+)?)\s*LUFS/);
-      const peakMatch = stderr.match(/Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/);
-      resolve({
-        lufs: lufsMatch ? Number(lufsMatch[1]) : null,
-        peakDb: peakMatch ? Number(peakMatch[1]) : null,
-      });
-    });
-    proc.on('error', () => {
-      clearTimeout(timer);
-      resolve({ lufs: null, peakDb: null });
-    });
-  });
-}
-
-function computeWaveformPeaks(filePath: string, numBars: number): Promise<number[]> {
-  return new Promise((resolve) => {
-    // Downsample to 4kHz mono 16-bit PCM for ultra-fast peak computation
-    const args = [
-      '-hide_banner',
-      '-loglevel', 'error',
-      '-i', filePath,
-      '-ac', '1',
-      '-ar', '4000',
-      '-f', 's16le',
-      'pipe:1',
-    ];
-    const proc = spawn('ffmpeg', args, { windowsHide: true });
-    const samples: number[] = [];
-    let leftover: Buffer | null = null;
-    const timer = setTimeout(() => {
-      proc.kill();
-      resolve(fallbackPeaks(numBars));
-    }, 30000);
-
-    // Bucket streaming RMS values into chunks to keep memory tiny even for long tracks
-    let bucketSum = 0;
-    let bucketCount = 0;
-    const bucketSize = 1000; // 0.25s buckets at 4kHz
 
     proc.stdout.on('data', (chunk: Buffer) => {
       const buf = leftover ? Buffer.concat([leftover, chunk]) : chunk;
@@ -166,14 +214,20 @@ function computeWaveformPeaks(filePath: string, numBars: number): Promise<number
     });
 
     proc.on('close', () => {
-      clearTimeout(timer);
+      const lufsMatch = stderr.match(/I:\s*(-?\d+(?:\.\d+)?)\s*LUFS/);
+      const peakMatch = stderr.match(/Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/);
+      const lufs = lufsMatch ? Number(lufsMatch[1]) : null;
+      const peakDb = peakMatch ? Number(peakMatch[1]) : null;
+
       if (bucketCount > 0) {
         samples.push(Math.sqrt(bucketSum / bucketCount));
       }
       if (samples.length === 0) {
-        resolve(fallbackPeaks(numBars));
+        finish(lufs, peakDb, null, fallbackPeaks(numBars));
         return;
       }
+
+      const dynamicRange = computeDynamicRange(samples, peakDb);
 
       const out: number[] = [];
       for (let i = 0; i < numBars; i++) {
@@ -187,12 +241,12 @@ function computeWaveformPeaks(filePath: string, numBars: number): Promise<number
       }
 
       const maxVal = Math.max(...out, 0.001);
-      resolve(out.map((v) => Number(Math.max(0.08, Math.min(1, v / maxVal)).toFixed(3))));
+      const peaks = out.map((v) => Number(Math.max(0.08, Math.min(1, v / maxVal)).toFixed(3)));
+      finish(lufs, peakDb, dynamicRange, peaks);
     });
 
     proc.on('error', () => {
-      clearTimeout(timer);
-      resolve(fallbackPeaks(numBars));
+      finish(null, null, null, fallbackPeaks(numBars));
     });
   });
 }

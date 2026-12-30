@@ -40,7 +40,7 @@ export const NowPlayingOverlay: React.FC<{
   zone: ZoneState;
   onClose: () => void;
 }> = ({ zone, onClose }) => {
-  const { zoneControl, setDisplayCastOpen } = useSonoraStore();
+  const { zoneControl, setDisplayCastOpen, lowPowerMode } = useSonoraStore();
   const { t } = useI18n();
   const track = zone.currentTrack;
 
@@ -103,13 +103,21 @@ export const NowPlayingOverlay: React.FC<{
     }
   }, [zone.positionSec, zone.isPlaying, zone.isPaused, track?.id]);
 
-  // 60 FPS interpolated clock + waveform energy follower
+  // 60 FPS interpolated clock + waveform energy follower (~15 FPS in low-power mode)
   useEffect(() => {
     let raf = 0;
+    let lastUiUpdate = 0;
+    const minIntervalMs = lowPowerMode ? 66 : 0;
     const playing = zone.isPlaying && !zone.isPaused;
     const dur = zone.durationSec || track?.duration_sec || 0;
 
     const tick = (now: number) => {
+      if (minIntervalMs > 0 && now - lastUiUpdate < minIntervalMs) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      lastUiUpdate = now;
+
       let pos = anchorPosRef.current;
       if (playing) {
         pos += (now - anchorTsRef.current) / 1000;
@@ -140,7 +148,7 @@ export const NowPlayingOverlay: React.FC<{
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [zone.isPlaying, zone.isPaused, zone.durationSec, track?.duration_sec, peaks]);
+  }, [zone.isPlaying, zone.isPaused, zone.durationSec, track?.duration_sec, peaks, lowPowerMode]);
 
   const fetchLyrics = (refresh = false) => {
     if (!track) return;

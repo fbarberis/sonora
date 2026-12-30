@@ -249,6 +249,17 @@ CREATE TABLE IF NOT EXISTS smart_playlists (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS listen_later (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  profile_id INTEGER NOT NULL DEFAULT 1,
+  album_id INTEGER REFERENCES albums(id) ON DELETE CASCADE,
+  track_id INTEGER REFERENCES tracks(id) ON DELETE CASCADE,
+  note TEXT,
+  added_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_listen_later_profile ON listen_later(profile_id);
+
 -- FTS5 Full-Text Search virtual tables
 CREATE VIRTUAL TABLE IF NOT EXISTS search_tracks USING fts5(
   track_id UNINDEXED,
@@ -310,4 +321,13 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
   { table: 'albums', column: 'review_en', ddl: 'TEXT' },
   { table: 'albums', column: 'review_i18n_json', ddl: "TEXT NOT NULL DEFAULT '{}'" },
   { table: 'artists', column: 'bio_i18n_json', ddl: "TEXT NOT NULL DEFAULT '{}'" },
+  // v2.1 personal notes, links & dynamic range
+  { table: 'albums', column: 'personal_notes', ddl: 'TEXT' },
+  { table: 'albums', column: 'personal_links_json', ddl: "TEXT NOT NULL DEFAULT '[]'" },
+  { table: 'artists', column: 'personal_notes', ddl: 'TEXT' },
+  { table: 'artists', column: 'personal_links_json', ddl: "TEXT NOT NULL DEFAULT '[]'" },
+  { table: 'tracks', column: 'personal_notes', ddl: 'TEXT' },
+  { table: 'tracks', column: 'dynamic_range', ddl: 'REAL' },
+  // v2.2 zone volume limit (party mode / do no harm)
+  { table: 'zones_config', column: 'max_volume', ddl: 'INTEGER NOT NULL DEFAULT 100' },
 ];

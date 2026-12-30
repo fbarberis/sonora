@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Play, Pause, Radio, Heart, Sparkles, ListPlus, ArrowLeft, Users, Info, Edit3, Download, FolderDown } from 'lucide-react';
+import { Play, Pause, Radio, Heart, Sparkles, ListPlus, ArrowLeft, Users, Info, Edit3, Download, FolderDown, Bookmark, FileText, X } from 'lucide-react';
 import { apiGet, apiPatch, apiPost } from '../api';
 import { downloadAlbum } from '../offline/downloadManager';
 import { useSonoraStore } from '../store';
@@ -33,10 +33,16 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
   const [busyEnrich, setBusyEnrich] = useState(false);
   const [busyReview, setBusyReview] = useState(false);
   const [editingAlbum, setEditingAlbum] = useState(false);
-  const [albumForm, setAlbumForm] = useState({ title: '', year: '', label: '', genres: '', review_es: '' });
+  const [albumForm, setAlbumForm] = useState({ title: '', year: '', label: '', genres: '', review_es: '', recording_studio: '', country: '', cover_path: '' });
   const [creditSearch, setCreditSearch] = useState('');
   const [addingCredit, setAddingCredit] = useState(false);
   const [creditForm, setCreditForm] = useState({ person_name: '', role_name: '', role_category: 'Producer' });
+  const [inListenLater, setInListenLater] = useState(false);
+  const [booklets, setBooklets] = useState<Array<{ name: string; relPath: string; size: number; url: string }>>([]);
+  const [activeBookletUrl, setActiveBookletUrl] = useState<string | null>(null);
+  const [personalNotes, setPersonalNotes] = useState('');
+  const [personalLinksText, setPersonalLinksText] = useState('');
+  const [savingNotes, setSavingNotes] = useState(false);
 
   const load = () => {
     apiGet(`/api/albums/${id}`)
@@ -48,9 +54,28 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
           label: d.album.label || '',
           genres: d.album.genres || '',
           review_es: d.album.review_es || '',
+          recording_studio: d.album.recording_studio || '',
+          country: d.album.country || '',
+          cover_path: d.album.cover_path || '',
         });
+        setPersonalNotes(d.album.personal_notes || '');
+        try {
+          const parsedLinks = JSON.parse(d.album.personal_links_json || '[]');
+          setPersonalLinksText(Array.isArray(parsedLinks) ? parsedLinks.join('\n') : '');
+        } catch {
+          setPersonalLinksText('');
+        }
       })
       .catch(() => {});
+    apiGet('/api/listen-later')
+      .then((d) => {
+        const found = Array.isArray(d?.albums) && d.albums.some((a: any) => a.id === id);
+        setInListenLater(found);
+      })
+      .catch(() => {});
+    apiGet(`/api/albums/${id}/booklets`)
+      .then((d) => setBooklets(Array.isArray(d?.booklets) ? d.booklets : []))
+      .catch(() => setBooklets([]));
   };
 
   useEffect(() => {
@@ -124,6 +149,20 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
             <div className="flex-1 min-w-0 w-full space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <FormatBadge label={album.format_summary} isDsd={album.is_dsd} isHires={album.is_hires} />
+                {album.dynamic_range != null && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${
+                      album.dynamic_range >= 10
+                        ? 'bg-lossless/15 text-lossless border-lossless/30'
+                        : album.dynamic_range >= 7
+                        ? 'bg-highq/15 text-highq border-highq/30'
+                        : 'bg-lowq/15 text-lowq border-lowq/30'
+                    }`}
+                    title="Rango Dinámico (DR14 estimado)"
+                  >
+                    DR{Math.round(album.dynamic_range)}
+                  </span>
+                )}
                 {album.year && <span className="text-xs text-secondary">{album.year}</span>}
                 {album.label && (
                   <button
@@ -211,6 +250,31 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
                   <Heart className={`w-4 h-4 ${album.is_favorite ? 'text-lowq fill-lowq' : 'text-secondary hover:text-primary'}`} />
                 </button>
                 <button
+                  onClick={async () => {
+                    const res = await apiPost('/api/listen-later/toggle', { albumId: album.id });
+                    setInListenLater(Boolean(res?.inListenLater));
+                    showToast(res?.inListenLater ? 'Agregado a Escuchar después' : 'Quitado de Escuchar después', 'success');
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-full text-xs transition ${
+                    inListenLater
+                      ? 'bg-accent/15 text-accent border border-accent/40'
+                      : 'bg-transparent hover:bg-white/[0.06] text-secondary hover:text-primary'
+                  }`}
+                  title="Escuchar después (disponible en Smart Playlists)"
+                >
+                  <Bookmark className={`w-3.5 h-3.5 ${inListenLater ? 'fill-current' : ''}`} />
+                  {inListenLater ? 'Guardado' : 'Escuchar después'}
+                </button>
+                {booklets.length > 0 && (
+                  <button
+                    onClick={() => setActiveBookletUrl(booklets[0].url)}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-transparent hover:bg-white/[0.06] text-xs text-accent transition"
+                    title="Abrir librillo / Booklet PDF"
+                  >
+                    <FileText className="w-3.5 h-3.5" /> Booklet PDF
+                  </button>
+                )}
+                <button
                   onClick={handleEnrich}
                   disabled={busyEnrich}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-transparent hover:bg-white/[0.06] text-xs text-secondary hover:text-primary transition"
@@ -285,6 +349,20 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
                 <input value={albumForm.label} onChange={(e) => setAlbumForm({ ...albumForm, label: e.target.value })} className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5" />
               </label>
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="space-y-1">
+                <span className="text-secondary">Estudio de grabación</span>
+                <input value={albumForm.recording_studio} onChange={(e) => setAlbumForm({ ...albumForm, recording_studio: e.target.value })} className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-secondary">País</span>
+                <input value={albumForm.country} onChange={(e) => setAlbumForm({ ...albumForm, country: e.target.value })} className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5" />
+              </label>
+              <label className="space-y-1">
+                <span className="text-secondary">URL / ruta de carátula</span>
+                <input value={albumForm.cover_path} onChange={(e) => setAlbumForm({ ...albumForm, cover_path: e.target.value })} className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5 font-mono" />
+              </label>
+            </div>
             <label className="block space-y-1">
               <span className="text-secondary">{t('album.genresComma', 'Géneros (separados por coma)')}</span>
               <input value={albumForm.genres} onChange={(e) => setAlbumForm({ ...albumForm, genres: e.target.value })} className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5" />
@@ -303,6 +381,9 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
                     label: albumForm.label,
                     genres: albumForm.genres,
                     review_es: albumForm.review_es,
+                    recording_studio: albumForm.recording_studio,
+                    country: albumForm.country,
+                    cover_path: albumForm.cover_path,
                     review_source: 'Manual',
                   });
                   setEditingAlbum(false);
@@ -554,6 +635,52 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
           </div>
         )}
 
+        {/* Personal Notes & Links */}
+        <section className="bg-card/50 border border-border/50 rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-xs uppercase tracking-wider text-secondary font-semibold">
+              Mis notas y enlaces
+            </div>
+            <button
+              disabled={savingNotes}
+              onClick={async () => {
+                setSavingNotes(true);
+                try {
+                  const links = personalLinksText
+                    .split('\n')
+                    .map((l) => l.trim())
+                    .filter(Boolean);
+                  await apiPatch(`/api/albums/${album.id}`, {
+                    personal_notes: personalNotes,
+                    personal_links: links,
+                  });
+                  showToast('Notas guardadas', 'success');
+                  load();
+                } finally {
+                  setSavingNotes(false);
+                }
+              }}
+              className="px-3.5 py-1.5 rounded-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-xs font-semibold transition"
+            >
+              {savingNotes ? 'Guardando...' : 'Guardar notas'}
+            </button>
+          </div>
+          <textarea
+            value={personalNotes}
+            onChange={(e) => setPersonalNotes(e.target.value)}
+            rows={2}
+            placeholder="Escribí tus notas personales, edición del vinilo/CD, sensaciones de escucha..."
+            className="w-full bg-panel border border-border rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-accent"
+          />
+          <textarea
+            value={personalLinksText}
+            onChange={(e) => setPersonalLinksText(e.target.value)}
+            rows={2}
+            placeholder="Enlaces personales (uno por línea, ej: Discogs, Wikipedia, reseña)..."
+            className="w-full bg-panel border border-border rounded-xl px-3 py-2 text-xs font-mono text-primary outline-none focus:border-accent"
+          />
+        </section>
+
         {/* Similar albums */}
         {similar.length > 0 && (
           <section className="space-y-4 pt-4">
@@ -573,6 +700,46 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
           </section>
         )}
       </div>
+
+      {/* PDF Booklet Viewer Modal */}
+      {activeBookletUrl && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex flex-col p-3 sm:p-6 pb-24"
+          onClick={() => setActiveBookletUrl(null)}
+        >
+          <div
+            className="flex-1 bg-panel border border-border rounded-2xl overflow-hidden flex flex-col max-w-6xl w-full mx-auto shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-border/60 bg-card">
+              <div className="flex items-center gap-2 text-xs font-semibold truncate">
+                <FileText className="w-4 h-4 text-accent shrink-0" />
+                <span className="truncate">{album.title} — Booklet</span>
+              </div>
+              <div className="flex items-center gap-2">
+                {booklets.length > 1 && (
+                  <select
+                    value={activeBookletUrl}
+                    onChange={(e) => setActiveBookletUrl(e.target.value)}
+                    className="bg-panel border border-border rounded-lg px-2 py-1 text-xs"
+                  >
+                    {booklets.map((b) => (
+                      <option key={b.url} value={b.url}>{b.name}</option>
+                    ))}
+                  </select>
+                )}
+                <button
+                  onClick={() => setActiveBookletUrl(null)}
+                  className="p-1.5 rounded-lg hover:bg-panel text-secondary hover:text-primary"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <iframe src={activeBookletUrl} className="w-full flex-1 bg-white" title="PDF Booklet" />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

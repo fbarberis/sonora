@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { RefreshCw, FolderPlus, Trash2, Sun, Moon, Wifi, Activity, Sparkles, Tag, ExternalLink, Compass, FolderOpen, Globe2, Loader2, Heart, ArrowUpCircle, Download, Smartphone, CheckCircle2 } from 'lucide-react';
+import { RefreshCw, FolderPlus, Trash2, Sun, Moon, Wifi, Activity, Sparkles, Tag, ExternalLink, Compass, FolderOpen, Globe2, Loader2, Heart, ArrowUpCircle, Download, Smartphone, CheckCircle2, Cpu } from 'lucide-react';
 import { apiDelete, apiGet, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { useI18n } from '../i18n/useI18n';
@@ -8,9 +8,10 @@ import { UpdateModal, UpdateCheckInfo } from '../components/UpdateModal';
 import { showToast } from '../components/ToastHost';
 
 export const SettingsView: React.FC = () => {
-  const { theme, setTheme, scanStatus, analysisStatus, enrichmentStatus, setOnboardingOpen } = useSonoraStore();
+  const { theme, setTheme, lowPowerMode, setLowPowerMode, scanStatus, analysisStatus, enrichmentStatus, setOnboardingOpen } = useSonoraStore();
   const { lang, t, languages, selectLanguage, translateLanguage, deleteLanguage, loadLanguages } = useI18n();
   const [stats, setStats] = useState<any>(null);
+  const [hardwareInfo, setHardwareInfo] = useState<any>(null);
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [urls, setUrls] = useState<Array<{ label: string; url: string }>>([]);
   const [newFolder, setNewFolder] = useState('');
@@ -47,6 +48,7 @@ export const SettingsView: React.FC = () => {
   const load = () => {
     loadLanguages();
     apiGet('/api/library/stats').then(setStats).catch(() => {});
+    apiGet('/api/system/hardware').then(setHardwareInfo).catch(() => {});
     apiGet('/api/ai/providers').then((d) => setAiProviders(d.providers || [])).catch(() => {});
     apiGet('/api/settings')
       .then((d) => {
@@ -662,6 +664,85 @@ export const SettingsView: React.FC = () => {
         )}
       </section>
 
+      {/* Hardware & Performance */}
+      <section className="bg-card border border-border/50 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <Cpu className="w-4 h-4 text-accent" />
+              Hardware y Rendimiento
+            </div>
+            <p className="text-xs text-secondary max-w-2xl leading-relaxed">
+              Ajustá el uso de CPU, resampling y animaciones para que Sonora corra fluido tanto en una PC potente como en una Raspberry Pi o NAS modesto.
+            </p>
+          </div>
+          {hardwareInfo?.profile && (
+            <span className="text-[11px] px-2.5 py-1 rounded-full bg-panel border border-border font-mono shrink-0">
+              Recomendado: {hardwareInfo.profile.recommendedProfile}
+            </span>
+          )}
+        </div>
+
+        {hardwareInfo && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div className="bg-panel rounded-lg p-2.5 border border-border/40 col-span-2 sm:col-span-2">
+              <div className="text-secondary text-[10px]">CPU ({hardwareInfo.arch})</div>
+              <div className="font-semibold truncate" title={hardwareInfo.cpuModel}>
+                {hardwareInfo.cpuModel} · {hardwareInfo.cpuCount} cores
+              </div>
+            </div>
+            <div className="bg-panel rounded-lg p-2.5 border border-border/40">
+              <div className="text-secondary text-[10px]">RAM libre / total</div>
+              <div className="font-semibold font-mono">
+                {(hardwareInfo.freeRamMb / 1024).toFixed(1)} / {(hardwareInfo.totalRamMb / 1024).toFixed(1)} GB
+              </div>
+            </div>
+            <div className="bg-panel rounded-lg p-2.5 border border-border/40">
+              <div className="text-secondary text-[10px]">Binarios</div>
+              <div className="font-semibold font-mono flex flex-wrap gap-1.5 mt-0.5 text-[10px]">
+                <span className={hardwareInfo.binaries?.mpv?.available ? 'text-highq' : 'text-lowq'}>mpv</span>
+                <span className={hardwareInfo.binaries?.ffmpeg?.available ? 'text-highq' : 'text-lowq'}>ffmpeg</span>
+                <span className={hardwareInfo.binaries?.ytdlp?.available ? 'text-highq' : 'text-lowq'}>yt-dlp</span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <label className="space-y-1 text-xs">
+            <span className="text-secondary font-medium">Perfil del servidor (Core)</span>
+            <select
+              value={settings.hardware_profile || 'auto'}
+              onChange={async (e) => {
+                await saveSettings({ hardware_profile: e.target.value });
+                apiGet('/api/system/hardware').then(setHardwareInfo).catch(() => {});
+              }}
+              className="w-full bg-panel border border-border rounded-lg px-3 py-2 text-xs text-primary"
+            >
+              <option value="auto">Automático (según CPU/RAM)</option>
+              <option value="low_power">Ligero (RPi 4 / NAS ARM / 2–4 GB RAM)</option>
+              <option value="balanced">Equilibrado (RPi 5 / N100 / PC sin GPU)</option>
+              <option value="high">Alto rendimiento (PC / Mac / Workstation)</option>
+            </select>
+          </label>
+
+          <label className="flex items-start gap-3 cursor-pointer select-none bg-panel/60 border border-border/50 rounded-xl p-3">
+            <input
+              type="checkbox"
+              checked={lowPowerMode}
+              onChange={(e) => setLowPowerMode(e.target.checked)}
+              className="mt-0.5 accent-accent w-4 h-4 shrink-0"
+            />
+            <div className="space-y-0.5">
+              <div className="text-xs font-semibold">Modo bajo consumo en la interfaz</div>
+              <div className="text-[11px] text-secondary">
+                Reduce animaciones, desactiva blur y limita letras/waveform a ~15 FPS.
+              </div>
+            </div>
+          </label>
+        </div>
+      </section>
+
       {/* Music Assistant Integration (Optional / Homelab) */}
       <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -849,6 +930,260 @@ export const SettingsView: React.FC = () => {
             </>
           );
         })()}
+      </section>
+
+      {/* Backup & Restore (v2.1) */}
+      <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-3">
+        <div className="flex items-center gap-2 text-sm font-semibold">
+          <Download className="w-4 h-4 text-accent" /> Backup y Restauración (1-clic)
+        </div>
+        <div className="text-xs text-secondary">
+          Exportá tu configuración, perfiles, playlists, smart playlists, presets DSP, Listen Later y notas personales en JSON, o descargá una copia directa de <code>sonora.db</code>.
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <a
+            href="/api/backup/export"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold transition"
+          >
+            <Download className="w-3.5 h-3.5" /> Exportar Backup (.json)
+          </a>
+          <a
+            href="/api/backup/db"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-panel border border-border hover:border-accent text-xs font-semibold transition"
+          >
+            Descargar sonora.db
+          </a>
+          <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-panel border border-border hover:border-accent text-xs font-semibold cursor-pointer transition">
+            Restaurar JSON
+            <input
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                try {
+                  const text = await file.text();
+                  const parsed = JSON.parse(text);
+                  const res = await apiPost('/api/backup/import', parsed);
+                  showToast(`Backup restaurado (${res?.restored?.playlists ?? 0} playlists, ${res?.restored?.notes ?? 0} notas)`, 'success');
+                } catch {
+                  showToast('No se pudo importar el archivo JSON de backup', 'error');
+                } finally {
+                  e.target.value = '';
+                }
+              }}
+            />
+          </label>
+        </div>
+      </section>
+
+      {/* Scrobbling: ListenBrainz & Last.fm (v2.1) */}
+      <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-4">
+        <div className="flex items-center gap-2 text-sm font-semibold">
+          <Activity className="w-4 h-4 text-accent" /> Scrobbling (ListenBrainz &amp; Last.fm)
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div className="bg-panel border border-border/50 rounded-xl p-4 space-y-2.5">
+            <label className="flex items-center justify-between font-semibold">
+              <span>ListenBrainz</span>
+              <input
+                type="checkbox"
+                checked={settings.listenbrainz_enabled === 'true'}
+                onChange={async (e) => {
+                  const val = e.target.checked ? 'true' : 'false';
+                  setSettings({ ...settings, listenbrainz_enabled: val });
+                  await apiPost('/api/settings', { listenbrainz_enabled: val });
+                }}
+                className="accent-accent"
+              />
+            </label>
+            <input
+              value={settings.listenbrainz_token || ''}
+              onChange={(e) => setSettings({ ...settings, listenbrainz_token: e.target.value })}
+              placeholder="User Token de ListenBrainz"
+              className="w-full bg-card border border-border rounded-lg px-3 py-1.5 font-mono"
+            />
+            <div className="flex gap-2">
+              <button
+                onClick={async () => {
+                  await apiPost('/api/settings', { listenbrainz_token: settings.listenbrainz_token || '' });
+                  const res = await apiPost('/api/scrobble/test', { provider: 'listenbrainz', token: settings.listenbrainz_token || '' });
+                  showToast(res?.ok ? `ListenBrainz OK (${res.user || 'válido'})` : `Error: ${res?.error}`, res?.ok ? 'success' : 'error');
+                }}
+                className="px-3 py-1.5 rounded-full bg-accent text-white font-semibold"
+              >
+                Guardar y probar
+              </button>
+            </div>
+          </div>
+          <div className="bg-panel border border-border/50 rounded-xl p-4 space-y-2.5">
+            <label className="flex items-center justify-between font-semibold">
+              <span>Last.fm</span>
+              <input
+                type="checkbox"
+                checked={settings.lastfm_enabled === 'true'}
+                onChange={async (e) => {
+                  const val = e.target.checked ? 'true' : 'false';
+                  setSettings({ ...settings, lastfm_enabled: val });
+                  await apiPost('/api/settings', { lastfm_enabled: val });
+                }}
+                className="accent-accent"
+              />
+            </label>
+            <input
+              value={settings.lastfm_api_key || ''}
+              onChange={(e) => setSettings({ ...settings, lastfm_api_key: e.target.value })}
+              placeholder="API Key"
+              className="w-full bg-card border border-border rounded-lg px-3 py-1.5 font-mono"
+            />
+            <input
+              value={settings.lastfm_api_secret || ''}
+              onChange={(e) => setSettings({ ...settings, lastfm_api_secret: e.target.value })}
+              placeholder="API Secret"
+              className="w-full bg-card border border-border rounded-lg px-3 py-1.5 font-mono"
+            />
+            <input
+              value={settings.lastfm_session_key || ''}
+              onChange={(e) => setSettings({ ...settings, lastfm_session_key: e.target.value })}
+              placeholder="Session Key"
+              className="w-full bg-card border border-border rounded-lg px-3 py-1.5 font-mono"
+            />
+            <button
+              onClick={async () => {
+                await apiPost('/api/settings', {
+                  lastfm_api_key: settings.lastfm_api_key || '',
+                  lastfm_api_secret: settings.lastfm_api_secret || '',
+                  lastfm_session_key: settings.lastfm_session_key || '',
+                });
+                const res = await apiPost('/api/scrobble/test', { provider: 'lastfm' });
+                showToast(res?.ok ? res.message : res?.error, res?.ok ? 'success' : 'error');
+              }}
+              className="px-3 py-1.5 rounded-full bg-accent text-white font-semibold"
+            >
+              Guardar y validar
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Party Mode ("Do No Harm"), Volume Limits & Manual DLNA (v2.2) */}
+      <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-semibold">Modo Fiesta (&ldquo;Do No Harm&rdquo;) &amp; Límite de Volumen</div>
+            <div className="text-xs text-secondary mt-0.5">
+              Bloquea edición de tags, DSP, backups y eliminación de carpetas. Ideal para invitados o familia.
+            </div>
+          </div>
+          <button
+            onClick={async () => {
+              const isOn = settings.party_mode_enabled === 'true';
+              let pin = '';
+              if (isOn) {
+                pin = window.prompt('Si configuraste PIN, ingresalo para desactivar Modo Fiesta:') || '';
+              }
+              try {
+                const res = await apiPost('/api/party-mode', {
+                  enabled: !isOn,
+                  pin,
+                  maxVolume: Number(settings.party_mode_max_volume || 75),
+                });
+                setSettings({
+                  ...settings,
+                  party_mode_enabled: res.enabled ? 'true' : 'false',
+                  party_mode_max_volume: String(res.maxVolume),
+                });
+                showToast(res.enabled ? 'Modo Fiesta activado' : 'Modo Fiesta desactivado', 'success');
+              } catch (err: any) {
+                showToast(err?.message || 'PIN incorrecto', 'error');
+              }
+            }}
+            className={`px-4 py-2 rounded-full text-xs font-semibold transition ${
+              settings.party_mode_enabled === 'true'
+                ? 'bg-accent text-white'
+                : 'bg-panel border border-border text-primary hover:border-accent'
+            }`}
+          >
+            {settings.party_mode_enabled === 'true' ? 'MODO FIESTA ACTIVO' : 'Activar Modo Fiesta'}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          <div className="bg-panel border border-border/50 rounded-xl p-3.5 space-y-1.5">
+            <div className="flex justify-between">
+              <span className="text-secondary">Tope global de volumen (Modo Fiesta)</span>
+              <span className="font-mono text-accent">{settings.party_mode_max_volume || 75}%</span>
+            </div>
+            <input
+              type="range"
+              min={15}
+              max={100}
+              step={5}
+              value={Number(settings.party_mode_max_volume || 75)}
+              onChange={async (e) => {
+                const val = Number(e.target.value);
+                setSettings({ ...settings, party_mode_max_volume: String(val) });
+                await apiPost('/api/party-mode', { maxVolume: val });
+              }}
+              className="w-full accent-accent"
+            />
+          </div>
+          <div className="bg-panel border border-border/50 rounded-xl p-3.5 flex items-center gap-2">
+            <input
+              type="password"
+              placeholder="PIN opcional (4 dígitos)"
+              value={settings._draftPartyPin || ''}
+              onChange={(e) => setSettings({ ...settings, _draftPartyPin: e.target.value })}
+              className="flex-1 bg-card border border-border rounded-lg px-2.5 py-1.5 font-mono"
+            />
+            <button
+              onClick={async () => {
+                await apiPost('/api/party-mode', { newPin: settings._draftPartyPin || '' });
+                setSettings({ ...settings, _draftPartyPin: '' });
+                showToast('PIN actualizado', 'success');
+              }}
+              className="px-3 py-1.5 rounded-full bg-card border border-border hover:border-accent font-semibold"
+            >
+              Guardar PIN
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-panel border border-border/50 rounded-xl p-3.5 space-y-2 text-xs">
+          <div className="font-semibold">Agregar endpoint UPnP / DLNA manual (WiiM, Eversolo, Sonos, KEF)</div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              placeholder="Nombre (ej: WiiM Pro Living)"
+              value={settings._dlnaName || ''}
+              onChange={(e) => setSettings({ ...settings, _dlnaName: e.target.value })}
+              className="bg-card border border-border rounded-lg px-2.5 py-1.5 flex-1 min-w-[150px]"
+            />
+            <input
+              placeholder="http://192.168.1.50:49152/description.xml"
+              value={settings._dlnaUrl || ''}
+              onChange={(e) => setSettings({ ...settings, _dlnaUrl: e.target.value })}
+              className="bg-card border border-border rounded-lg px-2.5 py-1.5 flex-[2] min-w-[220px] font-mono"
+            />
+            <button
+              onClick={async () => {
+                try {
+                  await apiPost('/api/zones/register-dlna', {
+                    name: settings._dlnaName || '',
+                    location: settings._dlnaUrl || '',
+                  });
+                  setSettings({ ...settings, _dlnaName: '', _dlnaUrl: '' });
+                  showToast('Endpoint UPnP/DLNA registrado', 'success');
+                } catch {
+                  showToast('Ingresá un nombre y una URL http(s) válida', 'error');
+                }
+              }}
+              className="px-3.5 py-1.5 rounded-full bg-accent text-white font-semibold"
+            >
+              Agregar
+            </button>
+          </div>
+        </div>
       </section>
 
       {/* LAN & Tailscale Remote URLs */}

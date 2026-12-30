@@ -12,6 +12,7 @@ export interface LanguageEntry {
 
 interface SonoraStore {
   theme: ThemeMode;
+  lowPowerMode: boolean;
   viewMode: 'simple' | 'advanced';
   uiLang: string;
   userPickedZone: boolean;
@@ -35,6 +36,7 @@ interface SonoraStore {
   trackDetailId: number | null;
   onboardingOpen: boolean;
   setTheme: (theme: ThemeMode) => void;
+  setLowPowerMode: (enabled: boolean) => void;
   setViewMode: (mode: 'simple' | 'advanced', persist?: boolean) => void;
   loadLanguages: () => Promise<void>;
   loadLanguage: (lang?: string) => Promise<void>;
@@ -90,8 +92,22 @@ function writeCachedI18n(lang: string, strings: Record<string, string>): void {
   }
 }
 
+function readInitialLowPowerMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  const saved = localStorage.getItem('sonora-low-power');
+  const enabled =
+    saved === 'true'
+      ? true
+      : saved === 'false'
+      ? false
+      : Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  document.documentElement.setAttribute('data-low-power', enabled ? 'true' : 'false');
+  return enabled;
+}
+
 export const useSonoraStore = create<SonoraStore>((set, get) => ({
   theme: (localStorage.getItem('sonora-theme') as ThemeMode) || 'dark',
+  lowPowerMode: readInitialLowPowerMode(),
   viewMode: (localStorage.getItem('sonora-view-mode') as 'simple' | 'advanced') || 'advanced',
   uiLang: localStorage.getItem('sonora-lang') || 'es',
   userPickedZone: false,
@@ -119,6 +135,12 @@ export const useSonoraStore = create<SonoraStore>((set, get) => ({
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('sonora-theme', theme);
     set({ theme });
+  },
+
+  setLowPowerMode: (enabled) => {
+    document.documentElement.setAttribute('data-low-power', enabled ? 'true' : 'false');
+    localStorage.setItem('sonora-low-power', enabled ? 'true' : 'false');
+    set({ lowPowerMode: enabled });
   },
 
   setViewMode: (mode, persist = true) => {

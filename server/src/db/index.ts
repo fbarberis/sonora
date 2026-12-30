@@ -98,6 +98,17 @@ export function initDb(dbPath: string = DB_PATH): DbHandle {
     desktop_close_behavior: 'minimize_tray',
     ui_view_mode: 'advanced',
     check_updates: 'true',
+    hardware_profile: 'auto',
+    ollama_timeout_ms: '180000',
+    lastfm_api_key: '',
+    lastfm_api_secret: '',
+    lastfm_session_key: '',
+    lastfm_enabled: 'false',
+    listenbrainz_token: '',
+    listenbrainz_enabled: 'false',
+    party_mode_enabled: 'false',
+    party_mode_pin_hash: '',
+    party_mode_max_volume: '75',
   };
   const insertSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
   for (const [k, v] of Object.entries(defaults)) {

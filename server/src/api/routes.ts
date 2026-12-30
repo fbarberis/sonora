@@ -1,13 +1,18 @@
 import { FastifyInstance } from 'fastify';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
-import { getDb, getSetting, setSetting, rebuildFtsIndex, ARTWORK_DIR } from '../db/index.js';
+import { getDb, getSetting, setSetting, rebuildFtsIndex, ARTWORK_DIR, DATA_DIR, DB_PATH } from '../db/index.js';
 import { runLibraryScan, getScanProgress } from '../library/scanner.js';
 import { getAnalysisProgress, enqueueMissingAnalysis, enqueueTrackAnalysis } from '../library/analyzer.js';
+import { fuzzyMatchScore } from '../library/fuzzySearch.js';
+import { formatPlaylistCsv, formatPlaylistM3u8 } from '../library/exportFormat.js';
+import { validateListenBrainzToken } from '../integrations/scrobbler.js';
 import { BUILTIN_AUTOEQ_PRESETS, parseAutoEqTxt } from '../audio/autoeqPresets.js';
-import { buildLavfiFilterChain, computeFrequencyResponse } from '../audio/dspEngine.js';
+import { buildLavfiFilterChain, buildResampleFilter, computeFrequencyResponse } from '../audio/dspEngine.js';
+import { getEffectiveHardwareProfile, getHardwareDiagnostics } from '../system/hardwareProfile.js';
 import { ZoneManager } from '../zones/zoneManager.js';
 import { enrichAlbum, enrichArtist, fetchTrackLyrics, cleanSpamCredits } from '../metadata/enricher.js';
 import { emitMetadataUpdated } from '../metadata/metadataEvents.js';
@@ -210,7 +215,10 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     return db.prepare('SELECT * FROM watched_folders ORDER BY id').all();
   });
 
-  app.delete('/api/library/folders/:id', async (req) => {
+  app.delete('/api/library/folders/:id', async (req, reply) => {
+    if (getSetting('party_mode_enabled', 'false') === 'true') {
+      return reply.code(403).send({ error: 'Modo Fiesta activo: edición bloqueada.' });
+    }
     const { id } = req.params as { id: string };
     const db = getDb();
     db.prepare('DELETE FROM watched_folders WHERE id = ?').run(Number(id));
@@ -233,6 +241,13 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     if (q.lossless === '1') where.push('a.is_lossless = 1');
     if (q.favorite === '1') where.push('a.is_favorite = 1');
     if (q.unplayed === '1') where.push('a.play_count = 0');
+    if (q.minDr) {
+      const minDr = parseFloat(q.minDr);
+      if (Number.isFinite(minDr) && minDr > 0) {
+        where.push('a.dynamic_range IS NOT NULL AND a.dynamic_range >= ?');
+        params.push(minDr);
+      }
+    }
     if (q.decade) {
       const start = parseInt(q.decade, 10);
       if (start >= 1900 && start <= 2030) {
@@ -422,13 +437,29 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   });
 
   app.patch('/api/albums/:id', async (req, reply) => {
+    if (getSetting('party_mode_enabled', 'false') === 'true') {
+      return reply.code(403).send({ error: 'Modo Fiesta activo: edición bloqueada.' });
+    }
     const albumId = Number((req.params as any).id);
     const body = (req.body as Record<string, any>) || {};
     const db = getDb();
     const existing = db.prepare('SELECT id FROM albums WHERE id = ?').get(albumId);
     if (!existing) return reply.code(404).send({ error: 'Album not found' });
 
-    const allowed = ['title', 'album_artist', 'year', 'label', 'catalog_number', 'review_es', 'review_source', 'release_type'];
+    const allowed = [
+      'title',
+      'album_artist',
+      'year',
+      'label',
+      'catalog_number',
+      'review_es',
+      'review_source',
+      'release_type',
+      'cover_path',
+      'recording_studio',
+      'country',
+      'personal_notes',
+    ];
     const sets: string[] = [];
     const params: any[] = [];
     for (const key of allowed) {
@@ -436,6 +467,10 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
         sets.push(`${key} = ?`);
         params.push(body[key] === '' ? null : body[key]);
       }
+    }
+    if (Array.isArray(body.personal_links)) {
+      sets.push('personal_links_json = ?');
+      params.push(JSON.stringify(body.personal_links));
     }
     if (Array.isArray(body.moods)) {
       sets.push('moods_json = ?');
@@ -576,13 +611,16 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   });
 
   app.patch('/api/artists/:id', async (req, reply) => {
+    if (getSetting('party_mode_enabled', 'false') === 'true') {
+      return reply.code(403).send({ error: 'Modo Fiesta activo: edición bloqueada.' });
+    }
     const artistId = Number((req.params as any).id);
     const body = (req.body as Record<string, any>) || {};
     const db = getDb();
     const existing = db.prepare('SELECT id FROM artists WHERE id = ?').get(artistId);
     if (!existing) return reply.code(404).send({ error: 'Artist not found' });
 
-    const allowed = ['name', 'bio_es', 'bio_en', 'country', 'born_or_formed'];
+    const allowed = ['name', 'bio_es', 'bio_en', 'country', 'born_or_formed', 'personal_notes'];
     const sets: string[] = [];
     const params: any[] = [];
     for (const key of allowed) {
@@ -590,6 +628,10 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
         sets.push(`${key} = ?`);
         params.push(body[key] === '' ? null : body[key]);
       }
+    }
+    if (Array.isArray(body.personal_links)) {
+      sets.push('personal_links_json = ?');
+      params.push(JSON.stringify(body.personal_links));
     }
     if (sets.length > 0) {
       db.prepare(`UPDATE artists SET ${sets.join(', ')} WHERE id = ?`).run(...params, artistId);
@@ -899,13 +941,16 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   });
 
   app.patch('/api/tracks/:id', async (req, reply) => {
+    if (getSetting('party_mode_enabled', 'false') === 'true') {
+      return reply.code(403).send({ error: 'Modo Fiesta activo: edición bloqueada.' });
+    }
     const trackId = Number((req.params as any).id);
     const body = (req.body as Record<string, any>) || {};
     const db = getDb();
     const existing = db.prepare('SELECT id FROM tracks WHERE id = ?').get(trackId);
     if (!existing) return reply.code(404).send({ error: 'Track not found' });
 
-    const allowed = ['title', 'artist_name', 'notes_es', 'bpm', 'musical_key'];
+    const allowed = ['title', 'artist_name', 'notes_es', 'bpm', 'musical_key', 'personal_notes'];
     const sets: string[] = [];
     const params: any[] = [];
     for (const key of allowed) {
@@ -1120,26 +1165,26 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
 
     const db = getDb();
     try {
-      const albums = db
+      let albums = db
         .prepare(
           `SELECT a.* FROM search_albums sa JOIN albums a ON a.id = sa.album_id
            WHERE search_albums MATCH ? LIMIT 12`
         )
-        .all(ftsQuery);
-      const artists = db
+        .all(ftsQuery) as any[];
+      let artists = db
         .prepare(
           `SELECT ar.* FROM search_artists sa JOIN artists ar ON ar.id = sa.artist_id
            WHERE search_artists MATCH ? LIMIT 10`
         )
-        .all(ftsQuery);
-      const tracks = db
+        .all(ftsQuery) as any[];
+      let tracks = db
         .prepare(
           `SELECT t.*, a.title as album_title, a.cover_path, a.format_summary
            FROM search_tracks st JOIN tracks t ON t.id = st.track_id
            LEFT JOIN albums a ON a.id = t.album_id
            WHERE search_tracks MATCH ? LIMIT 20`
         )
-        .all(ftsQuery);
+        .all(ftsQuery) as any[];
       const credits = db
         .prepare(
           `SELECT person_name, role_category, COUNT(DISTINCT album_id) as album_count
@@ -1156,9 +1201,98 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
         )
         .all(`%${safe}%`);
 
-      return { albums, artists, tracks, credits, labels };
+      let fuzzyUsed = false;
+      if (safe.length >= 2 && (albums.length < 3 || artists.length < 3 || tracks.length < 3)) {
+        const threshold = safe.length <= 3 ? 0.65 : 0.52;
+        if (albums.length < 3) {
+          const existingIds = new Set(albums.map((r) => r.id));
+          const allAlbums = db.prepare('SELECT id, title, album_artist FROM albums LIMIT 1500').all() as any[];
+          const scored = allAlbums
+            .filter((r) => !existingIds.has(r.id))
+            .map((r) => ({
+              id: r.id,
+              score: Math.max(
+                fuzzyMatchScore(safe, r.title || ''),
+                fuzzyMatchScore(safe, r.album_artist || '') * 0.92
+              ),
+            }))
+            .filter((r) => r.score >= threshold)
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 12 - albums.length);
+          if (scored.length > 0) {
+            fuzzyUsed = true;
+            const ids = scored.map((s) => s.id);
+            const rows = db
+              .prepare(`SELECT * FROM albums WHERE id IN (${ids.map(() => '?').join(',')})`)
+              .all(...ids) as any[];
+            const byId = new Map(rows.map((r) => [r.id, r]));
+            for (const s of scored) {
+              const row = byId.get(s.id);
+              if (row) albums.push(row);
+            }
+          }
+        }
+        if (artists.length < 3) {
+          const existingIds = new Set(artists.map((r) => r.id));
+          const allArtists = db.prepare('SELECT id, name FROM artists LIMIT 1500').all() as any[];
+          const scored = allArtists
+            .filter((r) => !existingIds.has(r.id))
+            .map((r) => ({ id: r.id, score: fuzzyMatchScore(safe, r.name || '') }))
+            .filter((r) => r.score >= threshold)
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 10 - artists.length);
+          if (scored.length > 0) {
+            fuzzyUsed = true;
+            const ids = scored.map((s) => s.id);
+            const rows = db
+              .prepare(`SELECT * FROM artists WHERE id IN (${ids.map(() => '?').join(',')})`)
+              .all(...ids) as any[];
+            const byId = new Map(rows.map((r) => [r.id, r]));
+            for (const s of scored) {
+              const row = byId.get(s.id);
+              if (row) artists.push(row);
+            }
+          }
+        }
+        if (tracks.length < 3) {
+          const existingIds = new Set(tracks.map((r) => r.id));
+          const allTracks = db
+            .prepare('SELECT id, title, artist_name FROM tracks LIMIT 2500')
+            .all() as any[];
+          const scored = allTracks
+            .filter((r) => !existingIds.has(r.id))
+            .map((r) => ({
+              id: r.id,
+              score: Math.max(
+                fuzzyMatchScore(safe, r.title || ''),
+                fuzzyMatchScore(safe, r.artist_name || '') * 0.9
+              ),
+            }))
+            .filter((r) => r.score >= threshold)
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 20 - tracks.length);
+          if (scored.length > 0) {
+            fuzzyUsed = true;
+            const ids = scored.map((s) => s.id);
+            const rows = db
+              .prepare(
+                `SELECT t.*, a.title as album_title, a.cover_path, a.format_summary
+                 FROM tracks t LEFT JOIN albums a ON a.id = t.album_id
+                 WHERE t.id IN (${ids.map(() => '?').join(',')})`
+              )
+              .all(...ids) as any[];
+            const byId = new Map(rows.map((r) => [r.id, r]));
+            for (const s of scored) {
+              const row = byId.get(s.id);
+              if (row) tracks.push(row);
+            }
+          }
+        }
+      }
+
+      return { albums, artists, tracks, credits, labels, fuzzyUsed };
     } catch {
-      return { albums: [], artists: [], tracks: [], credits: [], labels: [] };
+      return { albums: [], artists: [], tracks: [], credits: [], labels: [], fuzzyUsed: false };
     }
   });
 
@@ -1328,6 +1462,167 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     return { points: computeFrequencyResponse(bands || [], sampleRate || 48000, 128) };
   });
 
+  // ---- v2.2: FIR Convolution (REW .wav) & Named DSP Profiles ----
+  const IR_DIR = path.join(DATA_DIR, 'ir');
+
+  app.get('/api/dsp/convolution', async () => {
+    fs.mkdirSync(IR_DIR, { recursive: true });
+    const items: Array<{ name: string; path: string; size: number }> = [];
+    for (const entry of fs.readdirSync(IR_DIR, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.wav')) continue;
+      const full = path.join(IR_DIR, entry.name);
+      let size = 0;
+      try {
+        size = fs.statSync(full).size;
+      } catch {
+        size = 0;
+      }
+      items.push({ name: entry.name, path: full, size });
+    }
+    return { items };
+  });
+
+  app.post('/api/dsp/convolution/upload', async (req, reply) => {
+    if (getSetting('party_mode_enabled', 'false') === 'true') {
+      return reply.code(403).send({ error: 'Modo Fiesta activo: edición bloqueada.' });
+    }
+    const body = (req.body as { filename?: string; base64?: string }) || {};
+    const rawName = String(body.filename || '').trim();
+    if (!rawName.toLowerCase().endsWith('.wav')) {
+      return reply.code(400).send({ error: 'Solo se aceptan archivos .wav de respuesta al impulso (REW).' });
+    }
+    const b64 = String(body.base64 || '').replace(/^data:[^;]+;base64,/, '');
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length < 44 || buf.length > 15 * 1024 * 1024) {
+      return reply.code(400).send({ error: 'Tamaño de archivo .wav inválido (máx. 15 MB).' });
+    }
+    const riff = buf.subarray(0, 4).toString('ascii');
+    const wave = buf.subarray(8, 12).toString('ascii');
+    if (riff !== 'RIFF' || wave !== 'WAVE') {
+      return reply.code(400).send({ error: 'El archivo no tiene un encabezado RIFF/WAVE válido.' });
+    }
+    const safeName =
+      path.basename(rawName, path.extname(rawName)).replace(/[^a-zA-Z0-9._-]+/g, '_').slice(0, 64) + '.wav';
+    fs.mkdirSync(IR_DIR, { recursive: true });
+    const target = path.join(IR_DIR, safeName);
+    fs.writeFileSync(target, buf);
+    return { ok: true, name: safeName, path: target, size: buf.length };
+  });
+
+  app.delete('/api/dsp/convolution/:name', async (req, reply) => {
+    if (getSetting('party_mode_enabled', 'false') === 'true') {
+      return reply.code(403).send({ error: 'Modo Fiesta activo: edición bloqueada.' });
+    }
+    const safeName = path.basename(decodeURIComponent((req.params as any).name || ''));
+    if (!safeName.toLowerCase().endsWith('.wav')) return reply.code(400).send({ error: 'Nombre inválido' });
+    const target = path.join(IR_DIR, safeName);
+    if (fs.existsSync(target)) fs.unlinkSync(target);
+    return { ok: true };
+  });
+
+  app.get('/api/dsp/profiles', async () => {
+    const db = getDb();
+    const rows = db.prepare('SELECT id, name, config_json, created_at FROM dsp_presets ORDER BY name ASC').all() as any[];
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        config: JSON.parse(r.config_json || '{}'),
+        created_at: r.created_at,
+      })),
+    };
+  });
+
+  app.post('/api/dsp/profiles', async (req, reply) => {
+    if (getSetting('party_mode_enabled', 'false') === 'true') {
+      return reply.code(403).send({ error: 'Modo Fiesta activo: edición bloqueada.' });
+    }
+    const body = (req.body as { name?: string; config?: any }) || {};
+    const name = String(body.name || '').trim().slice(0, 64);
+    if (!name || !body.config) return reply.code(400).send({ error: 'name y config requeridos' });
+    const db = getDb();
+    db.prepare('INSERT OR REPLACE INTO dsp_presets (name, config_json) VALUES (?, ?)').run(
+      name,
+      JSON.stringify(body.config)
+    );
+    const row = db.prepare('SELECT id, name, config_json, created_at FROM dsp_presets WHERE name = ?').get(name) as any;
+    return { id: row.id, name: row.name, config: JSON.parse(row.config_json), created_at: row.created_at };
+  });
+
+  app.delete('/api/dsp/profiles/:id', async (req, reply) => {
+    if (getSetting('party_mode_enabled', 'false') === 'true') {
+      return reply.code(403).send({ error: 'Modo Fiesta activo: edición bloqueada.' });
+    }
+    const id = Number((req.params as any).id);
+    getDb().prepare('DELETE FROM dsp_presets WHERE id = ?').run(id);
+    return { ok: true };
+  });
+
+  // ---- v2.2: Party Mode ("Do No Harm"), Volume Limits & Manual DLNA ----
+  const hashPartyPin = (pin: string) =>
+    crypto.createHash('sha256').update(`sonora-party-v1:${pin}`, 'utf8').digest('hex');
+
+  app.get('/api/party-mode', async () => {
+    return {
+      enabled: getSetting('party_mode_enabled', 'false') === 'true',
+      hasPin: Boolean(getSetting('party_mode_pin_hash', '').trim()),
+      maxVolume: Number(getSetting('party_mode_max_volume', '75')) || 75,
+    };
+  });
+
+  app.post('/api/party-mode', async (req, reply) => {
+    const body = (req.body as { enabled?: boolean; pin?: string; newPin?: string; maxVolume?: number }) || {};
+    const currentlyEnabled = getSetting('party_mode_enabled', 'false') === 'true';
+    const storedHash = getSetting('party_mode_pin_hash', '').trim();
+
+    if (currentlyEnabled && body.enabled === false && storedHash) {
+      const provided = String(body.pin || '');
+      if (!provided || hashPartyPin(provided) !== storedHash) {
+        return reply.code(403).send({ error: 'PIN incorrecto para desactivar Modo Fiesta.' });
+      }
+    }
+
+    if (typeof body.newPin === 'string' && !currentlyEnabled) {
+      setSetting('party_mode_pin_hash', body.newPin.trim() ? hashPartyPin(body.newPin.trim()) : '');
+    }
+    if (typeof body.maxVolume === 'number' && Number.isFinite(body.maxVolume)) {
+      const cap = Math.round(Math.max(10, Math.min(100, body.maxVolume)));
+      setSetting('party_mode_max_volume', String(cap));
+    }
+    if (typeof body.enabled === 'boolean') {
+      setSetting('party_mode_enabled', body.enabled ? 'true' : 'false');
+    }
+
+    emitMetadataUpdated({ kind: 'batch' });
+    return {
+      enabled: getSetting('party_mode_enabled', 'false') === 'true',
+      hasPin: Boolean(getSetting('party_mode_pin_hash', '').trim()),
+      maxVolume: Number(getSetting('party_mode_max_volume', '75')) || 75,
+    };
+  });
+
+  app.post('/api/zones/:id/max-volume', async (req, reply) => {
+    if (getSetting('party_mode_enabled', 'false') === 'true') {
+      return reply.code(403).send({ error: 'Modo Fiesta activo: edición bloqueada.' });
+    }
+    const { id } = req.params as { id: string };
+    const { maxVolume } = (req.body as { maxVolume?: number }) || {};
+    const zone = zoneManager.setZoneMaxVolume(id, Number(maxVolume));
+    if (!zone) return reply.code(404).send({ error: 'Zone not found' });
+    return zone;
+  });
+
+  app.post('/api/zones/register-dlna', async (req, reply) => {
+    const body = (req.body as { name?: string; location?: string }) || {};
+    const name = String(body.name || '').trim();
+    const location = String(body.location || '').trim();
+    if (!name || !/^https?:\/\//i.test(location)) {
+      return reply.code(400).send({ error: 'Ingresá un nombre y una URL http(s) válida del renderer UPnP/DLNA.' });
+    }
+    const zone = zoneManager.registerManualDlnaZone(name, location);
+    return zone;
+  });
+
   // Zones
   app.get('/api/zones', async () => zoneManager.listZones());
 
@@ -1345,6 +1640,9 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   });
 
   app.post('/api/zones/:id/dsp', async (req, reply) => {
+    if (getSetting('party_mode_enabled', 'false') === 'true') {
+      return reply.code(403).send({ error: 'Modo Fiesta activo: DSP bloqueado.' });
+    }
     const { id } = req.params as { id: string };
     const dsp = req.body as any;
     const zone = await zoneManager.updateDsp(id, dsp);
@@ -1469,7 +1767,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
         filters.push(...chain.filters);
       }
       if (needsCastTranscode && ((track.sample_rate || 0) > 96000 || isDsd)) {
-        filters.push('aresample=96000:resampler=soxr');
+        filters.push(buildResampleFilter(96000, 'auto'));
       }
       if (filters.length > 0) {
         args.push('-af', filters.join(','));
@@ -1481,7 +1779,8 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
         args.push('-c:a', 'libmp3lame', '-b:a', '320k', '-f', 'mp3', 'pipe:1');
         reply.header('Content-Type', 'audio/mpeg');
       } else {
-        args.push('-c:a', 'flac', '-compression_level', isDsd ? '0' : '2', '-f', 'flac', 'pipe:1');
+        const flacLevel = isDsd ? '0' : String(getEffectiveHardwareProfile().lanFlacCompression);
+        args.push('-c:a', 'flac', '-compression_level', flacLevel, '-f', 'flac', 'pipe:1');
         reply.header('Content-Type', 'audio/flac');
       }
       const proc = spawn('ffmpeg', args, { windowsHide: true });
@@ -1641,6 +1940,10 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   });
 
   // Settings (mask secrets so raw API keys/tokens are never exposed to browser)
+  app.get('/api/system/hardware', async () => {
+    return getHardwareDiagnostics();
+  });
+
   app.get('/api/settings', async () => {
     const db = getDb();
     const rows = db.prepare('SELECT key, value FROM settings').all() as Array<{ key: string; value: string }>;
@@ -2042,25 +2345,26 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   const GITHUB_REPO = 'https://github.com/fbarberis/sonora';
   const OFFICIAL_ROADMAP = {
     workingOn: [
-      { id: 'rm-12', title: 'Editor integrado de tags, carátulas y exportación .m3u/CSV', detail: 'Corregí metadatos locales y exportá tus playlists sin depender de programas externos.' },
-      { id: 'rm-13', title: 'Modo Android TV / Apple TV + Tarjeta compartible de Signal Path', detail: 'Navegación con control remoto para TV y tarjeta visual de tu cadena Hi-Fi.' },
+      { id: 'rm-11', title: 'Capa 3 Android USB Audio (UAC1/UAC2 directo)', detail: 'Bypass total de hardware para DACs y versiones de Android anteriores a 14.' },
+      { id: 'rm-27', title: 'Box Sets y pestaña Versiones (ediciones alternativas)', detail: 'Agrupación de remasters, vinilos y DSD con comparativa de formato + DR14 y vista colapsable por disco.' },
     ],
     planned: [
-      { id: 'rm-11', title: 'Capa 3 Android USB Audio (UAC1/UAC2 directo)', detail: 'Bypass total de hardware para DACs y versiones de Android anteriores a 14.' },
-      { id: 'rm-20', title: 'Análisis dinámico de Rango Dinámico (DR) por álbum', detail: 'Medición automática Crest Factor / DR14 en segundo plano para tu colección lossless.' },
-      { id: 'rm-22', title: 'Library & Settings Backup / Restore', detail: 'One-click export and restore of your Sonora database, playlists, play history, enrichments, and audio/DSP settings.' },
+      { id: 'rm-28', title: 'Navegación de Música Clásica (Compositor → Obra)', detail: 'Vista dedicada por compositor, obra, movimientos e interpretaciones.' },
+      { id: 'rm-29', title: 'Qobuz y TIDAL nativos + multi-cuenta por perfil', detail: 'Streaming Hi-Res unificado en la biblioteca con cuentas independientes por perfil familiar.' },
+      { id: 'rm-30', title: 'Sonora Mobile Offline-First (ARC Killer) + MicroSD', detail: 'Descargas Opus, búsqueda 100% offline, MicroSD en Android y switch automático LAN ↔ Tailscale.' },
+      { id: 'rm-31', title: 'Sonora Radio Multi-Seed + AI DJ local (Ollama)', detail: 'Recomendaciones basadas en toda la cola y Smart Playlists en lenguaje natural.' },
     ],
     shipped: [
+      { id: 'rm-24', title: 'Convolución FIR (REW .wav) + Perfiles DSP + OPRA/AutoEQ', detail: 'Filtros de corrección de sala (afir), catálogo expandido OPRA/AutoEQ con buscador y perfiles DSP guardados.' },
+      { id: 'rm-25', title: 'Modo Fiesta ("Do No Harm") + Límite de volumen por zona', detail: 'Bloqueo de ediciones destructivas con PIN opcional, tope global de volumen y límite por zona.' },
+      { id: 'rm-13', title: 'Modo TV (D-Pad) + Tarjeta compartible de Signal Path (.png)', detail: 'Control remoto por teclado/D-Pad en /display y descarga de tarjeta editorial Hi-Fi en PNG.' },
+      { id: 'rm-26', title: 'Registro manual de endpoints UPnP/DLNA', detail: 'Sumá parlantes y streamers UPnP/DLNA (WiiM, Eversolo, Sonos, KEF) por URL de forma directa.' },
+      { id: 'rm-22', title: 'Backup y Restore 1-clic (JSON + sonora.db)', detail: 'Exportación e importación portable de playlists, perfiles, presets DSP, notas y configuración.' },
+      { id: 'rm-12', title: 'Editor de metadatos/carátulas y export .m3u8/.csv', detail: 'Corregí tags locales y exportá playlists o smart playlists desde Sonora.' },
+      { id: 'rm-20', title: 'Análisis de Rango Dinámico (DR14)', detail: 'Medición automática Crest Factor / DR14 por tema y álbum con filtro minDr.' },
+      { id: 'rm-23', title: 'Notas personales, Listen Later y Booklets PDF', detail: 'Notas y enlaces propios, cola Escuchar después reactiva en Smart Playlists y visor PDF integrado.' },
+      { id: 'rm-32', title: 'Fuzzy Search offline, Sleep Timer, Scrobbling y Estadísticas', detail: 'Búsqueda tolerante a typos, apagado programado por zona, Last.fm/ListenBrainz y métricas de escucha.' },
       { id: 'rm-4', title: 'Multi-room sincronizado (Agrupación de zonas)', detail: 'Reproducción simultánea entre WASAPI, Sonora Bridge y parlantes de red con ajuste de sincronía (ms).' },
-      { id: 'rm-21', title: 'Reproducción Gapless real en mpv', detail: 'Pre-encolado nativo sin silencios para álbumes en vivo, música clásica y concept albums.' },
-      { id: 'rm-1', title: 'Navegación por carpetas reales (Folder Browsing)', detail: 'Vista directa de tus carpetas y archivos del disco para música clásica, box-sets sin tags y audiolibros.' },
-      { id: 'rm-2', title: 'Auto-descubrimiento en red local (UDP :4748)', detail: 'Android y Sonora Bridge encuentran tu Core automáticamente, sin escribir direcciones IP.' },
-      { id: 'rm-3', title: 'Guía visual + videos de onboarding', detail: 'Guía visual paso a paso y videos en 1080p pensados para audiófilos sin experiencia técnica.' },
-      { id: 'rm-5', title: 'Playlists Inteligentes y Perfiles familiares', detail: 'Reglas dinámicas de Focus y perfiles independientes para cada integrante del hogar.' },
-      { id: 'rm-7', title: 'Letras offline .lrc y Android Auto', detail: 'Letras sincronizadas cacheadas y control seguro desde la pantalla del auto.' },
-      { id: 'rm-9', title: 'Sonora Appliance y plantillas NAS', detail: 'Scripts y stacks Docker listos para Raspberry Pi, Synology, QNAP, TrueNAS y Unraid.' },
-      { id: 'rm-14', title: 'Instaladores multiplataforma + Donaciones integradas', detail: 'Ejecutables 0-dependencias para Windows, macOS, Linux, Android APK, Docker multi-arch y modal de donaciones.' },
-      { id: 'rm-16', title: 'Grafo cruzado de metadatos y Signal Path real', detail: 'Compositores, productores, sellos y telemetría en vivo audio-params / audio-out-params.' },
     ],
   };
 
@@ -2382,6 +2686,20 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
       where.push('LOWER(COALESCE(a.moods_json, \'[]\')) LIKE ?');
       params.push(`%${String(rules.mood).toLowerCase()}%`);
     }
+    if (rules.minDr !== undefined && rules.minDr !== null && rules.minDr !== '') {
+      const minDr = Number(rules.minDr);
+      if (Number.isFinite(minDr) && minDr > 0) {
+        where.push('COALESCE(t.dynamic_range, a.dynamic_range) >= ?');
+        params.push(minDr);
+      }
+    }
+    if (rules.listenLater) {
+      const profileId = Number(getSetting('active_profile_id', '1')) || 1;
+      where.push(
+        'EXISTS (SELECT 1 FROM listen_later ll WHERE ll.profile_id = ? AND (ll.track_id = t.id OR (ll.album_id IS NOT NULL AND ll.album_id = t.album_id)))'
+      );
+      params.push(profileId);
+    }
     const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
     return db
       .prepare(
@@ -2470,6 +2788,602 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     const db = getDb();
     db.prepare('DELETE FROM smart_playlists WHERE id = ?').run(id);
     return { ok: true };
+  });
+
+  // ---- v2.1: Sleep Timer, Scrobbling Test, Listening Stats ----
+  app.post('/api/zones/:id/sleep-timer', async (req, reply) => {
+    const id = (req.params as any).id;
+    const body = (req.body as { minutes?: number; endOfTrack?: boolean }) || {};
+    const zone = zoneManager.setSleepTimer(id, body.minutes, Boolean(body.endOfTrack));
+    if (!zone) return reply.code(404).send({ error: 'Zone not found' });
+    return {
+      ok: true,
+      sleepTimerEndsAt: zone.sleepTimerEndsAt ?? null,
+      sleepTimerEndOfTrack: Boolean(zone.sleepTimerEndOfTrack),
+    };
+  });
+
+  app.post('/api/scrobble/test', async (req) => {
+    const body = (req.body as { provider?: string; token?: string }) || {};
+    const provider = body.provider || 'listenbrainz';
+    if (provider === 'listenbrainz') {
+      const tok = (body.token ?? getSetting('listenbrainz_token', '')).trim();
+      return validateListenBrainzToken(tok);
+    }
+    const apiKey = getSetting('lastfm_api_key', '').trim();
+    const apiSecret = getSetting('lastfm_api_secret', '').trim();
+    const sessionKey = getSetting('lastfm_session_key', '').trim();
+    if (!apiKey || !apiSecret || !sessionKey) {
+      return { ok: false, error: 'Completá API Key, API Secret y Session Key de Last.fm.' };
+    }
+    return { ok: true, message: 'Credenciales de Last.fm configuradas y listas para scrobbling.' };
+  });
+
+  app.get('/api/stats/listening', async () => {
+    const db = getDb();
+    const totals = db
+      .prepare(
+        `SELECT COUNT(*) as totalPlays, COALESCE(SUM(t.duration_sec), 0) as totalSec
+         FROM play_history ph LEFT JOIN tracks t ON t.id = ph.track_id`
+      )
+      .get() as { totalPlays: number; totalSec: number };
+
+    const topArtists = db
+      .prepare(
+        `SELECT COALESCE(t.artist_name, a.album_artist, 'Desconocido') as name, COUNT(*) as plays
+         FROM play_history ph
+         LEFT JOIN tracks t ON t.id = ph.track_id
+         LEFT JOIN albums a ON a.id = COALESCE(ph.album_id, t.album_id)
+         GROUP BY name ORDER BY plays DESC LIMIT 10`
+      )
+      .all();
+
+    const topAlbums = db
+      .prepare(
+        `SELECT a.id, a.title, a.album_artist, a.cover_path, COUNT(*) as plays
+         FROM play_history ph
+         JOIN albums a ON a.id = ph.album_id
+         GROUP BY a.id ORDER BY plays DESC LIMIT 10`
+      )
+      .all();
+
+    const topGenres = db
+      .prepare(
+        `SELECT g.name, COUNT(*) as plays
+         FROM play_history ph
+         JOIN album_genres ag ON ag.album_id = ph.album_id
+         JOIN genres g ON g.id = ag.genre_id
+         GROUP BY g.id ORDER BY plays DESC LIMIT 8`
+      )
+      .all();
+
+    const formats = db
+      .prepare(
+        `SELECT
+           SUM(CASE WHEN is_dsd = 1 THEN 1 ELSE 0 END) as dsd,
+           SUM(CASE WHEN is_dsd = 0 AND is_hires = 1 THEN 1 ELSE 0 END) as hires,
+           SUM(CASE WHEN is_dsd = 0 AND is_hires = 0 AND is_lossless = 1 THEN 1 ELSE 0 END) as lossless,
+           SUM(CASE WHEN is_lossless = 0 THEN 1 ELSE 0 END) as lossy
+         FROM tracks`
+      )
+      .get() as { dsd: number; hires: number; lossless: number; lossy: number };
+
+    const monthlyPlays = db
+      .prepare(
+        `SELECT strftime('%Y-%m', played_at) as month, COUNT(*) as plays
+         FROM play_history
+         WHERE played_at >= datetime('now', '-6 months')
+         GROUP BY month ORDER BY month ASC`
+      )
+      .all();
+
+    return {
+      totalPlays: totals?.totalPlays || 0,
+      totalHours: Number(((totals?.totalSec || 0) / 3600).toFixed(1)),
+      topArtists,
+      topAlbums,
+      topGenres,
+      formatBreakdown: {
+        dsd: formats?.dsd || 0,
+        hires: formats?.hires || 0,
+        lossless: formats?.lossless || 0,
+        lossy: formats?.lossy || 0,
+      },
+      monthlyPlays,
+    };
+  });
+
+  // ---- v2.1: Listen Later (Reactive Queue) ----
+  app.get('/api/listen-later', async () => {
+    const db = getDb();
+    const profileId = Number(getSetting('active_profile_id', '1')) || 1;
+    const albums = db
+      .prepare(
+        `SELECT ll.id as listen_later_id, ll.note, ll.added_at as saved_at, a.*
+         FROM listen_later ll JOIN albums a ON a.id = ll.album_id
+         WHERE ll.profile_id = ? AND ll.album_id IS NOT NULL
+         ORDER BY ll.added_at DESC`
+      )
+      .all(profileId);
+    const tracks = db
+      .prepare(
+        `SELECT ll.id as listen_later_id, ll.note, ll.added_at as saved_at, t.*,
+                a.title as album_title, a.cover_path, a.format_summary
+         FROM listen_later ll
+         JOIN tracks t ON t.id = ll.track_id
+         LEFT JOIN albums a ON a.id = t.album_id
+         WHERE ll.profile_id = ? AND ll.track_id IS NOT NULL
+         ORDER BY ll.added_at DESC`
+      )
+      .all(profileId);
+    return { profileId, albums, tracks };
+  });
+
+  app.post('/api/listen-later/toggle', async (req, reply) => {
+    const body = (req.body as { albumId?: number; trackId?: number; note?: string }) || {};
+    const albumId = body.albumId ? Number(body.albumId) : null;
+    const trackId = body.trackId ? Number(body.trackId) : null;
+    if (!albumId && !trackId) return reply.code(400).send({ error: 'albumId or trackId required' });
+    const db = getDb();
+    const profileId = Number(getSetting('active_profile_id', '1')) || 1;
+
+    if (albumId) {
+      const existing = db
+        .prepare('SELECT id FROM listen_later WHERE profile_id = ? AND album_id = ?')
+        .get(profileId, albumId) as { id: number } | undefined;
+      if (existing) {
+        db.prepare('DELETE FROM listen_later WHERE id = ?').run(existing.id);
+        return { inListenLater: false };
+      }
+      db.prepare('INSERT INTO listen_later (profile_id, album_id, note) VALUES (?, ?, ?)').run(
+        profileId,
+        albumId,
+        body.note || null
+      );
+      return { inListenLater: true };
+    }
+
+    const existing = db
+      .prepare('SELECT id FROM listen_later WHERE profile_id = ? AND track_id = ?')
+      .get(profileId, trackId) as { id: number } | undefined;
+    if (existing) {
+      db.prepare('DELETE FROM listen_later WHERE id = ?').run(existing.id);
+      return { inListenLater: false };
+    }
+    db.prepare('INSERT INTO listen_later (profile_id, track_id, note) VALUES (?, ?, ?)').run(
+      profileId,
+      trackId,
+      body.note || null
+    );
+    return { inListenLater: true };
+  });
+
+  app.delete('/api/listen-later/:id', async (req) => {
+    const id = Number((req.params as any).id);
+    const db = getDb();
+    db.prepare('DELETE FROM listen_later WHERE id = ?').run(id);
+    return { ok: true };
+  });
+
+  // ---- v2.1: Native PDF Booklets / Liner Notes ----
+  app.get('/api/albums/:id/booklets', async (req, reply) => {
+    const albumId = Number((req.params as any).id);
+    const db = getDb();
+    const album = db.prepare('SELECT id, folder_path FROM albums WHERE id = ?').get(albumId) as
+      | { id: number; folder_path: string | null }
+      | undefined;
+    if (!album) return reply.code(404).send({ error: 'Album not found' });
+    if (!album.folder_path || !fs.existsSync(album.folder_path)) {
+      return { booklets: [] };
+    }
+
+    const rootDir = path.resolve(album.folder_path);
+    const dirsToScan = [rootDir];
+    for (const sub of ['scans', 'booklet', 'booklets', 'artwork', 'liner notes']) {
+      const candidate = path.join(rootDir, sub);
+      if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
+        dirsToScan.push(candidate);
+      }
+    }
+
+    const booklets: Array<{ name: string; relPath: string; size: number; url: string }> = [];
+    for (const dir of dirsToScan) {
+      let entries: fs.Dirent[] = [];
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.pdf')) continue;
+        const full = path.join(dir, entry.name);
+        const relPath = path.relative(rootDir, full).replace(/\\/g, '/');
+        let size = 0;
+        try {
+          size = fs.statSync(full).size;
+        } catch {
+          size = 0;
+        }
+        booklets.push({
+          name: entry.name,
+          relPath,
+          size,
+          url: `/api/albums/${albumId}/booklets/file?name=${encodeURIComponent(relPath)}`,
+        });
+      }
+    }
+    return { booklets };
+  });
+
+  app.get('/api/albums/:id/booklets/file', async (req, reply) => {
+    const albumId = Number((req.params as any).id);
+    const relName = String((req.query as any)?.name || '').trim();
+    if (!relName || !relName.toLowerCase().endsWith('.pdf')) {
+      return reply.code(400).send({ error: 'Invalid PDF name' });
+    }
+    const db = getDb();
+    const album = db.prepare('SELECT id, folder_path FROM albums WHERE id = ?').get(albumId) as
+      | { id: number; folder_path: string | null }
+      | undefined;
+    if (!album || !album.folder_path) return reply.code(404).send({ error: 'Album folder not found' });
+
+    const rootDir = path.resolve(album.folder_path);
+    const resolved = path.resolve(rootDir, relName);
+    const rootWithSep = rootDir.endsWith(path.sep) ? rootDir : rootDir + path.sep;
+    if (!resolved.startsWith(rootWithSep) || !fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+      return reply.code(404).send({ error: 'Booklet not found' });
+    }
+
+    reply.header('Content-Type', 'application/pdf');
+    reply.header('Content-Disposition', `inline; filename="${path.basename(resolved).replace(/"/g, '')}"`);
+    return reply.send(fs.createReadStream(resolved));
+  });
+
+  // ---- v2.1: Playlist / Smart Playlist Export (.m3u8 / .csv) ----
+  app.get('/api/playlists/:id/export', async (req, reply) => {
+    const id = Number((req.params as any).id);
+    const format = String((req.query as any)?.format || 'm3u').toLowerCase() === 'csv' ? 'csv' : 'm3u';
+    const db = getDb();
+    const pl = db.prepare('SELECT id, name FROM playlists WHERE id = ?').get(id) as
+      | { id: number; name: string }
+      | undefined;
+    if (!pl) return reply.code(404).send({ error: 'Playlist not found' });
+
+    const tracks = db
+      .prepare(
+        `SELECT t.title, t.artist_name, a.title as album_title, t.duration_sec, t.codec,
+                t.sample_rate, t.bit_depth, t.dynamic_range, t.file_path
+         FROM playlist_tracks pt
+         JOIN tracks t ON t.id = pt.track_id
+         LEFT JOIN albums a ON a.id = t.album_id
+         WHERE pt.playlist_id = ?
+         ORDER BY pt.position ASC`
+      )
+      .all(id) as any[];
+
+    const slug = pl.name.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 60) || `playlist_${id}`;
+    if (format === 'csv') {
+      reply.header('Content-Type', 'text/csv; charset=utf-8');
+      reply.header('Content-Disposition', `attachment; filename="${slug}.csv"`);
+      return reply.send(formatPlaylistCsv(tracks));
+    }
+    reply.header('Content-Type', 'audio/x-mpegurl; charset=utf-8');
+    reply.header('Content-Disposition', `attachment; filename="${slug}.m3u8"`);
+    return reply.send(formatPlaylistM3u8(tracks, pl.name));
+  });
+
+  app.get('/api/smart-playlists/:id/export', async (req, reply) => {
+    const id = Number((req.params as any).id);
+    const format = String((req.query as any)?.format || 'm3u').toLowerCase() === 'csv' ? 'csv' : 'm3u';
+    const db = getDb();
+    const row = db
+      .prepare('SELECT id, name, rules_json FROM smart_playlists WHERE id = ?')
+      .get(id) as { id: number; name: string; rules_json: string } | undefined;
+    if (!row) return reply.code(404).send({ error: 'Smart playlist not found' });
+    let rules: Record<string, any> = {};
+    try {
+      rules = JSON.parse(row.rules_json);
+    } catch {
+      rules = {};
+    }
+    const tracks = evaluateSmartPlaylistTracks(db, rules, 1000);
+    const slug = row.name.replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 60) || `smart_playlist_${id}`;
+    if (format === 'csv') {
+      reply.header('Content-Type', 'text/csv; charset=utf-8');
+      reply.header('Content-Disposition', `attachment; filename="${slug}.csv"`);
+      return reply.send(formatPlaylistCsv(tracks));
+    }
+    reply.header('Content-Type', 'audio/x-mpegurl; charset=utf-8');
+    reply.header('Content-Disposition', `attachment; filename="${slug}.m3u8"`);
+    return reply.send(formatPlaylistM3u8(tracks, row.name));
+  });
+
+  // ---- v2.1: 1-Click Backup & Restore (JSON + SQLite DB) ----
+  app.get('/api/backup/export', async (_req, reply) => {
+    const db = getDb();
+    const today = new Date().toISOString().slice(0, 10);
+    const settingsRows = db.prepare('SELECT key, value FROM settings').all() as Array<{ key: string; value: string }>;
+    const settings: Record<string, string> = {};
+    for (const r of settingsRows) settings[r.key] = r.value;
+
+    const watched_folders = db.prepare('SELECT path, enabled FROM watched_folders').all();
+    const user_profiles = db.prepare('SELECT id, name, avatar_color FROM user_profiles ORDER BY id ASC').all();
+    const dsp_presets = db.prepare('SELECT name, config_json FROM dsp_presets').all();
+    const bookmarks = db.prepare('SELECT name, filters_json FROM bookmarks').all();
+    const smart_playlists = db.prepare('SELECT name, rules_json, profile_id FROM smart_playlists').all();
+
+    const playlistRows = db.prepare('SELECT id, name, description FROM playlists').all() as Array<{
+      id: number;
+      name: string;
+      description: string | null;
+    }>;
+    const playlists = playlistRows.map((pl) => {
+      const tracks = db
+        .prepare(
+          `SELECT t.file_path, pt.position
+           FROM playlist_tracks pt JOIN tracks t ON t.id = pt.track_id
+           WHERE pt.playlist_id = ? ORDER BY pt.position ASC`
+        )
+        .all(pl.id) as Array<{ file_path: string; position: number }>;
+      return { name: pl.name, description: pl.description, tracks };
+    });
+
+    const listen_later = db
+      .prepare(
+        `SELECT ll.profile_id, ll.note, a.title as album_title, a.album_artist, t.file_path as track_file_path
+         FROM listen_later ll
+         LEFT JOIN albums a ON a.id = ll.album_id
+         LEFT JOIN tracks t ON t.id = ll.track_id`
+      )
+      .all();
+
+    const albumNotes = db
+      .prepare(
+        "SELECT title, album_artist, personal_notes, personal_links_json FROM albums WHERE personal_notes IS NOT NULL OR personal_links_json != '[]'"
+      )
+      .all();
+    const artistNotes = db
+      .prepare(
+        "SELECT name, personal_notes, personal_links_json FROM artists WHERE personal_notes IS NOT NULL OR personal_links_json != '[]'"
+      )
+      .all();
+    const trackNotes = db
+      .prepare('SELECT file_path, personal_notes FROM tracks WHERE personal_notes IS NOT NULL')
+      .all();
+
+    const payload = {
+      app: 'sonora',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      settings,
+      watched_folders,
+      user_profiles,
+      dsp_presets,
+      bookmarks,
+      smart_playlists,
+      playlists,
+      listen_later,
+      personal_notes: {
+        albums: albumNotes,
+        artists: artistNotes,
+        tracks: trackNotes,
+      },
+    };
+
+    reply.header('Content-Type', 'application/json; charset=utf-8');
+    reply.header('Content-Disposition', `attachment; filename="sonora-backup-${today}.json"`);
+    return reply.send(JSON.stringify(payload, null, 2));
+  });
+
+  app.get('/api/backup/db', async (_req, reply) => {
+    const db = getDb();
+    try {
+      db.pragma('wal_checkpoint(TRUNCATE)');
+    } catch {
+      // ignore checkpoint errors on in-memory DBs
+    }
+    if (!fs.existsSync(DB_PATH)) {
+      return reply.code(404).send({ error: 'Database file not found' });
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    reply.header('Content-Type', 'application/x-sqlite3');
+    reply.header('Content-Disposition', `attachment; filename="sonora-${today}.db"`);
+    return reply.send(fs.createReadStream(DB_PATH));
+  });
+
+  app.post('/api/backup/import', async (req, reply) => {
+    if (getSetting('party_mode_enabled', 'false') === 'true') {
+      return reply.code(403).send({ error: 'Modo Fiesta activo: edición bloqueada.' });
+    }
+    const data = (req.body as any) || {};
+    if (!data || typeof data !== 'object') {
+      return reply.code(400).send({ error: 'Backup JSON inválido' });
+    }
+    const db = getDb();
+    const counts: Record<string, number> = {
+      settings: 0,
+      folders: 0,
+      profiles: 0,
+      dspPresets: 0,
+      bookmarks: 0,
+      smartPlaylists: 0,
+      playlists: 0,
+      listenLater: 0,
+      notes: 0,
+    };
+
+    if (data.settings && typeof data.settings === 'object') {
+      const upsert = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+      for (const [k, v] of Object.entries(data.settings)) {
+        upsert.run(String(k), String(v ?? ''));
+        counts.settings++;
+      }
+    }
+
+    if (Array.isArray(data.watched_folders)) {
+      const ins = db.prepare('INSERT OR IGNORE INTO watched_folders (path, enabled) VALUES (?, ?)');
+      for (const f of data.watched_folders) {
+        if (!f?.path) continue;
+        ins.run(String(f.path), f.enabled ? 1 : 0);
+        counts.folders++;
+      }
+    }
+
+    if (Array.isArray(data.user_profiles)) {
+      const ins = db.prepare('INSERT OR IGNORE INTO user_profiles (name, avatar_color) VALUES (?, ?)');
+      for (const p of data.user_profiles) {
+        if (!p?.name) continue;
+        ins.run(String(p.name), String(p.avatar_color || '#6B6ED9'));
+        counts.profiles++;
+      }
+    }
+
+    if (Array.isArray(data.dsp_presets)) {
+      const ins = db.prepare('INSERT OR REPLACE INTO dsp_presets (name, config_json) VALUES (?, ?)');
+      for (const p of data.dsp_presets) {
+        if (!p?.name || !p?.config_json) continue;
+        ins.run(String(p.name), typeof p.config_json === 'string' ? p.config_json : JSON.stringify(p.config_json));
+        counts.dspPresets++;
+      }
+    }
+
+    if (Array.isArray(data.bookmarks)) {
+      const ins = db.prepare('INSERT INTO bookmarks (name, filters_json) VALUES (?, ?)');
+      for (const b of data.bookmarks) {
+        if (!b?.name || !b?.filters_json) continue;
+        const exists = db.prepare('SELECT id FROM bookmarks WHERE name = ?').get(String(b.name));
+        if (!exists) {
+          ins.run(String(b.name), typeof b.filters_json === 'string' ? b.filters_json : JSON.stringify(b.filters_json));
+          counts.bookmarks++;
+        }
+      }
+    }
+
+    if (Array.isArray(data.smart_playlists)) {
+      const ins = db.prepare('INSERT INTO smart_playlists (name, rules_json, profile_id) VALUES (?, ?, ?)');
+      for (const sp of data.smart_playlists) {
+        if (!sp?.name || !sp?.rules_json) continue;
+        const exists = db.prepare('SELECT id FROM smart_playlists WHERE name = ?').get(String(sp.name));
+        if (!exists) {
+          ins.run(
+            String(sp.name),
+            typeof sp.rules_json === 'string' ? sp.rules_json : JSON.stringify(sp.rules_json),
+            Number(sp.profile_id) || 1
+          );
+          counts.smartPlaylists++;
+        }
+      }
+    }
+
+    if (Array.isArray(data.playlists)) {
+      for (const pl of data.playlists) {
+        if (!pl?.name) continue;
+        db.prepare('INSERT OR IGNORE INTO playlists (name, description) VALUES (?, ?)').run(
+          String(pl.name),
+          pl.description || null
+        );
+        const plRow = db.prepare('SELECT id FROM playlists WHERE name = ?').get(String(pl.name)) as { id: number };
+        if (Array.isArray(pl.tracks)) {
+          for (let i = 0; i < pl.tracks.length; i++) {
+            const tr = pl.tracks[i];
+            if (!tr?.file_path) continue;
+            const tRow = db.prepare('SELECT id FROM tracks WHERE file_path = ?').get(String(tr.file_path)) as
+              | { id: number }
+              | undefined;
+            if (tRow) {
+              db.prepare('INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position) VALUES (?, ?, ?)').run(
+                plRow.id,
+                tRow.id,
+                Number.isFinite(Number(tr.position)) ? Number(tr.position) : i
+              );
+            }
+          }
+        }
+        counts.playlists++;
+      }
+    }
+
+    if (Array.isArray(data.listen_later)) {
+      for (const ll of data.listen_later) {
+        const profileId = Number(ll?.profile_id) || 1;
+        if (ll?.track_file_path) {
+          const tRow = db.prepare('SELECT id FROM tracks WHERE file_path = ?').get(String(ll.track_file_path)) as
+            | { id: number }
+            | undefined;
+          if (tRow) {
+            const exists = db
+              .prepare('SELECT id FROM listen_later WHERE profile_id = ? AND track_id = ?')
+              .get(profileId, tRow.id);
+            if (!exists) {
+              db.prepare('INSERT INTO listen_later (profile_id, track_id, note) VALUES (?, ?, ?)').run(
+                profileId,
+                tRow.id,
+                ll.note || null
+              );
+              counts.listenLater++;
+            }
+          }
+        } else if (ll?.album_title) {
+          const aRow = db
+            .prepare('SELECT id FROM albums WHERE title = ? AND COALESCE(album_artist, \'\') = COALESCE(?, \'\') LIMIT 1')
+            .get(String(ll.album_title), ll.album_artist || '') as { id: number } | undefined;
+          if (aRow) {
+            const exists = db
+              .prepare('SELECT id FROM listen_later WHERE profile_id = ? AND album_id = ?')
+              .get(profileId, aRow.id);
+            if (!exists) {
+              db.prepare('INSERT INTO listen_later (profile_id, album_id, note) VALUES (?, ?, ?)').run(
+                profileId,
+                aRow.id,
+                ll.note || null
+              );
+              counts.listenLater++;
+            }
+          }
+        }
+      }
+    }
+
+    if (data.personal_notes && typeof data.personal_notes === 'object') {
+      if (Array.isArray(data.personal_notes.albums)) {
+        for (const a of data.personal_notes.albums) {
+          if (!a?.title) continue;
+          db.prepare(
+            'UPDATE albums SET personal_notes = ?, personal_links_json = ? WHERE title = ? AND COALESCE(album_artist, \'\') = COALESCE(?, \'\')'
+          ).run(
+            a.personal_notes ?? null,
+            typeof a.personal_links_json === 'string' ? a.personal_links_json : '[]',
+            String(a.title),
+            a.album_artist || ''
+          );
+          counts.notes++;
+        }
+      }
+      if (Array.isArray(data.personal_notes.artists)) {
+        for (const ar of data.personal_notes.artists) {
+          if (!ar?.name) continue;
+          db.prepare('UPDATE artists SET personal_notes = ?, personal_links_json = ? WHERE name = ?').run(
+            ar.personal_notes ?? null,
+            typeof ar.personal_links_json === 'string' ? ar.personal_links_json : '[]',
+            String(ar.name)
+          );
+          counts.notes++;
+        }
+      }
+      if (Array.isArray(data.personal_notes.tracks)) {
+        for (const tr of data.personal_notes.tracks) {
+          if (!tr?.file_path) continue;
+          db.prepare('UPDATE tracks SET personal_notes = ? WHERE file_path = ?').run(
+            tr.personal_notes ?? null,
+            String(tr.file_path)
+          );
+          counts.notes++;
+        }
+      }
+    }
+
+    emitMetadataUpdated({ kind: 'batch' });
+    return { ok: true, restored: counts };
   });
 
   // ---- Family Profiles (Multi-User) ----

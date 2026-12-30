@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import os from 'node:os';
-import { getDb } from '../db/index.js';
+import { getDb, getSetting } from '../db/index.js';
 import { buildLavfiFilterChain, DEFAULT_DSP_CONFIG, DspConfig } from '../audio/dspEngine.js';
 import { computeSignalPath, LiveAudioTelemetry, SignalPathReport } from '../audio/signalPath.js';
 import { listWindowsAudioDevices, MpvAudioFormat, MpvAudioParams, MpvZonePlayer } from '../audio/mpvController.js';
@@ -8,6 +8,21 @@ import { NetworkDeviceDiscovery, DiscoveredDevice } from './discovery.js';
 import { pickNextRadioTrack } from '../radio/sonoraRadio.js';
 import { enqueueTrackAnalysis } from '../library/analyzer.js';
 import { ytResolveStreamUrl } from '../integrations/directStreaming.js';
+import { scrobbleTrack } from '../integrations/scrobbler.js';
+
+export function clampEffectiveVolume(
+  requested: number,
+  zoneMax: number,
+  partyEnabled: boolean,
+  partyMax: number
+): number {
+  const safeReq = Math.max(0, Math.min(100, Number.isFinite(requested) ? requested : 80));
+  const safeZoneMax = Math.max(5, Math.min(100, Number.isFinite(zoneMax) ? zoneMax : 100));
+  const effectiveCap = partyEnabled
+    ? Math.min(safeZoneMax, Math.max(5, Math.min(100, Number.isFinite(partyMax) ? partyMax : 75)))
+    : safeZoneMax;
+  return Math.round(Math.min(safeReq, effectiveCap));
+}
 
 export interface ZoneState {
   id: string;
@@ -37,6 +52,9 @@ export interface ZoneState {
   groupLeaderId?: string | null;
   groupMemberIds?: string[];
   syncDelayMs?: number;
+  sleepTimerEndsAt?: number | null;
+  sleepTimerEndOfTrack?: boolean;
+  maxVolume?: number;
 }
 
 function getLanIp(targetHost?: string): string {
@@ -72,6 +90,7 @@ export class ZoneManager extends EventEmitter {
   private discovery = new NetworkDeviceDiscovery();
   private serverPort = 4747;
   private lastBroadcast = 0;
+  private sleepTimers = new Map<string, NodeJS.Timeout>();
 
   public setPort(port: number) {
     this.serverPort = port;
@@ -94,6 +113,7 @@ export class ZoneManager extends EventEmitter {
         audioBufferSec: 0.5,
         audioFormat: 'auto',
         volume: saved?.volume ?? 85,
+        maxVolume: saved?.max_volume ?? 100,
         isPlaying: false,
         isPaused: false,
         positionSec: 0,
@@ -170,6 +190,7 @@ export class ZoneManager extends EventEmitter {
         audioBufferSec: 0.5,
         audioFormat: 'auto',
         volume: saved?.volume ?? 80,
+        maxVolume: saved?.max_volume ?? 100,
         isPlaying: false,
         isPaused: false,
         positionSec: 0,
@@ -278,19 +299,95 @@ export class ZoneManager extends EventEmitter {
     return this.zones.get(zoneId) || this.zones.get('wasapi-default') || this.zones.values().next().value;
   }
 
+  public registerManualDlnaZone(name: string, location: string): ZoneState {
+    const cleanName = String(name || 'DLNA Speaker').trim().slice(0, 60);
+    const cleanLoc = String(location || '').trim();
+    const id = `dlna-manual-${Buffer.from(cleanLoc).toString('hex').slice(0, 10)}`;
+    const existing = this.zones.get(id);
+    if (existing) return existing;
+    const db = getDb();
+    const saved = db.prepare('SELECT * FROM zones_config WHERE zone_id = ?').get(id) as any;
+    let host: string | undefined;
+    let port: number | undefined;
+    try {
+      const u = new URL(cleanLoc);
+      host = u.hostname;
+      port = u.port ? Number(u.port) : undefined;
+    } catch {
+      // ignore invalid url parse
+    }
+    const zone: ZoneState = {
+      id,
+      name: saved?.name || cleanName,
+      type: 'dlna',
+      host,
+      port,
+      location: cleanLoc,
+      exclusive: false,
+      audioBufferSec: 0.5,
+      audioFormat: 'auto',
+      volume: saved?.volume ?? 80,
+      maxVolume: saved?.max_volume ?? 100,
+      isPlaying: false,
+      isPaused: false,
+      positionSec: 0,
+      durationSec: 0,
+      currentTrack: null,
+      queue: [],
+      queueIndex: -1,
+      radioEnabled: saved ? Boolean(saved.radio_enabled) : true,
+      repeatMode: 'off',
+      shuffle: false,
+      dsp: saved?.dsp_json ? { ...DEFAULT_DSP_CONFIG, ...JSON.parse(saved.dsp_json) } : structuredClone(DEFAULT_DSP_CONFIG),
+      signalPath: null,
+      groupId: null,
+      groupLeaderId: null,
+      groupMemberIds: [],
+      syncDelayMs: 0,
+    };
+    this.zones.set(id, zone);
+    this.persistZone(zone);
+    this.broadcastState(true);
+    return zone;
+  }
+
+  public setZoneMaxVolume(zoneId: string, maxVolume: number): ZoneState | null {
+    const zone = this.getZone(zoneId);
+    if (!zone) return null;
+    const cap = Math.round(Math.max(5, Math.min(100, Number.isFinite(maxVolume) ? maxVolume : 100)));
+    zone.maxVolume = cap;
+    if (zone.volume > cap) {
+      zone.volume = cap;
+      if (zone.type === 'wasapi') this.mpvPlayers.get(zone.id)?.setVolume(cap).catch(() => {});
+      else if (zone.type === 'bridge') this.sendBridgeCmd(zone.id, { type: 'volume', volume: cap });
+    }
+    this.persistZone(zone);
+    this.broadcastState(true);
+    return zone;
+  }
+
   private persistZone(zone: ZoneState) {
     const db = getDb();
     db.prepare(
-      `INSERT INTO zones_config (zone_id, name, exclusive, volume, dsp_json, radio_enabled, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
+      `INSERT INTO zones_config (zone_id, name, exclusive, volume, max_volume, dsp_json, radio_enabled, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
        ON CONFLICT(zone_id) DO UPDATE SET
          name = excluded.name,
          exclusive = excluded.exclusive,
          volume = excluded.volume,
+         max_volume = excluded.max_volume,
          dsp_json = excluded.dsp_json,
          radio_enabled = excluded.radio_enabled,
          updated_at = datetime('now')`
-    ).run(zone.id, zone.name, zone.exclusive ? 1 : 0, zone.volume, JSON.stringify(zone.dsp), zone.radioEnabled ? 1 : 0);
+    ).run(
+      zone.id,
+      zone.name,
+      zone.exclusive ? 1 : 0,
+      zone.volume,
+      zone.maxVolume ?? 100,
+      JSON.stringify(zone.dsp),
+      zone.radioEnabled ? 1 : 0
+    );
   }
 
   private refreshSignalPath(zone: ZoneState) {
@@ -404,6 +501,65 @@ export class ZoneManager extends EventEmitter {
       track.album_id || null,
       zone.id
     );
+    scrobbleTrack(
+      {
+        title: track.title || '',
+        artist: track.artist_name || track.album_artist || '',
+        album: track.album_title || '',
+        durationSec: track.duration_sec || null,
+      },
+      'scrobble'
+    );
+  }
+
+  public setSleepTimer(
+    zoneId: string,
+    minutes?: number | null,
+    endOfTrack = false
+  ): ZoneState | null {
+    let zone = this.getZone(zoneId);
+    if (!zone) return null;
+    if (zone.groupLeaderId && zone.groupLeaderId !== zone.id) {
+      const leader = this.zones.get(zone.groupLeaderId);
+      if (leader) zone = leader;
+    }
+
+    const existing = this.sleepTimers.get(zone.id);
+    if (existing) {
+      clearTimeout(existing);
+      this.sleepTimers.delete(zone.id);
+    }
+
+    if (endOfTrack) {
+      zone.sleepTimerEndsAt = null;
+      zone.sleepTimerEndOfTrack = true;
+      this.broadcastState(true);
+      return zone;
+    }
+
+    const mins = typeof minutes === 'number' && Number.isFinite(minutes) ? Math.max(0, Math.min(480, minutes)) : 0;
+    if (mins <= 0) {
+      zone.sleepTimerEndsAt = null;
+      zone.sleepTimerEndOfTrack = false;
+      this.broadcastState(true);
+      return zone;
+    }
+
+    const endsAt = Date.now() + mins * 60_000;
+    zone.sleepTimerEndsAt = endsAt;
+    zone.sleepTimerEndOfTrack = false;
+    const targetZoneId = zone.id;
+    const timer = setTimeout(() => {
+      this.sleepTimers.delete(targetZoneId);
+      const z = this.zones.get(targetZoneId);
+      if (!z) return;
+      z.sleepTimerEndsAt = null;
+      z.sleepTimerEndOfTrack = false;
+      this.control(targetZoneId, 'pause').catch(() => {});
+    }, mins * 60_000);
+    this.sleepTimers.set(zone.id, timer);
+    this.broadcastState(true);
+    return zone;
   }
 
   public async playTracks(zoneId: string, trackIds: number[], startIndex = 0, startSec = 0): Promise<ZoneState | null> {
@@ -940,6 +1096,21 @@ export class ZoneManager extends EventEmitter {
     const zone = this.zones.get(zoneId);
     if (!zone) return;
 
+    if (zone.sleepTimerEndOfTrack) {
+      zone.sleepTimerEndOfTrack = false;
+      zone.sleepTimerEndsAt = null;
+      const existing = this.sleepTimers.get(zone.id);
+      if (existing) {
+        clearTimeout(existing);
+        this.sleepTimers.delete(zone.id);
+      }
+      zone.isPlaying = false;
+      zone.isPaused = true;
+      zone.positionSec = 0;
+      this.broadcastState(true);
+      return;
+    }
+
     if (zone.repeatMode === 'one' && zone.currentTrack) {
       await this.startCurrentTrack(zone, 0);
       return;
@@ -1104,7 +1275,9 @@ export class ZoneManager extends EventEmitter {
         break;
       }
       case 'volume': {
-        const vol = Math.max(0, Math.min(100, Number(payload.volume) ?? 80));
+        const partyEnabled = getSetting('party_mode_enabled', 'false') === 'true';
+        const partyMax = Number(getSetting('party_mode_max_volume', '75')) || 75;
+        const vol = clampEffectiveVolume(Number(payload.volume) ?? 80, zone.maxVolume ?? 100, partyEnabled, partyMax);
         zone.volume = vol;
         this.refreshSignalPath(zone);
         if (zone.type === 'wasapi') await this.mpvPlayers.get(zone.id)?.setVolume(vol);

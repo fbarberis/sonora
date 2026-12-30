@@ -14,7 +14,9 @@ import {
   AlignLeft,
   Info,
   Tv,
+  Moon,
 } from 'lucide-react';
+import { apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { formatTime } from '../types';
 import { Artwork } from './Artwork';
@@ -48,6 +50,7 @@ export const TransportBar: React.FC = () => {
 
   const [signalOpen, setSignalOpen] = useState(false);
   const [zonesOpen, setZonesOpen] = useState(false);
+  const [sleepOpen, setSleepOpen] = useState(false);
   const [dacStatus, setDacStatus] = useState<any>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const nativeTrackUrlRef = useRef<string>('');
@@ -435,6 +438,65 @@ export const TransportBar: React.FC = () => {
           >
             <Tv className="w-4 h-4" />
           </button>
+          <div className="relative">
+            <button
+              onClick={() => setSleepOpen(!sleepOpen)}
+              title="Sleep Timer"
+              className={`p-2 rounded-lg transition flex items-center gap-1 ${
+                (zone as any).sleepTimerEndsAt || (zone as any).sleepTimerEndOfTrack
+                  ? 'text-accent bg-accent/10'
+                  : 'text-secondary hover:text-primary hover:bg-card'
+              }`}
+            >
+              <Moon className="w-4 h-4" />
+              {(zone as any).sleepTimerEndsAt ? (
+                <span className="text-[10px] font-mono">
+                  {Math.max(1, Math.ceil(((zone as any).sleepTimerEndsAt - Date.now()) / 60000))}m
+                </span>
+              ) : (zone as any).sleepTimerEndOfTrack ? (
+                <span className="text-[10px] font-mono">End</span>
+              ) : null}
+            </button>
+            {sleepOpen && (
+              <div className="absolute bottom-12 right-0 w-44 bg-panel border border-border rounded-xl shadow-2xl p-1.5 z-50 text-xs space-y-0.5">
+                <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-secondary font-semibold">
+                  Sleep Timer
+                </div>
+                {[15, 30, 45, 60].map((m) => (
+                  <button
+                    key={m}
+                    onClick={async () => {
+                      await apiPost(`/api/zones/${encodeURIComponent(zone.id)}/sleep-timer`, { minutes: m });
+                      setSleepOpen(false);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-card transition"
+                  >
+                    {m} minutos
+                  </button>
+                ))}
+                <button
+                  onClick={async () => {
+                    await apiPost(`/api/zones/${encodeURIComponent(zone.id)}/sleep-timer`, { endOfTrack: true });
+                    setSleepOpen(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-card transition"
+                >
+                  Al terminar el tema
+                </button>
+                {((zone as any).sleepTimerEndsAt || (zone as any).sleepTimerEndOfTrack) && (
+                  <button
+                    onClick={async () => {
+                      await apiPost(`/api/zones/${encodeURIComponent(zone.id)}/sleep-timer`, { minutes: 0 });
+                      setSleepOpen(false);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-lowq hover:bg-card transition"
+                  >
+                    Cancelar timer
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
           <button
             onClick={() => setQueueOpen(!queueOpen)}
             title={t('transport.queueTooltip', 'Cola de reproducción')}

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { SlidersHorizontal, X, Upload, Plus, Trash2 } from 'lucide-react';
-import { apiGet, apiPost } from '../api';
+import { SlidersHorizontal, X, Upload, Plus, Trash2, Save, Waves } from 'lucide-react';
+import { apiDelete, apiGet, apiPost } from '../api';
 import { DspConfig, PeqBand, ZoneState } from '../types';
+import { showToast } from './ToastHost';
 
 export const MuseDspModal: React.FC<{
   zone: ZoneState;
@@ -10,12 +11,22 @@ export const MuseDspModal: React.FC<{
 }> = ({ zone, onClose, onSaved }) => {
   const [dsp, setDsp] = useState<DspConfig>(structuredClone(zone.dsp));
   const [presets, setPresets] = useState<any[]>([]);
+  const [presetSearch, setPresetSearch] = useState('');
+  const [profiles, setProfiles] = useState<Array<{ id: number; name: string; config: DspConfig }>>([]);
+  const [profileName, setProfileName] = useState('');
+  const [irList, setIrList] = useState<Array<{ name: string; path: string; size: number }>>([]);
   const [curve, setCurve] = useState<Array<{ freq: number; db: number }>>([]);
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
 
+  const loadProfilesAndIrs = () => {
+    apiGet('/api/dsp/profiles').then((d) => setProfiles(Array.isArray(d?.items) ? d.items : [])).catch(() => {});
+    apiGet('/api/dsp/convolution').then((d) => setIrList(Array.isArray(d?.items) ? d.items : [])).catch(() => {});
+  };
+
   useEffect(() => {
     apiGet('/api/dsp/presets').then((d) => setPresets(d.builtin || [])).catch(() => {});
+    loadProfilesAndIrs();
   }, []);
 
   useEffect(() => {
@@ -184,17 +195,29 @@ export const MuseDspModal: React.FC<{
                 <option value="max_pcm">Fijo (Max PCM)</option>
               </select>
               {dsp.resampling !== 'native' && (
-                <select
-                  value={dsp.targetSampleRate}
-                  onChange={(e) => applyAndSave({ ...dsp, targetSampleRate: Number(e.target.value) })}
-                  className="bg-panel border border-border rounded-lg px-2.5 py-1.5 text-xs text-primary"
-                >
-                  <option value={88200}>88.2 kHz</option>
-                  <option value={96000}>96 kHz</option>
-                  <option value={176400}>176.4 kHz</option>
-                  <option value={192000}>192 kHz</option>
-                  <option value={384000}>384 kHz</option>
-                </select>
+                <>
+                  <select
+                    value={dsp.targetSampleRate}
+                    onChange={(e) => applyAndSave({ ...dsp, targetSampleRate: Number(e.target.value) })}
+                    className="bg-panel border border-border rounded-lg px-2.5 py-1.5 text-xs text-primary"
+                  >
+                    <option value={88200}>88.2 kHz</option>
+                    <option value={96000}>96 kHz</option>
+                    <option value={176400}>176.4 kHz</option>
+                    <option value={192000}>192 kHz</option>
+                    <option value={384000}>384 kHz</option>
+                  </select>
+                  <select
+                    value={dsp.resamplerQuality || 'auto'}
+                    onChange={(e) => applyAndSave({ ...dsp, resamplerQuality: e.target.value as any })}
+                    className="bg-panel border border-border rounded-lg px-2.5 py-1.5 text-xs text-primary"
+                  >
+                    <option value="auto">Calidad Auto (según hardware)</option>
+                    <option value="soxr_high">SoXR Máxima (precision 28)</option>
+                    <option value="soxr_balanced">SoXR Equilibrado (precision 20 · -50% CPU)</option>
+                    <option value="swr">SWResample Ligero (ARM / NAS)</option>
+                  </select>
+                </>
               )}
             </div>
           </div>
@@ -349,6 +372,192 @@ export const MuseDspModal: React.FC<{
                 <Plus className="w-3.5 h-3.5" /> Agregar banda
               </button>
             )}
+          </div>
+
+          {/* v2.2: OPRA / AutoEQ Quick Search */}
+          <div className="bg-card rounded-xl p-4 border border-border/50 space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-semibold">Catálogo OPRA / AutoEQ ({presets.length} modelos)</div>
+              <input
+                value={presetSearch}
+                onChange={(e) => setPresetSearch(e.target.value)}
+                placeholder="Buscar auricular (ej: HD 600, Sundara, LCD-X)..."
+                className="bg-panel border border-border rounded-lg px-2.5 py-1 text-xs w-60 outline-none focus:border-accent"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+              {presets
+                .filter((p) => {
+                  const q = presetSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    String(p.name || '').toLowerCase().includes(q) ||
+                    String(p.brand || '').toLowerCase().includes(q)
+                  );
+                })
+                .map((p) => (
+                  <button
+                    key={p.id}
+                    onClick={() => applyPreset(p.id)}
+                    className={`px-2.5 py-1 rounded-full border transition ${
+                      dsp.peqPresetId === p.id
+                        ? 'bg-accent text-white border-accent'
+                        : 'bg-panel text-secondary border-border hover:text-primary'
+                    }`}
+                  >
+                    {p.name}
+                  </button>
+                ))}
+            </div>
+          </div>
+
+          {/* v2.2: Saved DSP Profiles */}
+          <div className="bg-card rounded-xl p-4 border border-border/50 space-y-2.5 text-xs">
+            <div className="font-semibold flex items-center gap-1.5">
+              <Save className="w-3.5 h-3.5 text-accent" /> Perfiles DSP guardados
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                value={profileName}
+                onChange={(e) => setProfileName(e.target.value)}
+                placeholder="Nombre (ej: Living DAC, Auriculares noche)"
+                className="flex-1 min-w-[180px] bg-panel border border-border rounded-lg px-2.5 py-1.5 outline-none focus:border-accent"
+              />
+              <button
+                disabled={!profileName.trim()}
+                onClick={async () => {
+                  await apiPost('/api/dsp/profiles', { name: profileName.trim(), config: dsp });
+                  setProfileName('');
+                  loadProfilesAndIrs();
+                  showToast('Perfil DSP guardado', 'success');
+                }}
+                className="px-3.5 py-1.5 rounded-full bg-accent disabled:opacity-45 text-white font-semibold"
+              >
+                Guardar perfil
+              </button>
+            </div>
+            {profiles.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {profiles.map((pf) => (
+                  <div
+                    key={pf.id}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-panel border border-border"
+                  >
+                    <button
+                      onClick={() => applyAndSave({ ...dsp, ...pf.config })}
+                      className="hover:text-accent font-medium"
+                    >
+                      {pf.name}
+                    </button>
+                    <button
+                      onClick={async () => {
+                        await apiDelete(`/api/dsp/profiles/${pf.id}`);
+                        loadProfilesAndIrs();
+                      }}
+                      className="text-secondary hover:text-lowq"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* v2.2: FIR Convolution (REW .wav) */}
+          <div className="bg-card rounded-xl p-4 border border-border/50 space-y-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-semibold flex items-center gap-1.5">
+                <Waves className="w-3.5 h-3.5 text-accent" /> Convolución FIR (REW .wav)
+              </div>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(dsp.convolutionEnabled)}
+                  onChange={(e) => applyAndSave({ ...dsp, convolutionEnabled: e.target.checked })}
+                  className="accent-accent"
+                />
+                <span>{dsp.convolutionEnabled ? 'Activa' : 'Bypass'}</span>
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={dsp.convolutionIrPath || ''}
+                onChange={(e) => applyAndSave({ ...dsp, convolutionIrPath: e.target.value || null })}
+                className="flex-1 min-w-[180px] bg-panel border border-border rounded-lg px-2.5 py-1.5"
+              >
+                <option value="">Seleccionar filtro .wav...</option>
+                {irList.map((ir) => (
+                  <option key={ir.name} value={ir.path}>
+                    {ir.name} ({Math.round(ir.size / 1024)} KB)
+                  </option>
+                ))}
+              </select>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent cursor-pointer font-medium">
+                <Upload className="w-3.5 h-3.5" /> Subir .wav
+                <input
+                  type="file"
+                  accept=".wav,audio/wav"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = async () => {
+                      try {
+                        const res = await apiPost('/api/dsp/convolution/upload', {
+                          filename: file.name,
+                          base64: String(reader.result || ''),
+                        });
+                        if (res?.path) {
+                          loadProfilesAndIrs();
+                          await applyAndSave({
+                            ...dsp,
+                            enabled: true,
+                            convolutionEnabled: true,
+                            convolutionIrPath: res.path,
+                          });
+                          showToast(`Filtro IR cargado: ${res.name}`, 'success');
+                        }
+                      } catch {
+                        showToast('Error al subir filtro .wav (máx. 15 MB, RIFF/WAVE)', 'error');
+                      }
+                    };
+                    reader.readAsDataURL(file);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              {dsp.convolutionIrPath && (
+                <button
+                  onClick={async () => {
+                    const item = irList.find((x) => x.path === dsp.convolutionIrPath);
+                    if (item) {
+                      await apiDelete(`/api/dsp/convolution/${encodeURIComponent(item.name)}`);
+                      loadProfilesAndIrs();
+                    }
+                    await applyAndSave({ ...dsp, convolutionEnabled: false, convolutionIrPath: null });
+                  }}
+                  className="p-1.5 text-secondary hover:text-lowq"
+                  title="Eliminar IR"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-secondary w-20">Dry / Wet</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={dsp.convolutionDryWet ?? 100}
+                onChange={(e) => applyAndSave({ ...dsp, convolutionDryWet: Number(e.target.value) })}
+                className="flex-1 accent-accent"
+              />
+              <span className="font-mono w-10 text-right">{dsp.convolutionDryWet ?? 100}%</span>
+            </div>
           </div>
         </div>
       </div>

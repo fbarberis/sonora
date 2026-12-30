@@ -20,3 +20,5 @@ Thumbs.db
 dist-videos/
 *-video/
 launch_sonora.vbs
+__pycache__/
+*.pyc

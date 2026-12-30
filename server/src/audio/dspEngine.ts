@@ -1,8 +1,10 @@
 import { PeqBand } from './autoeqPresets.js';
+import { getEffectiveHardwareProfile } from '../system/hardwareProfile.js';
 
 export type CrossfeedMode = 'off' | 'default' | 'cmoy' | 'jmeier';
 export type VolumeLevelingMode = 'off' | 'track' | 'album';
 export type ResamplingMode = 'native' | 'max_pcm' | 'power_of_2';
+export type ResamplerQuality = 'auto' | 'soxr_high' | 'soxr_balanced' | 'swr';
 
 export interface DspConfig {
   enabled: boolean;
@@ -15,6 +17,10 @@ export interface DspConfig {
   crossfeed: CrossfeedMode;
   resampling: ResamplingMode;
   targetSampleRate: number; // 44100, 48000, 88200, 96000, 176400, 192000, 384000
+  resamplerQuality?: ResamplerQuality;
+  convolutionEnabled?: boolean;
+  convolutionIrPath?: string | null;
+  convolutionDryWet?: number; // 0..100
 }
 
 export const DEFAULT_DSP_CONFIG: DspConfig = {
@@ -34,7 +40,30 @@ export const DEFAULT_DSP_CONFIG: DspConfig = {
   crossfeed: 'off',
   resampling: 'native',
   targetSampleRate: 96000,
+  resamplerQuality: 'auto',
+  convolutionEnabled: false,
+  convolutionIrPath: null,
+  convolutionDryWet: 100,
 };
+
+export function escapeLavfiPath(filePath: string): string {
+  return String(filePath || '')
+    .replace(/\\/g, '/')
+    .replace(/:/g, '\\:')
+    .replace(/'/g, "\\'");
+}
+
+export function buildResampleFilter(targetRate: number, quality: ResamplerQuality = 'auto'): string {
+  const resolved =
+    quality === 'auto' ? getEffectiveHardwareProfile().defaultResamplerQuality : quality;
+  if (resolved === 'swr') {
+    return `aresample=${targetRate}:resampler=swr`;
+  }
+  if (resolved === 'soxr_balanced') {
+    return `aresample=${targetRate}:resampler=soxr:precision=20`;
+  }
+  return `aresample=${targetRate}:resampler=soxr:precision=28`;
+}
 
 export interface TrackAudioMeta {
   codec?: string;
@@ -134,20 +163,33 @@ export function buildLavfiFilterChain(dsp: DspConfig, track: TrackAudioMeta = {}
     filters.push(`bs2b=profile=${dsp.crossfeed}`);
   }
 
-  // 5. Sample Rate Conversion (SoX high precision resampler)
+  // 5. Sample Rate Conversion (adaptive SoXR / SWResample)
   const sourceRate = track.sample_rate || 44100;
   const targetRate = resolveTargetSampleRate(dsp, sourceRate);
   if (dsp.resampling !== 'native' && targetRate !== sourceRate) {
-    filters.push(`aresample=${targetRate}:resampler=soxr:precision=28`);
+    filters.push(buildResampleFilter(targetRate, dsp.resamplerQuality ?? 'auto'));
+  }
+
+  // 6. Optional FIR Convolution (REW .wav room correction via libavfilter afir)
+  const hasConvolution = Boolean(dsp.convolutionEnabled && dsp.convolutionIrPath);
+  let lavfiArg = filters.length > 0 ? `lavfi=[${filters.join(',')}]` : '';
+  if (hasConvolution) {
+    const escaped = escapeLavfiPath(dsp.convolutionIrPath!);
+    const wet = Math.max(0, Math.min(1, (dsp.convolutionDryWet ?? 100) / 100));
+    const dry = Number((1 - wet).toFixed(2));
+    const wetFixed = Number(wet.toFixed(2));
+    const preChain = filters.length > 0 ? `[in]${filters.join(',')}[sig];` : '';
+    const sigLabel = filters.length > 0 ? '[sig]' : '[in]';
+    lavfiArg = `lavfi=[${preChain}amovie='${escaped}'[ir];${sigLabel}[ir]afir=dry=${dry}:wet=${wetFixed}[out]]`;
   }
 
   return {
     filters,
-    lavfiArg: filters.length > 0 ? `lavfi=[${filters.join(',')}]` : '',
+    lavfiArg,
     activeGainDb,
     levelingGainDb: Number(levelingGainDb.toFixed(2)),
     targetRate,
-    hasActiveProcessing: filters.length > 0,
+    hasActiveProcessing: filters.length > 0 || hasConvolution,
   };
 }
 

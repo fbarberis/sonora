@@ -20,7 +20,6 @@ import {
   Moon,
   Tv,
   ArrowUpCircle,
-  Download,
   X,
 } from 'lucide-react';
 import { useSonoraStore } from './store';

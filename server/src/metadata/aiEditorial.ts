@@ -18,9 +18,9 @@ export const AI_PROVIDERS: AiProviderInfo[] = [
     isFree: true,
     needsKey: false,
     defaultModel: 'qwen3.5:9b',
-    models: ['qwen3.5:9b', 'gemma4:12b', 'qwen3:8b', 'llama3.1:8b'],
+    models: ['qwen3.5:9b', 'gemma4:12b', 'qwen3:8b', 'llama3.1:8b', 'qwen3:4b', 'gemma3:4b', 'llama3.2:3b', 'qwen2.5:1.5b'],
     keyUrl: 'https://ollama.com/download',
-    docsNote: '100% offline y privado en tu propia PC.',
+    docsNote: '100% offline en tu equipo. Modelos 1.5B–4B corren en CPU / RPi 5 (8 GB) / GPU 4 GB; 8B–12B recomendados con 8–12 GB VRAM.',
   },
   {
     id: 'freellm',
@@ -115,6 +115,7 @@ export async function callLlm(
 
   if (provider === 'ollama') {
     const baseUrl = getSetting('ollama_url', 'http://127.0.0.1:11434').replace(/\/$/, '');
+    const ollamaTimeout = opts?.timeoutMs ?? (Number(getSetting('ollama_timeout_ms', '180000')) || 180000);
     const res = await fetch(`${baseUrl}/api/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -124,7 +125,7 @@ export async function callLlm(
         stream: false,
         options: { temperature, num_predict: maxTokens ?? 300 },
       }),
-      signal: AbortSignal.timeout(opts?.timeoutMs ?? 60000),
+      signal: AbortSignal.timeout(ollamaTimeout),
     });
     if (!res.ok) throw new Error(`Ollama error ${res.status}`);
     const data = (await res.json()) as any;
