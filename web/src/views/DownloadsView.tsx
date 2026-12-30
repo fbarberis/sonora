@@ -12,6 +12,7 @@ import { useSonoraStore } from '../store';
 import { formatTime } from '../types';
 import { Artwork, FormatBadge } from '../components/Artwork';
 import { useI18n } from '../i18n/useI18n';
+import { requestConfirm } from '../components/PromptModal';
 
 function fmtSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
@@ -98,6 +99,13 @@ export const DownloadsView: React.FC = () => {
   };
 
   const handleDelete = async (id: number) => {
+    const ok = await requestConfirm({
+      title: t('downloads.deleteTitle', 'Eliminar descarga'),
+      message: t('downloads.deleteConfirm', 'Se eliminará esta canción del almacenamiento offline de este dispositivo.'),
+      confirmLabel: t('common.delete', 'Eliminar'),
+      danger: true,
+    });
+    if (!ok) return;
     if (playingId === id && audioRef.current) {
       audioRef.current.pause();
       setPlayingId(null);
@@ -107,7 +115,13 @@ export const DownloadsView: React.FC = () => {
   };
 
   const handleClear = async () => {
-    if (!window.confirm('¿Borrar todas las canciones descargadas offline de este dispositivo?')) return;
+    const ok = await requestConfirm({
+      title: t('downloads.clearTitle', 'Borrar descargas'),
+      message: t('downloads.clearConfirm', '¿Borrar todas las canciones descargadas offline de este dispositivo?'),
+      confirmLabel: t('common.delete', 'Eliminar'),
+      danger: true,
+    });
+    if (!ok) return;
     if (audioRef.current) audioRef.current.pause();
     setPlayingId(null);
     await clearAllDownloads();
@@ -125,22 +139,23 @@ export const DownloadsView: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <div className="text-xs uppercase tracking-[0.2em] text-accent font-semibold">Sonora Offline / ARC</div>
-          <h1 className="font-editorial text-4xl font-semibold mt-0.5">Descargas locales</h1>
+          <h1 className="font-editorial text-4xl font-semibold mt-0.5">{t('downloads.title', 'Descargas locales')}</h1>
           <div className="text-xs text-secondary mt-1 flex items-center gap-2">
             <HardDrive className="w-3.5 h-3.5" />
-            {items.length} canciones · {fmtSize(totalBytes)} guardados en este dispositivo
+            {items.length} {t('common.tracks', 'tracks')} · {fmtSize(totalBytes)} {t('downloads.storedOnDevice', 'guardados en este dispositivo')}
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label={t('downloads.qualityTitle', 'Calidad para descargas y streaming móvil')}
             value={mobileQuality}
             onChange={(e) => setMobileQuality(e.target.value as any)}
             className="bg-card border border-border rounded-full px-3 py-1.5 text-xs text-primary"
-            title="Calidad para descargas y streaming móvil"
+            title={t('downloads.qualityTitle', 'Calidad para descargas y streaming móvil')}
           >
-            <option value="mp3_320">Calidad: MP3 320k (ahorra espacio)</option>
-            <option value="original">Calidad: Original (FLAC Hi-Res)</option>
+            <option value="mp3_320">{t('downloads.qualityMp3', 'Calidad: MP3 320k (ahorra espacio)')}</option>
+            <option value="original">{t('downloads.qualityOriginal', 'Calidad: Original (FLAC Hi-Res)')}</option>
           </select>
 
           {items.length > 0 && (
@@ -148,7 +163,7 @@ export const DownloadsView: React.FC = () => {
               onClick={handleClear}
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-card hover:bg-elevated border border-border text-xs text-secondary hover:text-lowq"
             >
-              <Trash2 className="w-3.5 h-3.5" /> Borrar todo
+              <Trash2 className="w-3.5 h-3.5" /> {t('downloads.clearAll', 'Borrar todo')}
             </button>
           )}
         </div>
@@ -156,9 +171,10 @@ export const DownloadsView: React.FC = () => {
 
       {/* Carpeta de descargas en disco (Server) */}
       <div className="bg-card/60 border border-border/50 rounded-2xl p-4 space-y-2">
-        <div className="text-xs font-semibold">Carpeta de descargas en disco (PC / Servidor)</div>
+        <div className="text-xs font-semibold">{t('downloads.diskFolderTitle', 'Carpeta de descargas en disco (PC / Servidor)')}</div>
         <div className="flex flex-wrap gap-2">
           <input
+            aria-label={t('downloads.diskFolderTitle', 'Carpeta de descargas en disco (PC / Servidor)')}
             value={downloadDir}
             onChange={(e) => {
               setDownloadDir(e.target.value);
@@ -177,13 +193,13 @@ export const DownloadsView: React.FC = () => {
             }}
             className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold"
           >
-            {dirSaved ? 'Guardado ✓' : 'Guardar'}
+            {dirSaved ? `${t('common.saved', 'Guardado')} ✓` : t('common.save', 'Guardar')}
           </button>
           <button
             onClick={() => apiPost('/api/downloads/open-folder', {}).catch(() => {})}
             className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-panel border border-border hover:border-accent text-xs font-medium"
           >
-            <FolderOpen className="w-3.5 h-3.5" /> Abrir en Explorer
+            <FolderOpen className="w-3.5 h-3.5" /> {t('downloads.openFolderBtn', 'Abrir en Explorer')}
           </button>
         </div>
       </div>
@@ -191,9 +207,9 @@ export const DownloadsView: React.FC = () => {
       {items.length === 0 ? (
         <div className="bg-card/50 border border-dashed border-border rounded-2xl p-10 text-center space-y-2">
           <Download className="w-10 h-10 text-secondary mx-auto opacity-40" />
-          <div className="text-sm font-medium">Aún no descargaste música en este dispositivo</div>
+          <div className="text-sm font-medium">{t('downloads.emptyTitle', 'Aún no descargaste música en este dispositivo')}</div>
           <div className="text-xs text-secondary">
-            Abrí cualquier álbum o tema y tocá <strong>Descargar</strong> para escucharlo offline sin conexión.
+            {t('downloads.emptyDesc', 'Abrí cualquier álbum o tema y tocá Descargar para escucharlo offline sin conexión.')}
           </div>
         </div>
       ) : (
@@ -232,7 +248,7 @@ export const DownloadsView: React.FC = () => {
                 {active && (rec.lyrics_lrc || rec.lyrics_plain) && (
                   <button
                     onClick={() => setShowLyrics((v) => !v)}
-                    title="Letras offline"
+                    title={t('downloads.offlineLyrics', 'Letras offline')}
                     className={`p-2 rounded-lg transition ${showLyrics ? 'text-accent bg-accent/15' : 'text-secondary hover:text-primary'}`}
                   >
                     <AlignLeft className="w-4 h-4" />
@@ -240,7 +256,8 @@ export const DownloadsView: React.FC = () => {
                 )}
                 <button
                   onClick={() => handleDelete(rec.id)}
-                  title="Eliminar descarga"
+                  aria-label={t('downloads.deleteTitle', 'Eliminar descarga')}
+                  title={t('downloads.deleteTitle', 'Eliminar descarga')}
                   className="p-2 text-secondary hover:text-lowq"
                 >
                   <Trash2 className="w-4 h-4" />
@@ -264,10 +281,10 @@ export const DownloadsView: React.FC = () => {
           <div className="bg-card/80 border border-accent/30 rounded-2xl p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div className="text-xs font-semibold text-accent flex items-center gap-1.5">
-                <AlignLeft className="w-4 h-4" /> Letras offline — {activeRec.title}
+                <AlignLeft className="w-4 h-4" /> {t('downloads.offlineLyrics', 'Letras offline')} — {activeRec.title}
               </div>
               <button onClick={() => setShowLyrics(false)} className="text-xs text-secondary hover:text-primary">
-                Cerrar
+                {t('common.close', 'Cerrar')}
               </button>
             </div>
             {lrcLines.length > 0 ? (

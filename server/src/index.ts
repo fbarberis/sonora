@@ -5,7 +5,8 @@ import websocket from '@fastify/websocket';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ARTWORK_DIR, getDb, closeDb } from './db/index.js';
+import { ARTWORK_DIR, getDb, closeDb, getSetting, setSetting } from './db/index.js';
+import { normalizeGenres } from './library/genreNormalizer.js';
 import { registerApiRoutes } from './api/routes.js';
 import { ZoneManager } from './zones/zoneManager.js';
 import { setScanProgressListener, startFolderWatcher, stopFolderWatcher } from './library/scanner.js';
@@ -23,7 +24,29 @@ async function main() {
   getDb();
 
   const app = Fastify({ logger: false, bodyLimit: 5 * 1024 * 1024 });
-  await app.register(cors, { origin: true });
+  await app.register(cors, {
+    origin: (origin, cb) => {
+      if (!origin) return cb(null, true);
+      try {
+        const u = new URL(origin);
+        const h = u.hostname.toLowerCase();
+        const isLocal =
+          h === 'localhost' ||
+          h === '127.0.0.1' ||
+          h === '[::1]' ||
+          h === '::1' ||
+          h.startsWith('192.168.') ||
+          h.startsWith('10.') ||
+          h.startsWith('100.') ||
+          /^172\.(1[6-9]|2\d|3[0-1])\./.test(h) ||
+          h.endsWith('.ts.net') ||
+          h.endsWith('.local');
+        return cb(null, isLocal);
+      } catch {
+        return cb(null, false);
+      }
+    },
+  });
   await app.register(websocket);
 
   // Serve cached album/artist artwork with revalidation so clients always see fresh enriched images
@@ -119,6 +142,11 @@ async function main() {
 
   setTimeout(() => {
     try {
+      if (getSetting('genres_normalized_v2', '') !== 'true') {
+        const res = normalizeGenres();
+        setSetting('genres_normalized_v2', 'true');
+        console.log(`[Sonora Core] Normalized genres: ${res.beforeCount} -> ${res.afterCount} (${res.remappedLinks} links remapped)`);
+      }
       startFolderWatcher();
       sendspinBridge.start();
     } catch {

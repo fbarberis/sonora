@@ -5,6 +5,8 @@ import { apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { Artwork } from './Artwork';
 import { useI18n } from '../i18n/useI18n';
+import { requestConfirm } from './PromptModal';
+import { Dialog } from './Dialog';
 
 export const QueueDrawer: React.FC<{
   zone: ZoneState;
@@ -20,7 +22,12 @@ export const QueueDrawer: React.FC<{
   };
 
   return (
-    <div className="fixed top-0 right-0 bottom-20 w-96 max-w-[92vw] z-40 bg-panel border-l border-border shadow-2xl flex flex-col">
+    <Dialog
+      onClose={onClose}
+      ariaLabel={t('queue.drawerTitle', 'Cola de reproducción')}
+      overlayClassName="fixed inset-0 z-40 bg-black/35 flex justify-end"
+      className="w-96 max-w-[92vw] h-[calc(100dvh-5rem)] bg-panel border-l border-border shadow-2xl flex flex-col"
+    >
       <div className="flex items-center justify-between px-4 py-3.5 border-b border-border">
         <div>
           <div className="text-sm font-semibold">{t('queue.drawerTitle', 'Cola de reproducción')}</div>
@@ -32,15 +39,33 @@ export const QueueDrawer: React.FC<{
               navigate({ view: 'queue' });
               onClose();
             }}
+            aria-label={t('queue.openFullQueue', 'Ver Cola / Now Playing completa')}
             title={t('queue.openFullQueue', 'Ver Cola / Now Playing completa')}
-            className="p-1.5 text-secondary hover:text-primary"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-secondary hover:text-primary hover:bg-card"
           >
             <Maximize2 className="w-4 h-4" />
           </button>
-          <button onClick={onClear} title={t('queue.clearQueue', 'Limpiar cola')} className="p-1.5 text-secondary hover:text-primary">
+          <button
+            onClick={async () => {
+              const ok = await requestConfirm({
+                title: t('queue.clearQueue', 'Limpiar cola'),
+                message: t('queue.clearConfirm', 'Se quitarán todas las pistas de la cola actual.'),
+                confirmLabel: t('queue.clearQueue', 'Limpiar cola'),
+                danger: true,
+              });
+              if (ok) onClear();
+            }}
+            aria-label={t('queue.clearQueue', 'Limpiar cola')}
+            title={t('queue.clearQueue', 'Limpiar cola')}
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-secondary hover:text-lowq hover:bg-card"
+          >
             <Trash2 className="w-4 h-4" />
           </button>
-          <button onClick={onClose} className="p-1.5 text-secondary hover:text-primary">
+          <button
+            onClick={onClose}
+            aria-label={t('common.close', 'Cerrar')}
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-secondary hover:text-primary hover:bg-card"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -84,20 +109,22 @@ export const QueueDrawer: React.FC<{
                 </div>
                 <div className="text-[11px] text-secondary truncate">{t.artist_name}</div>
               </button>
-              <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
+              <div className="flex items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition">
                 <button
                   onClick={() => feedback(t.id, true)}
+                  aria-label="Like for Radio"
                   title="Me gusta para Radio"
-                  className="p-1 text-secondary hover:text-highq"
+                  className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-secondary hover:text-highq hover:bg-panel"
                 >
-                  <ThumbsUp className="w-3 h-3" />
+                  <ThumbsUp className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={() => feedback(t.id, false)}
+                  aria-label="Less like this"
                   title="Menos como esto"
-                  className="p-1 text-secondary hover:text-lowq"
+                  className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-secondary hover:text-lowq hover:bg-panel"
                 >
-                  <ThumbsDown className="w-3 h-3" />
+                  <ThumbsDown className="w-3.5 h-3.5" />
                 </button>
               </div>
               <span className="text-[10px] font-mono text-secondary w-9 text-right">{formatTime(t.duration_sec)}</span>
@@ -108,6 +135,6 @@ export const QueueDrawer: React.FC<{
           <div className="text-center text-xs text-secondary py-12">{t('queue.emptyDrawer', 'Tu cola está vacía.')}</div>
         )}
       </div>
-    </div>
+    </Dialog>
   );
 };

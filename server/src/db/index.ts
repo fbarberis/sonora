@@ -119,6 +119,10 @@ export function initDb(dbPath: string = DB_PATH): DbHandle {
     "INSERT OR IGNORE INTO user_profiles (id, name, avatar_color) VALUES (1, 'Principal', '#6B6ED9')"
   ).run();
 
+  db.prepare(
+    "UPDATE tracks SET lyrics_lrc = NULL, lyrics_plain = NULL, lyrics_source = NULL, lyrics_fetched_at = NULL WHERE lyrics_plain = '[object Object]' OR lyrics_lrc = '[object Object]'"
+  ).run();
+
   dbInstance = db;
   return db;
 }

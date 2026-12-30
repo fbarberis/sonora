@@ -251,6 +251,7 @@ export const DisplayView: React.FC = () => {
           <span className="font-editorial text-lg font-semibold leading-none tracking-wide">Sonora</span>
           {zones.length > 1 && (
             <select
+              aria-label="Audio zone"
               value={zone?.id || ''}
               onChange={(e) => setZoneId(e.target.value)}
               className="ml-2 bg-transparent text-xs text-white/90 outline-none border-l border-white/20 pl-2.5"
@@ -387,10 +388,10 @@ export const DisplayView: React.FC = () => {
                 <div className="flex-1 min-w-0">
                   <WaveformScrubber
                     peaksJson={track.waveform_peaks_json}
-                    position={smoothPos}
-                    duration={dur}
-                    onSeek={() => {}}
+                    positionSec={smoothPos}
+                    durationSec={dur}
                     height={36}
+                    interactive={false}
                   />
                 </div>
                 <span className="text-xs font-mono opacity-80 w-10 shrink-0">{formatTime(dur)}</span>

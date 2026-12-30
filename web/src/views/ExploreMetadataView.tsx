@@ -23,9 +23,13 @@ export const ExploreMetadataView: React.FC = () => {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [credits, setCredits] = useState<any[]>([]);
+  const [creditsTotal, setCreditsTotal] = useState(0);
   const [topRoles, setTopRoles] = useState<Array<{ role_name: string; person_count: number }>>([]);
   const [labels, setLabels] = useState<any[]>([]);
+  const [labelsTotal, setLabelsTotal] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const PAGE_SIZE = 120;
 
   useEffect(() => {
     setRoleFilter('');
@@ -36,32 +40,74 @@ export const ExploreMetadataView: React.FC = () => {
     const timer = setTimeout(() => {
       if (tab === 'labels') {
         const p = new URLSearchParams();
-        p.set('limit', '120');
+        p.set('limit', String(PAGE_SIZE));
+        p.set('offset', '0');
         if (search.trim()) p.set('search', search.trim());
         apiGet(`/api/explore/labels?${p.toString()}`)
-          .then((d) => setLabels(d.items || []))
-          .catch(() => setLabels([]))
+          .then((d) => {
+            setLabels(d.items || []);
+            setLabelsTotal(d.total ?? (d.items?.length || 0));
+          })
+          .catch(() => {
+            setLabels([]);
+            setLabelsTotal(0);
+          })
           .finally(() => setLoading(false));
       } else {
         const p = new URLSearchParams();
         p.set('category', tab);
-        p.set('limit', '120');
+        p.set('limit', String(PAGE_SIZE));
+        p.set('offset', '0');
         if (roleFilter) p.set('role', roleFilter);
         if (search.trim()) p.set('search', search.trim());
         apiGet(`/api/explore/credits?${p.toString()}`)
           .then((d) => {
             setCredits(d.items || []);
+            setCreditsTotal(d.total ?? (d.items?.length || 0));
             setTopRoles(d.topRoles || []);
           })
           .catch(() => {
             setCredits([]);
+            setCreditsTotal(0);
             setTopRoles([]);
           })
           .finally(() => setLoading(false));
       }
-    }, 120);
+    }, 150);
     return () => clearTimeout(timer);
   }, [tab, search, roleFilter, metadataVersion]);
+
+  const loadMoreExplore = () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    if (tab === 'labels') {
+      const p = new URLSearchParams();
+      p.set('limit', String(PAGE_SIZE));
+      p.set('offset', String(labels.length));
+      if (search.trim()) p.set('search', search.trim());
+      apiGet(`/api/explore/labels?${p.toString()}`)
+        .then((d) => {
+          setLabels((prev) => [...prev, ...(d.items || [])]);
+          setLabelsTotal(d.total ?? labelsTotal);
+        })
+        .catch(() => {})
+        .finally(() => setLoadingMore(false));
+    } else {
+      const p = new URLSearchParams();
+      p.set('category', tab);
+      p.set('limit', String(PAGE_SIZE));
+      p.set('offset', String(credits.length));
+      if (roleFilter) p.set('role', roleFilter);
+      if (search.trim()) p.set('search', search.trim());
+      apiGet(`/api/explore/credits?${p.toString()}`)
+        .then((d) => {
+          setCredits((prev) => [...prev, ...(d.items || [])]);
+          setCreditsTotal(d.total ?? creditsTotal);
+        })
+        .catch(() => {})
+        .finally(() => setLoadingMore(false));
+    }
+  };
 
   return (
     <div className="p-4 sm:p-6 md:p-8 space-y-5 sm:space-y-6 max-w-7xl mx-auto pb-20 min-w-0">
@@ -158,7 +204,7 @@ export const ExploreMetadataView: React.FC = () => {
               >
                 <div className="w-12 h-12 shrink-0 rounded-full overflow-hidden bg-panel border border-border/60 flex items-center justify-center text-xs font-semibold text-accent">
                   {c.image_path ? (
-                    <img src={c.image_path} alt={c.person_name} className="w-full h-full object-cover" />
+                    <Artwork src={c.image_path} alt="" rounded="rounded-full" className="w-full h-full object-cover" />
                   ) : (
                     initials || <User className="w-4 h-4 text-secondary" />
                   )}
@@ -214,6 +260,21 @@ export const ExploreMetadataView: React.FC = () => {
               No se encontraron sellos discográficos todavía.
             </div>
           )}
+        </div>
+      )}
+
+      {!loading && ((tab === 'labels' && labels.length < labelsTotal) || (tab !== 'labels' && credits.length < creditsTotal)) && (
+        <div className="flex justify-center pt-4">
+          <button
+            type="button"
+            onClick={loadMoreExplore}
+            disabled={loadingMore}
+            className="px-6 py-2.5 rounded-full bg-card hover:bg-elevated border border-border text-xs font-semibold text-primary transition disabled:opacity-50"
+          >
+            {loadingMore
+              ? t('common.loading', 'Cargando...')
+              : `${t('common.loadMore', 'Cargar más')} (${tab === 'labels' ? `${labels.length} / ${labelsTotal}` : `${credits.length} / ${creditsTotal}`})`}
+          </button>
         </div>
       )}
     </div>

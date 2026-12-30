@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { buildLavfiFilterChain, DspConfig, TrackAudioMeta } from './dspEngine.js';
 
 export type SignalQuality = 'lossless' | 'enhanced' | 'high_quality' | 'low_quality';
@@ -109,13 +110,23 @@ export function computeSignalPath(
 
   if (dsp.enabled) {
     if (dsp.volumeLeveling !== 'off') {
-      dspApplied = true;
-      stages.push({
-        kind: 'dsp',
-        title: 'Volume Leveling',
-        subtitle: `${chain.levelingGainDb >= 0 ? '+' : ''}${chain.levelingGainDb} dB (${dsp.volumeLeveling}, target ${dsp.targetLufs} LUFS)`,
-        quality: 'enhanced',
-      });
+      const hasLufs = typeof track.lufs === 'number' && Number.isFinite(track.lufs);
+      if (hasLufs) {
+        dspApplied = true;
+        stages.push({
+          kind: 'dsp',
+          title: 'Volume Leveling',
+          subtitle: `${chain.levelingGainDb >= 0 ? '+' : ''}${chain.levelingGainDb} dB (${dsp.volumeLeveling}, target ${dsp.targetLufs} LUFS)`,
+          quality: 'enhanced',
+        });
+      } else {
+        stages.push({
+          kind: 'dsp',
+          title: 'Volume Leveling',
+          subtitle: 'Pending LUFS analysis (bypassed)',
+          quality: sourceQuality,
+        });
+      }
     }
 
     if (dsp.headroomDb < -0.05) {
@@ -165,6 +176,16 @@ export function computeSignalPath(
         kind: 'dsp',
         title: 'Sample Rate Conversion',
         subtitle: `${formatSampleRate(track.sample_rate)} → ${formatSampleRate(chain.targetRate)} (SoXR)`,
+        quality: 'enhanced',
+      });
+    }
+
+    if (dsp.convolutionEnabled && dsp.convolutionIrPath) {
+      dspApplied = true;
+      stages.push({
+        kind: 'dsp',
+        title: 'FIR Convolution',
+        subtitle: `${path.basename(dsp.convolutionIrPath)} · Dry/Wet ${dsp.convolutionDryWet ?? 100}%`,
         quality: 'enhanced',
       });
     }

@@ -111,6 +111,8 @@ export interface Album {
   primary_codec?: string | null;
   max_sample_rate?: number;
   max_bit_depth?: number;
+  dynamic_range?: number | null;
+  last_played_at?: string | null;
   is_lossless: number;
   is_hires: number;
   is_dsd: number;

@@ -5,6 +5,7 @@ import { downloadTrack } from '../offline/downloadManager';
 import { useSonoraStore } from '../store';
 import { formatTime } from '../types';
 import { Artwork, FormatBadge } from './Artwork';
+import { Dialog } from './Dialog';
 
 export const TrackDetailModal: React.FC<{ trackId: number; onClose: () => void }> = ({ trackId, onClose }) => {
   const { playAlbumTracks, zoneControl, navigate, mobileQuality } = useSonoraStore();
@@ -86,11 +87,12 @@ export const TrackDetailModal: React.FC<{ trackId: number; onClose: () => void }
   const { track, credits, recommendations } = data;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
-      <div
-        className="bg-panel border border-border rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <Dialog
+      onClose={onClose}
+      ariaLabel={track.title}
+      overlayClassName="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+      className="bg-panel border border-border rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden"
+    >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-border">
           <div className="flex items-center gap-4 min-w-0">
@@ -129,7 +131,7 @@ export const TrackDetailModal: React.FC<{ trackId: number; onClose: () => void }
             >
               <Download className={`w-4 h-4 ${downloading ? 'animate-pulse' : ''}`} />
             </button>
-            <button onClick={onClose} className="text-secondary hover:text-primary p-1">
+            <button onClick={onClose} aria-label="Close" className="text-secondary hover:text-primary p-1.5 rounded-lg hover:bg-card">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -354,8 +356,7 @@ export const TrackDetailModal: React.FC<{ trackId: number; onClose: () => void }
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 };
 

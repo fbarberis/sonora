@@ -10,6 +10,29 @@ El flujo de **GitHub Actions** extrae automáticamente la sección de cada tag (
 
 ---
 
+## [v2.1.0] — 2026-12-30
+
+### Added
+- **Audiophile v2.1–v2.2 Features:** DR14 dynamic range analysis (with automatic backfill for previously analyzed tracks), fuzzy search, Last.fm & ListenBrainz scrobbling, Library/Settings JSON backup & restore, digital booklets, FIR room/headphone convolution (REW `.wav`), Party Mode with salted `scrypt` PIN & HTTP 429 rate limiting, Signal Path card, hardware performance profiles (`auto` / `low_power` / `balanced` / `high`), and native Electron folder picker (`sonora:pick-folder`).
+
+### Audio Engine & Playback Quality
+- **Zero-Dropout WASAPI & RAM Pre-Buffering:** switched `mpv` to `--wasapi-exclusive-buffer=default`, added 128 MiB RAM pre-buffering (`--cache=yes`, `--demuxer-max-bytes=128MiB`, `--demuxer-readahead-secs=30`, `--audio-buffer=1.0`), `--audio-stream-silence=yes`, `--audio-wait-open=0.15`, and `PRIORITY_HIGH` on the `mpv` process.
+- **Eliminated On-Play Disk Contention:** removed automatic `ffmpeg` analysis spikes triggered during track playback start.
+- **Web/Cast Stream & DSP Integrity:** added `-vn -map 0:a:0` to prevent embedded FLAC artwork from corrupting MP3 transcodes, wired real FIR convolution via `-filter_complex` (`afir`) on web/cast streams, defaulted desktop web streaming to lossless (`original`), reloaded streams cleanly on live DSP changes while preserving playback position, and restored `positionSec` on page reload.
+- **Truthful Signal Path & Plex Metadata:** added the `FIR Convolution` stage (never reporting Bit-Perfect when FIR is active), reported honest `bypassed` status for Volume Leveling when LUFS is pending, and fixed Plex DSD (`dsd|dsf|dff`) / lossless classification.
+
+### UI, Mobile, i18n & Accessibility
+- **Clean Default Now Playing & Mobile Lyrics Fix:** default `NowPlayingOverlay` view is now artwork & controls only (Lyrics and Album info toggle manually). On mobile, opening Lyrics cleanly replaces the artwork with a compact mini-player strip and zero overlap; the mobile header bar hides the redundant format pill on `< sm` to eliminate button collisions.
+- **Embedded Lyrics Fix (`[object Object]`):** updated `extractEmbeddedLyrics` for `music-metadata` v10+ (`{ text, syncText }` objects converted to LRC/plain text) with automatic SQLite cleanup of corrupted cached rows.
+- **100% ES/EN i18n Parity (`712/712` keys):** completed full localization across MUSE DSP Engine, Quick Guide, Tracks, Playlists (including starter Smart Playlists), History, Offline Downloads, Hardware & Backup, Sleep Timer, and Now Playing.
+- **Accessibility & Stability:** added React `ErrorBoundary`, accessible `<Dialog>` focus trap, WCAG AA contrast across Dark/Light themes, automatic case/diacritic genre normalization, and `tsc --noEmit` enforcement in the `web` build.
+
+### Security
+- **Secret Masking & Safe Saves:** masked all API keys, tokens, and hashes in `GET /api/settings` and backup exports; `POST /api/settings` ignores empty secret fields unless explicitly listed in `clearSecrets`.
+- **Network & Electron Hardening:** restricted CORS to localhost / private LAN / Tailscale origins and registered Electron `setWindowOpenHandler` to open external links safely in the system browser.
+
+---
+
 ## [v2.0.1] — 2026-12-30
 
 ### Added

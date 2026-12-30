@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { SignalPathReport } from '../types';
 import { Sparkles, X, Download } from 'lucide-react';
 
@@ -14,15 +14,30 @@ export const SignalPathPopover: React.FC<{
   onClose: () => void;
   onOpenDsp: () => void;
 }> = ({ report, onClose, onOpenDsp }) => {
+  useEffect(() => {
+    if (!report) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [report, onClose]);
+
   if (!report) return null;
 
   return (
     <div
-      className="fixed inset-0 z-[60] bg-black/60 md:bg-transparent md:pointer-events-none flex items-end md:block"
+      className="fixed inset-0 z-[60] bg-black/60 md:bg-black/20 flex items-end md:block"
       onClick={onClose}
     >
       <div
-        className="w-full md:w-80 md:absolute md:bottom-20 md:left-4 md:pointer-events-auto bg-panel border border-border rounded-t-2xl md:rounded-xl shadow-2xl p-5 md:p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-h-[82dvh] overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Signal Path"
+        className="w-full md:w-80 md:absolute md:bottom-20 md:left-4 bg-panel border border-border rounded-t-2xl md:rounded-xl shadow-2xl p-5 md:p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-h-[82dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-border/60">
@@ -37,6 +52,7 @@ export const SignalPathPopover: React.FC<{
           </div>
           <button
             onClick={onClose}
+            aria-label="Close Signal Path"
             className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-secondary hover:text-primary hover:bg-card"
           >
             <X className="w-5 h-5 md:w-4 md:h-4" />

@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, AlertCircle, RefreshCw, Trash2, ExternalLink, Loader2, Server } from 'lucide-react';
 import { apiDelete, apiGet, apiPost } from '../api';
 import { useI18n } from '../i18n/useI18n';
+import { requestConfirm } from './PromptModal';
+import { formatDateTime } from '../utils/formatDate';
 
 export const PlexPanel: React.FC = () => {
   const { t } = useI18n();
@@ -96,6 +98,14 @@ export const PlexPanel: React.FC = () => {
   };
 
   const handleRemove = async () => {
+    const count = status?.counts?.albums || 0;
+    const ok = await requestConfirm({
+      title: t('plex.removeBtn', 'Quitar de biblioteca'),
+      message: `${t('plex.removeConfirm', 'Se quitarán los álbumes importados de Plex de Sonora')} (${count}). Tu servidor Plex no se modifica.`,
+      confirmLabel: t('plex.removeBtn', 'Quitar de biblioteca'),
+      danger: true,
+    });
+    if (!ok) return;
     setRemoving(true);
     try {
       const res = await apiDelete('/api/plex/library');
@@ -224,7 +234,7 @@ export const PlexPanel: React.FC = () => {
               <div className="text-xs text-secondary">
                 {status.counts?.albums || 0} {t('common.albums', 'álbumes')} · {status.counts?.tracks || 0} tracks ·{' '}
                 {status.counts?.playlists || 0} playlists
-                {status.lastSync ? ` · ${new Date(status.lastSync).toLocaleString()}` : ''}
+                {status.lastSync ? ` · ${formatDateTime(status.lastSync)}` : ''}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">

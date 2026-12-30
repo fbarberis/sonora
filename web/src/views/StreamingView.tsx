@@ -178,7 +178,9 @@ export const StreamingView: React.FC = () => {
     providerFilter === 'all' ? items : items.filter((it) => it.provider === providerFilter);
 
   const modeBar = (
-    <div className="px-8 pt-6 pb-2 max-w-7xl mx-auto flex flex-wrap items-center gap-2">
+    <div className="px-4 sm:px-8 pt-6 pb-2 max-w-7xl mx-auto space-y-3">
+      <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-none">{t('nav.streaming', 'Streaming')}</h1>
+      <div className="flex flex-wrap items-center gap-2">
       <button
         onClick={() => setSourceMode('ytmusic')}
         className={`px-4 py-1.5 rounded-full text-xs font-semibold border transition ${
@@ -211,6 +213,7 @@ export const StreamingView: React.FC = () => {
       >
         Music Assistant (Homelab · Tidal + Spotify)
       </button>
+      </div>
     </div>
   );
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Home,
   Disc3,
@@ -21,6 +21,7 @@ import {
   Tv,
   ArrowUpCircle,
   X,
+  Menu,
 } from 'lucide-react';
 import { useSonoraStore } from './store';
 import { apiGet, apiPost } from './api';
@@ -31,6 +32,7 @@ import { TrackDetailModal } from './components/TrackDetailModal';
 import { OnboardingModal } from './components/OnboardingModal';
 import { PromptModalHost, requestPrompt } from './components/PromptModal';
 import { ToastHost } from './components/ToastHost';
+import { Dialog } from './components/Dialog';
 import { HomeView } from './views/HomeView';
 import { AlbumsView } from './views/AlbumsView';
 import { AlbumDetailView } from './views/AlbumDetailView';
@@ -147,6 +149,15 @@ export const App: React.FC = () => {
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckInfo | null>(null);
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+    setMobileMoreOpen(false);
+  }, [route]);
 
   const checkUpdatesSilently = (force = false) => {
     apiGet(`/api/updates/check${force ? '?force=1' : ''}`)
@@ -474,14 +485,14 @@ export const App: React.FC = () => {
               <span className="flex items-center gap-2">
                 <Search className="w-3.5 h-3.5" /> {t('nav.searchPlaceholder', 'Buscar...')}
               </span>
-              <kbd className="text-[10px] font-mono opacity-50">{t('nav.searchHint', 'Ctrl K')}</kbd>
+              <kbd className="text-[10px] font-mono text-secondary">{t('nav.searchHint', 'Ctrl K')}</kbd>
             </button>
           </div>
 
           <nav className="flex-1 px-2.5 space-y-5 overflow-y-auto pb-4">
             {NAV_GROUPS.map((group) => (
               <div key={group.key} className="space-y-0.5">
-                <div className="px-3 pb-1 text-[10px] uppercase tracking-[0.16em] text-secondary/60 font-medium">
+                <div className="px-3 pb-1 text-[10px] uppercase tracking-[0.16em] text-secondary font-medium">
                   {t(group.key, group.title)}
                 </div>
                 {group.items.map(({ view, key, label, icon: Icon }) => {
@@ -598,8 +609,63 @@ export const App: React.FC = () => {
         )}
 
         {/* Main Content */}
-        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden">{renderView()}</main>
+        <main ref={mainRef} className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden">{renderView()}</main>
       </div>
+
+      {/* Mobile "More" Drawer (< md) — exposes all 6 previously unreachable sections */}
+      <Dialog
+        open={mobileMoreOpen}
+        onClose={() => setMobileMoreOpen(false)}
+        ariaLabel={t('nav.more', 'Más')}
+        overlayClassName="fixed inset-0 z-[65] bg-black/60 backdrop-blur-sm md:hidden flex items-end"
+        className="w-full bg-panel border-t border-border rounded-t-2xl p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-3 max-h-[75dvh] overflow-y-auto"
+      >
+        <div className="flex items-center justify-between pb-2 border-b border-border/60">
+          <span className="text-sm font-semibold">{t('nav.more', 'Más secciones')}</span>
+          <button
+            type="button"
+            onClick={() => setMobileMoreOpen(false)}
+            aria-label={t('common.close', 'Cerrar')}
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-secondary hover:text-primary"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {([
+            { view: 'artists', key: 'nav.artists', label: 'Artistas', icon: Users },
+            { view: 'folders', key: 'nav.folders', label: 'Carpetas', icon: FolderOpen },
+            { view: 'playlists', key: 'nav.playlists', label: 'Playlists', icon: ListMusic },
+            { view: 'genres', key: 'nav.genres', label: 'Géneros', icon: Tag },
+            { view: 'tracks', key: 'nav.tracks', label: 'Tracks', icon: Music2 },
+            { view: 'explore', key: 'nav.creditsLabels', label: 'Créditos y Sellos', icon: Award },
+            { view: 'history', key: 'nav.history', label: 'Historial', icon: Clock },
+            { view: 'guide', key: 'nav.guide', label: 'Guía rápida', icon: BookOpen },
+            { view: 'roadmap', key: 'nav.roadmap', label: 'Roadmap y Feedback', icon: Lightbulb },
+            { view: 'settings', key: 'nav.settings', label: 'Settings', icon: Settings },
+          ] as const).map(({ view, key, label, icon: Icon }) => {
+            const active = route.view === view;
+            return (
+              <button
+                key={view}
+                type="button"
+                onClick={() => {
+                  navigate({ view } as any);
+                  setMobileMoreOpen(false);
+                }}
+                className={`min-h-[48px] flex items-center gap-2.5 px-3 rounded-xl border text-xs font-semibold text-left transition ${
+                  active
+                    ? 'bg-accent/15 border-accent/40 text-accent'
+                    : 'bg-card border-border/50 text-primary hover:bg-elevated'
+                }`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{t(key, label)}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Dialog>
 
       {/* Persistent Transport Bar */}
       <TransportBar />
@@ -621,6 +687,17 @@ export const App: React.FC = () => {
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMobileMoreOpen(true)}
+          aria-label={t('nav.more', 'Más')}
+          className={`flex-1 min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-1 px-1 rounded-xl text-[11px] font-semibold transition active:scale-95 ${
+            mobileMoreOpen ? 'bg-accent/15 text-accent' : 'text-secondary hover:text-primary'
+          }`}
+        >
+          <Menu className="w-5 h-5 shrink-0" />
+          <span className="truncate max-w-full">{t('nav.more', 'Más')}</span>
+        </button>
       </nav>
       <PromptModalHost />
       <ToastHost />

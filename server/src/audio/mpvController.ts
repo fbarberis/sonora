@@ -1,6 +1,7 @@
 import { ChildProcess, spawn, execFileSync } from 'node:child_process';
 import net from 'node:net';
 import fs from 'node:fs';
+import os from 'node:os';
 import { EventEmitter } from 'node:events';
 
 export interface WindowsAudioDevice {
@@ -90,7 +91,7 @@ export class MpvZonePlayer extends EventEmitter {
     zoneId: string,
     deviceId = 'auto',
     exclusive = false,
-    audioBufferSec = 0.5,
+    audioBufferSec = 1.0,
     audioFormat: MpvAudioFormat = 'auto'
   ) {
     super();
@@ -112,9 +113,7 @@ export class MpvZonePlayer extends EventEmitter {
 
     this.readyPromise = new Promise<void>((resolve, reject) => {
       const resolvedFormat = this.audioFormat;
-      const exclusiveBufUs = Math.round(
-        Math.min(100000, Math.max(50000, (this.audioBufferSec || 0.5) * 150000))
-      );
+      const effectiveBufSec = Math.max(0.5, Math.min(3.0, this.audioBufferSec || 1.0));
       const args = [
         '--idle=yes',
         '--no-config',
@@ -124,8 +123,12 @@ export class MpvZonePlayer extends EventEmitter {
         '--ytdl=no',
         `--gapless-audio=${this.exclusive ? 'weak' : 'yes'}`,
         '--keep-open=no',
-        '--cache=no',
-        `--audio-buffer=${Math.max(0.2, Math.min(2.0, this.audioBufferSec || 0.5))}`,
+        '--cache=yes',
+        '--demuxer-max-bytes=128MiB',
+        '--demuxer-readahead-secs=30',
+        `--audio-buffer=${effectiveBufSec}`,
+        '--audio-stream-silence=yes',
+        '--audio-wait-open=0.15',
         '--audio-pitch-correction=no',
         '--ad-lavc-threads=2',
         '--ao=wasapi',
@@ -135,7 +138,7 @@ export class MpvZonePlayer extends EventEmitter {
         '--volume=100',
       ];
       if (this.exclusive) {
-        args.push(`--wasapi-exclusive-buffer=${exclusiveBufUs}`);
+        args.push('--wasapi-exclusive-buffer=default');
       }
       if (resolvedFormat !== 'auto') {
         args.push(`--audio-format=${resolvedFormat}`);
@@ -145,6 +148,13 @@ export class MpvZonePlayer extends EventEmitter {
         windowsHide: true,
         stdio: 'ignore',
       });
+      if (this.proc.pid) {
+        try {
+          os.setPriority(this.proc.pid, os.constants.priority.PRIORITY_HIGH);
+        } catch {
+          // ignore if OS denies priority elevation
+        }
+      }
 
       this.proc.on('exit', () => {
         this.proc = null;

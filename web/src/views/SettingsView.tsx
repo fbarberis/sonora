@@ -6,6 +6,8 @@ import { useI18n } from '../i18n/useI18n';
 import { DonateModal } from '../components/DonateModal';
 import { UpdateModal, UpdateCheckInfo } from '../components/UpdateModal';
 import { showToast } from '../components/ToastHost';
+import { requestConfirm, requestPrompt } from '../components/PromptModal';
+import { formatDateTime } from '../utils/formatDate';
 
 export const SettingsView: React.FC = () => {
   const { theme, setTheme, lowPowerMode, setLowPowerMode, scanStatus, analysisStatus, enrichmentStatus, setOnboardingOpen } = useSonoraStore();
@@ -73,13 +75,25 @@ export const SettingsView: React.FC = () => {
   }, []);
 
   const addFolder = async () => {
-    if (!newFolder.trim()) return;
-    await apiPost('/api/library/folders', { path: newFolder.trim() });
-    setNewFolder('');
-    load();
+    const trimmed = newFolder.trim();
+    if (!trimmed) return;
+    try {
+      await apiPost('/api/library/folders', { path: trimmed });
+      setNewFolder('');
+      load();
+    } catch {
+      showToast(t('settings.folderInvalid', 'La carpeta no existe o no es accesible.'), 'error');
+    }
   };
 
-  const removeFolder = async (id: number) => {
+  const removeFolder = async (id: number, folderPath?: string) => {
+    const ok = await requestConfirm({
+      title: t('settings.removeFolderTitle', 'Quitar carpeta vigilada'),
+      message: `${t('settings.removeFolderConfirm', 'Se dejará de vigilar esta carpeta en Sonora:')} ${folderPath || ''}`.trim(),
+      confirmLabel: t('common.delete', 'Eliminar'),
+      danger: true,
+    });
+    if (!ok) return;
     await apiDelete(`/api/library/folders/${id}`);
     load();
   };
@@ -111,8 +125,37 @@ export const SettingsView: React.FC = () => {
         </div>
       </div>
 
+      <nav
+        aria-label="Settings sections"
+        className="sticky top-0 z-10 -mx-4 sm:-mx-6 md:-mx-8 px-4 sm:px-6 md:px-8 py-2.5 bg-canvas/90 backdrop-blur border-b border-border/50 flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+      >
+        {([
+          ['sec-updates', t('updates.title', 'Actualizaciones')],
+          ['sec-language', t('settings.languageTitle', 'Idioma')],
+          ['sec-appearance', t('settings.themeSection', 'Apariencia')],
+          ['sec-library', t('settings.watchedFolders', 'Biblioteca')],
+          ['sec-metadata', t('settings.idxMetadata', 'Metadata')],
+          ['sec-hardware', t('settings.idxHardware', 'Hardware')],
+          ['sec-homelab', t('settings.idxHomelab', 'Homelab / MA')],
+          ['sec-ai', t('settings.idxAi', 'AI')],
+          ['sec-backup', t('settings.idxBackup', 'Backup')],
+          ['sec-scrobble', t('settings.idxScrobble', 'Scrobbling')],
+          ['sec-party', t('settings.idxParty', 'Party Mode')],
+          ['sec-network', t('settings.idxNetwork', 'Red')],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="shrink-0 px-3 py-1.5 rounded-full bg-panel hover:bg-card border border-border/60 text-[11px] font-medium text-secondary hover:text-primary transition whitespace-nowrap"
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
       {/* Updates */}
-      <section className="bg-card border border-border/50 rounded-2xl p-5 sm:p-6 space-y-4">
+      <section id="sec-updates" className="scroll-mt-16 bg-card border border-border/50 rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-sm font-semibold">
@@ -208,7 +251,7 @@ export const SettingsView: React.FC = () => {
       </section>
 
       {/* Language / i18n (Native es/en + One-Time LLM Translation Cache) */}
-      <section className="bg-card border border-border/50 rounded-2xl p-5 sm:p-6 space-y-4">
+      <section id="sec-language" className="scroll-mt-16 bg-card border border-border/50 rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-sm font-semibold">
@@ -427,6 +470,7 @@ export const SettingsView: React.FC = () => {
             <div className="text-xs text-secondary">{t('settings.closeBehaviorDesc', 'Elegí si minimizar a la bandeja del sistema o salir por completo.')}</div>
           </div>
           <select
+            aria-label={t('settings.closeBehaviorTitle', 'Al cerrar la ventana (Desktop)')}
             value={settings.desktop_close_behavior || 'minimize_tray'}
             onChange={(e) => saveSettings({ desktop_close_behavior: e.target.value })}
             className="bg-panel border border-border rounded-lg px-3 py-2 text-xs text-primary"
@@ -438,13 +482,13 @@ export const SettingsView: React.FC = () => {
       </section>
 
       {/* Watched Folders & Scanner */}
-      <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
+      <section id="sec-library" className="scroll-mt-16 bg-card border border-border/50 rounded-2xl p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="min-w-0">
             <div className="text-sm font-semibold">{t('settings.watchedFolders', 'Carpetas de música vigiladas')}</div>
             <div className="text-xs text-secondary">FLAC, MP3, WAV, ALAC, DSD (.dsf/.dff) y playlists .m3u</div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 shrink-0">
             <button
               onClick={() => apiPost('/api/library/analyze', { limit: 200 })}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated"
@@ -479,28 +523,47 @@ export const SettingsView: React.FC = () => {
               <div>
                 <div className="text-xs font-mono">{f.path}</div>
                 <div className="text-[10px] text-secondary">
-                  {t('settings.lastScan', 'Último escaneo')}: {f.last_scanned_at || t('settings.pending', 'Pendiente')}
+                  {t('settings.lastScan', 'Último escaneo')}: {f.last_scanned_at ? formatDateTime(f.last_scanned_at) : t('settings.pending', 'Pendiente')}
                 </div>
               </div>
-              <button onClick={() => removeFolder(f.id)} className="text-secondary hover:text-lowq p-1">
+              <button
+                onClick={() => removeFolder(f.id, f.path)}
+                aria-label={`${t('common.delete', 'Eliminar')} ${f.path}`}
+                className="text-secondary hover:text-lowq p-2 min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-card"
+              >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
             </div>
           ))}
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <input
+            aria-label={t('settings.addFolderPlaceholder', 'Agregar ruta (ej: D:\\Music)')}
             value={newFolder}
             onChange={(e) => setNewFolder(e.target.value)}
-            placeholder="Agregar ruta (ej: D:\Music)"
-            className="flex-1 bg-panel border border-border rounded-lg px-3 py-2 text-xs font-mono"
+            placeholder={t('settings.addFolderPlaceholder', 'Agregar ruta (ej: D:\\Music)')}
+            className="flex-1 min-w-[180px] bg-panel border border-border rounded-lg px-3 py-2 text-xs font-mono"
           />
+          {Boolean((window as any).sonoraDesktop?.pickFolder) && (
+            <button
+              type="button"
+              onClick={async () => {
+                const picked = await (window as any).sonoraDesktop.pickFolder();
+                if (picked) {
+                  setNewFolder(picked);
+                }
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-panel border border-border hover:border-accent text-xs font-medium"
+            >
+              <FolderOpen className="w-3.5 h-3.5" /> {t('settings.pickFolder', 'Elegir carpeta')}
+            </button>
+          )}
           <button
             onClick={addFolder}
             className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-panel border border-border hover:border-accent text-xs font-medium"
           >
-            <FolderPlus className="w-3.5 h-3.5" /> Agregar
+            <FolderPlus className="w-3.5 h-3.5" /> {t('settings.addFolderBtn', 'Agregar')}
           </button>
         </div>
 
@@ -544,7 +607,7 @@ export const SettingsView: React.FC = () => {
       </section>
 
       {/* Centro de Metadata y Enriquecimiento ($0) */}
-      <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-4">
+      <section id="sec-metadata" className="scroll-mt-16 bg-card border border-border/50 rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-sm font-semibold flex items-center gap-2">
@@ -665,20 +728,23 @@ export const SettingsView: React.FC = () => {
       </section>
 
       {/* Hardware & Performance */}
-      <section className="bg-card border border-border/50 rounded-2xl p-5 sm:p-6 space-y-4">
+      <section id="sec-hardware" className="scroll-mt-16 bg-card border border-border/50 rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <Cpu className="w-4 h-4 text-accent" />
-              Hardware y Rendimiento
+              {t('settings.hwTitle', 'Hardware y Rendimiento')}
             </div>
             <p className="text-xs text-secondary max-w-2xl leading-relaxed">
-              Ajustá el uso de CPU, resampling y animaciones para que Sonora corra fluido tanto en una PC potente como en una Raspberry Pi o NAS modesto.
+              {t(
+                'settings.hwDesc',
+                'Ajustá el uso de CPU, resampling y animaciones para que Sonora corra fluido tanto en una PC potente como en una Raspberry Pi o NAS modesto.'
+              )}
             </p>
           </div>
           {hardwareInfo?.profile && (
             <span className="text-[11px] px-2.5 py-1 rounded-full bg-panel border border-border font-mono shrink-0">
-              Recomendado: {hardwareInfo.profile.recommendedProfile}
+              {t('settings.hwRecommended', 'Recomendado')}: {hardwareInfo.profile.recommendedProfile}
             </span>
           )}
         </div>
@@ -692,13 +758,13 @@ export const SettingsView: React.FC = () => {
               </div>
             </div>
             <div className="bg-panel rounded-lg p-2.5 border border-border/40">
-              <div className="text-secondary text-[10px]">RAM libre / total</div>
+              <div className="text-secondary text-[10px]">{t('settings.hwRamLabel', 'RAM libre / total')}</div>
               <div className="font-semibold font-mono">
                 {(hardwareInfo.freeRamMb / 1024).toFixed(1)} / {(hardwareInfo.totalRamMb / 1024).toFixed(1)} GB
               </div>
             </div>
             <div className="bg-panel rounded-lg p-2.5 border border-border/40">
-              <div className="text-secondary text-[10px]">Binarios</div>
+              <div className="text-secondary text-[10px]">{t('settings.hwBinaries', 'Binarios')}</div>
               <div className="font-semibold font-mono flex flex-wrap gap-1.5 mt-0.5 text-[10px]">
                 <span className={hardwareInfo.binaries?.mpv?.available ? 'text-highq' : 'text-lowq'}>mpv</span>
                 <span className={hardwareInfo.binaries?.ffmpeg?.available ? 'text-highq' : 'text-lowq'}>ffmpeg</span>
@@ -710,7 +776,7 @@ export const SettingsView: React.FC = () => {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="space-y-1 text-xs">
-            <span className="text-secondary font-medium">Perfil del servidor (Core)</span>
+            <span className="text-secondary font-medium">{t('settings.hwProfileLabel', 'Perfil del servidor (Core)')}</span>
             <select
               value={settings.hardware_profile || 'auto'}
               onChange={async (e) => {
@@ -719,10 +785,10 @@ export const SettingsView: React.FC = () => {
               }}
               className="w-full bg-panel border border-border rounded-lg px-3 py-2 text-xs text-primary"
             >
-              <option value="auto">Automático (según CPU/RAM)</option>
-              <option value="low_power">Ligero (RPi 4 / NAS ARM / 2–4 GB RAM)</option>
-              <option value="balanced">Equilibrado (RPi 5 / N100 / PC sin GPU)</option>
-              <option value="high">Alto rendimiento (PC / Mac / Workstation)</option>
+              <option value="auto">{t('settings.hwAuto', 'Automático (según CPU/RAM)')}</option>
+              <option value="low_power">{t('settings.hwLowPower', 'Ligero (RPi 4 / NAS ARM / 2–4 GB RAM)')}</option>
+              <option value="balanced">{t('settings.hwBalanced', 'Equilibrado (RPi 5 / N100 / PC sin GPU)')}</option>
+              <option value="high">{t('settings.hwHigh', 'Alto rendimiento (PC / Mac / Workstation)')}</option>
             </select>
           </label>
 
@@ -734,9 +800,9 @@ export const SettingsView: React.FC = () => {
               className="mt-0.5 accent-accent w-4 h-4 shrink-0"
             />
             <div className="space-y-0.5">
-              <div className="text-xs font-semibold">Modo bajo consumo en la interfaz</div>
+              <div className="text-xs font-semibold">{t('settings.hwUiLowPowerTitle', 'Modo bajo consumo en la interfaz')}</div>
               <div className="text-[11px] text-secondary">
-                Reduce animaciones, desactiva blur y limita letras/waveform a ~15 FPS.
+                {t('settings.hwUiLowPowerDesc', 'Reduce animaciones, desactiva blur y limita letras/waveform a ~15 FPS.')}
               </div>
             </div>
           </label>
@@ -744,7 +810,7 @@ export const SettingsView: React.FC = () => {
       </section>
 
       {/* Music Assistant Integration (Optional / Homelab) */}
-      <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-4">
+      <section id="sec-homelab" className="scroll-mt-16 bg-card border border-border/50 rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">{t('settings.maKicker', 'Avanzado / Homelab (Opcional)')}</div>
@@ -933,28 +999,32 @@ export const SettingsView: React.FC = () => {
       </section>
 
       {/* Backup & Restore (v2.1) */}
-      <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-3">
+      <section id="sec-backup" className="scroll-mt-16 bg-card border border-border/50 rounded-2xl p-6 space-y-3">
         <div className="flex items-center gap-2 text-sm font-semibold">
-          <Download className="w-4 h-4 text-accent" /> Backup y Restauración (1-clic)
+          <Download className="w-4 h-4 text-accent" /> {t('settings.backupTitle', 'Backup y Restauración (1-clic)')}
         </div>
         <div className="text-xs text-secondary">
-          Exportá tu configuración, perfiles, playlists, smart playlists, presets DSP, Listen Later y notas personales en JSON, o descargá una copia directa de <code>sonora.db</code>.
+          {t(
+            'settings.backupDesc',
+            'Exportá tu configuración, perfiles, playlists, smart playlists, presets DSP, Listen Later y notas personales en JSON, o descargá una copia directa de'
+          )}{' '}
+          <code>sonora.db</code>.
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <a
             href="/api/backup/export"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold transition"
           >
-            <Download className="w-3.5 h-3.5" /> Exportar Backup (.json)
+            <Download className="w-3.5 h-3.5" /> {t('settings.backupExportJson', 'Exportar Backup (.json)')}
           </a>
           <a
             href="/api/backup/db"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-panel border border-border hover:border-accent text-xs font-semibold transition"
           >
-            Descargar sonora.db
+            {t('settings.backupDownloadDb', 'Descargar sonora.db')}
           </a>
           <label className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-panel border border-border hover:border-accent text-xs font-semibold cursor-pointer transition">
-            Restaurar JSON
+            {t('settings.backupRestoreJson', 'Restaurar JSON')}
             <input
               type="file"
               accept="application/json,.json"
@@ -965,6 +1035,18 @@ export const SettingsView: React.FC = () => {
                 try {
                   const text = await file.text();
                   const parsed = JSON.parse(text);
+                  const plCount = Array.isArray(parsed?.playlists) ? parsed.playlists.length : 0;
+                  const noteCount =
+                    (Array.isArray(parsed?.personal_notes?.albums) ? parsed.personal_notes.albums.length : 0) +
+                    (Array.isArray(parsed?.personal_notes?.artists) ? parsed.personal_notes.artists.length : 0) +
+                    (Array.isArray(parsed?.personal_notes?.tracks) ? parsed.personal_notes.tracks.length : 0);
+                  const ok = await requestConfirm({
+                    title: t('settings.restoreBackupTitle', 'Restaurar backup JSON'),
+                    message: `${file.name}: ${plCount} playlists, ${noteCount} notas. Esto sobrescribirá los datos coincidentes actuales.`,
+                    confirmLabel: t('settings.restoreBackupBtn', 'Restaurar'),
+                    danger: true,
+                  });
+                  if (!ok) return;
                   const res = await apiPost('/api/backup/import', parsed);
                   showToast(`Backup restaurado (${res?.restored?.playlists ?? 0} playlists, ${res?.restored?.notes ?? 0} notas)`, 'success');
                 } catch {
@@ -979,7 +1061,7 @@ export const SettingsView: React.FC = () => {
       </section>
 
       {/* Scrobbling: ListenBrainz & Last.fm (v2.1) */}
-      <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-4">
+      <section id="sec-scrobble" className="scroll-mt-16 bg-card border border-border/50 rounded-2xl p-6 space-y-4">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <Activity className="w-4 h-4 text-accent" /> Scrobbling (ListenBrainz &amp; Last.fm)
         </div>
@@ -999,21 +1081,33 @@ export const SettingsView: React.FC = () => {
               />
             </label>
             <input
+              type="password"
+              aria-label="ListenBrainz User Token"
               value={settings.listenbrainz_token || ''}
               onChange={(e) => setSettings({ ...settings, listenbrainz_token: e.target.value })}
-              placeholder="User Token de ListenBrainz"
+              placeholder={settings.has_listenbrainz_token === 'true' ? '•••••••• (guardado — pegá para reemplazar)' : 'User Token de ListenBrainz'}
               className="w-full bg-card border border-border rounded-lg px-3 py-1.5 font-mono"
             />
             <div className="flex gap-2">
               <button
                 onClick={async () => {
-                  await apiPost('/api/settings', { listenbrainz_token: settings.listenbrainz_token || '' });
-                  const res = await apiPost('/api/scrobble/test', { provider: 'listenbrainz', token: settings.listenbrainz_token || '' });
-                  showToast(res?.ok ? `ListenBrainz OK (${res.user || 'válido'})` : `Error: ${res?.error}`, res?.ok ? 'success' : 'error');
+                  const trimmed = (settings.listenbrainz_token || '').trim();
+                  if (trimmed) {
+                    await apiPost('/api/settings', { listenbrainz_token: trimmed });
+                  }
+                  const res = await apiPost('/api/scrobble/test', {
+                    provider: 'listenbrainz',
+                    ...(trimmed ? { token: trimmed } : {}),
+                  });
+                  if (trimmed) {
+                    setSettings((prev) => ({ ...prev, listenbrainz_token: '' }));
+                  }
+                  load();
+                  showToast(res?.ok ? `ListenBrainz OK (${res.user || 'valid'})` : `Error: ${res?.error}`, res?.ok ? 'success' : 'error');
                 }}
                 className="px-3 py-1.5 rounded-full bg-accent text-white font-semibold"
               >
-                Guardar y probar
+                {t('settings.saveAndTest', 'Guardar y probar')}
               </button>
             </div>
           </div>
@@ -1038,42 +1132,57 @@ export const SettingsView: React.FC = () => {
               className="w-full bg-card border border-border rounded-lg px-3 py-1.5 font-mono"
             />
             <input
+              type="password"
+              aria-label="Last.fm API Secret"
               value={settings.lastfm_api_secret || ''}
               onChange={(e) => setSettings({ ...settings, lastfm_api_secret: e.target.value })}
-              placeholder="API Secret"
+              placeholder={settings.has_lastfm_api_secret === 'true' ? '•••••••• (guardado — pegá para reemplazar)' : 'API Secret'}
               className="w-full bg-card border border-border rounded-lg px-3 py-1.5 font-mono"
             />
             <input
+              type="password"
+              aria-label="Last.fm Session Key"
               value={settings.lastfm_session_key || ''}
               onChange={(e) => setSettings({ ...settings, lastfm_session_key: e.target.value })}
-              placeholder="Session Key"
+              placeholder={settings.has_lastfm_session_key === 'true' ? '•••••••• (guardado — pegá para reemplazar)' : 'Session Key'}
               className="w-full bg-card border border-border rounded-lg px-3 py-1.5 font-mono"
             />
             <button
               onClick={async () => {
-                await apiPost('/api/settings', {
-                  lastfm_api_key: settings.lastfm_api_key || '',
-                  lastfm_api_secret: settings.lastfm_api_secret || '',
-                  lastfm_session_key: settings.lastfm_session_key || '',
-                });
+                const patch: Record<string, string> = {};
+                if (settings.lastfm_api_key?.trim()) patch.lastfm_api_key = settings.lastfm_api_key.trim();
+                if (settings.lastfm_api_secret?.trim()) patch.lastfm_api_secret = settings.lastfm_api_secret.trim();
+                if (settings.lastfm_session_key?.trim()) patch.lastfm_session_key = settings.lastfm_session_key.trim();
+                if (Object.keys(patch).length > 0) {
+                  await apiPost('/api/settings', patch);
+                }
                 const res = await apiPost('/api/scrobble/test', { provider: 'lastfm' });
+                if (Object.keys(patch).length > 0) {
+                  setSettings((prev) => ({
+                    ...prev,
+                    lastfm_api_key: '',
+                    lastfm_api_secret: '',
+                    lastfm_session_key: '',
+                  }));
+                }
+                load();
                 showToast(res?.ok ? res.message : res?.error, res?.ok ? 'success' : 'error');
               }}
               className="px-3 py-1.5 rounded-full bg-accent text-white font-semibold"
             >
-              Guardar y validar
+              {t('settings.saveAndValidate', 'Guardar y validar')}
             </button>
           </div>
         </div>
       </section>
 
       {/* Party Mode ("Do No Harm"), Volume Limits & Manual DLNA (v2.2) */}
-      <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-4">
+      <section id="sec-party" className="scroll-mt-16 bg-card border border-border/50 rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="text-sm font-semibold">Modo Fiesta (&ldquo;Do No Harm&rdquo;) &amp; Límite de Volumen</div>
+            <div className="text-sm font-semibold">{t('settings.partyTitle', 'Modo Fiesta ("Do No Harm") y límite de volumen')}</div>
             <div className="text-xs text-secondary mt-0.5">
-              Bloquea edición de tags, DSP, backups y eliminación de carpetas. Ideal para invitados o familia.
+              {t('settings.partyDesc', 'Bloquea edición de tags, DSP, backups y eliminación de carpetas. Ideal para invitados o familia.')}
             </div>
           </div>
           <button
@@ -1081,7 +1190,16 @@ export const SettingsView: React.FC = () => {
               const isOn = settings.party_mode_enabled === 'true';
               let pin = '';
               if (isOn) {
-                pin = window.prompt('Si configuraste PIN, ingresalo para desactivar Modo Fiesta:') || '';
+                const entered = await requestPrompt({
+                  title: t('settings.partyDisableTitle', 'Desactivar Modo Fiesta'),
+                  subtitle: t('settings.partyDisablePrompt', 'Ingresá tu PIN si configuraste uno.'),
+                  placeholder: 'PIN',
+                  inputType: 'password',
+                  inputMode: 'numeric',
+                  confirmLabel: t('settings.partyDisableBtn', 'Desactivar'),
+                });
+                if (entered === null) return;
+                pin = entered;
               }
               try {
                 const res = await apiPost('/api/party-mode', {
@@ -1095,8 +1213,8 @@ export const SettingsView: React.FC = () => {
                   party_mode_max_volume: String(res.maxVolume),
                 });
                 showToast(res.enabled ? 'Modo Fiesta activado' : 'Modo Fiesta desactivado', 'success');
-              } catch (err: any) {
-                showToast(err?.message || 'PIN incorrecto', 'error');
+              } catch {
+                showToast(t('settings.partyInvalidPin', 'PIN incorrecto para desactivar Modo Fiesta.'), 'error');
               }
             }}
             className={`px-4 py-2 rounded-full text-xs font-semibold transition ${
@@ -1105,18 +1223,19 @@ export const SettingsView: React.FC = () => {
                 : 'bg-panel border border-border text-primary hover:border-accent'
             }`}
           >
-            {settings.party_mode_enabled === 'true' ? 'MODO FIESTA ACTIVO' : 'Activar Modo Fiesta'}
+            {settings.party_mode_enabled === 'true' ? t('settings.partyDisableBtn', 'Desactivar Modo Fiesta') : t('settings.partyEnableBtn', 'Activar Modo Fiesta')}
           </button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div className="bg-panel border border-border/50 rounded-xl p-3.5 space-y-1.5">
             <div className="flex justify-between">
-              <span className="text-secondary">Tope global de volumen (Modo Fiesta)</span>
+              <span className="text-secondary">{t('settings.partyMaxVol', 'Tope global de volumen (Modo Fiesta)')}</span>
               <span className="font-mono text-accent">{settings.party_mode_max_volume || 75}%</span>
             </div>
             <input
               type="range"
+              aria-label={t('settings.partyMaxVol', 'Volumen máximo en Modo Fiesta')}
               min={15}
               max={100}
               step={5}
@@ -1187,7 +1306,7 @@ export const SettingsView: React.FC = () => {
       </section>
 
       {/* LAN & Tailscale Remote URLs */}
-      <section className="bg-card border border-border/50 rounded-2xl p-6 space-y-3">
+      <section id="sec-network" className="scroll-mt-16 bg-card border border-border/50 rounded-2xl p-6 space-y-3">
         <div className="flex items-center gap-2 text-sm font-semibold">
           <Wifi className="w-4 h-4 text-accent" /> {t('settings.remoteAccessTitle', 'Acceso Remoto Web / Móvil (LAN & Tailscale)')}
         </div>

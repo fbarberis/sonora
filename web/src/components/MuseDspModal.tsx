@@ -3,12 +3,15 @@ import { SlidersHorizontal, X, Upload, Plus, Trash2, Save, Waves } from 'lucide-
 import { apiDelete, apiGet, apiPost } from '../api';
 import { DspConfig, PeqBand, ZoneState } from '../types';
 import { showToast } from './ToastHost';
+import { Dialog } from './Dialog';
+import { useI18n } from '../i18n/useI18n';
 
 export const MuseDspModal: React.FC<{
   zone: ZoneState;
   onClose: () => void;
   onSaved: (z: ZoneState) => void;
 }> = ({ zone, onClose, onSaved }) => {
+  const { t } = useI18n();
   const [dsp, setDsp] = useState<DspConfig>(structuredClone(zone.dsp));
   const [presets, setPresets] = useState<any[]>([]);
   const [presetSearch, setPresetSearch] = useState('');
@@ -105,15 +108,19 @@ export const MuseDspModal: React.FC<{
       : '';
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-panel border border-border rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+    <Dialog
+      onClose={onClose}
+      ariaLabel="MUSE DSP Engine"
+      overlayClassName="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+      className="bg-panel border border-border rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
+    >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
           <div className="flex items-center gap-3">
             <SlidersHorizontal className="w-5 h-5 text-accent" />
             <div>
               <h2 className="font-editorial text-2xl font-semibold leading-none">MUSE DSP Engine</h2>
-              <p className="text-xs text-secondary mt-0.5">Zona: {zone.name} · 64-bit Float en tiempo real</p>
+              <p className="text-xs text-secondary mt-0.5">{t('dsp.zoneSubtitle', 'Zona')}: {zone.name} · {t('dsp.realtimeFloat', '64-bit Float en tiempo real')}</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -123,9 +130,9 @@ export const MuseDspModal: React.FC<{
                 dsp.enabled ? 'bg-accent text-white' : 'bg-card text-secondary border border-border'
               }`}
             >
-              {dsp.enabled ? 'DSP ACTIVO' : 'DSP BYPASS'}
+              {dsp.enabled ? t('dsp.active', 'DSP ACTIVO') : t('dsp.bypass', 'DSP BYPASS')}
             </button>
-            <button onClick={onClose} className="text-secondary hover:text-primary p-1">
+            <button onClick={onClose} aria-label="Close MUSE DSP" className="text-secondary hover:text-primary p-1.5 rounded-lg hover:bg-card">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -141,6 +148,7 @@ export const MuseDspModal: React.FC<{
               </div>
               <input
                 type="range"
+                aria-label="Headroom dB"
                 min={-12}
                 max={0}
                 step={0.5}
@@ -151,13 +159,14 @@ export const MuseDspModal: React.FC<{
             </div>
 
             <div className="bg-card rounded-xl p-3.5 border border-border/50">
-              <span className="text-xs font-semibold block mb-1.5">Crossfeed (Auriculares)</span>
+              <span className="text-xs font-semibold block mb-1.5">{t('dsp.crossfeedTitle', 'Crossfeed (Auriculares)')}</span>
               <select
+                aria-label="Crossfeed"
                 value={dsp.crossfeed}
                 onChange={(e) => applyAndSave({ ...dsp, crossfeed: e.target.value as any })}
                 className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5 text-xs text-primary"
               >
-                <option value="off">Desactivado</option>
+                <option value="off">{t('dsp.off', 'Desactivado')}</option>
                 <option value="default">Bauer Default</option>
                 <option value="cmoy">Chu Moy</option>
                 <option value="jmeier">Jan Meier</option>
@@ -167,13 +176,14 @@ export const MuseDspModal: React.FC<{
             <div className="bg-card rounded-xl p-3.5 border border-border/50">
               <span className="text-xs font-semibold block mb-1.5">Volume Leveling (LUFS)</span>
               <select
+                aria-label="Volume Leveling"
                 value={dsp.volumeLeveling}
                 onChange={(e) => applyAndSave({ ...dsp, volumeLeveling: e.target.value as any })}
                 className="w-full bg-panel border border-border rounded-lg px-2.5 py-1.5 text-xs text-primary"
               >
-                <option value="off">Desactivado</option>
-                <option value="track">Por Track (-18 LUFS)</option>
-                <option value="album">Por Álbum (-18 LUFS)</option>
+                <option value="off">{t('dsp.off', 'Desactivado')}</option>
+                <option value="track">{t('dsp.levelingTrack', 'Por Track (-18 LUFS)')}</option>
+                <option value="album">{t('dsp.levelingAlbum', 'Por Álbum (-18 LUFS)')}</option>
               </select>
             </div>
           </div>
@@ -182,21 +192,23 @@ export const MuseDspModal: React.FC<{
           <div className="bg-card rounded-xl p-3.5 border border-border/50 flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-xs font-semibold">Sample Rate Conversion (SoXR)</div>
-              <div className="text-[11px] text-secondary">Sobremuestreo de alta precisión antes del DAC</div>
+              <div className="text-[11px] text-secondary">{t('dsp.srcDesc', 'Sobremuestreo de alta precisión antes del DAC')}</div>
             </div>
             <div className="flex items-center gap-2">
               <select
+                aria-label="Sample rate conversion mode"
                 value={dsp.resampling}
                 onChange={(e) => applyAndSave({ ...dsp, resampling: e.target.value as any })}
                 className="bg-panel border border-border rounded-lg px-2.5 py-1.5 text-xs text-primary"
               >
-                <option value="native">Nativo (Sin conversión)</option>
-                <option value="power_of_2">Múltiplo entero (Power of 2)</option>
-                <option value="max_pcm">Fijo (Max PCM)</option>
+                <option value="native">{t('dsp.srcNative', 'Nativo (Sin conversión)')}</option>
+                <option value="power_of_2">{t('dsp.srcPow2', 'Múltiplo entero (Power of 2)')}</option>
+                <option value="max_pcm">{t('dsp.srcMaxPcm', 'Fijo (Max PCM)')}</option>
               </select>
               {dsp.resampling !== 'native' && (
                 <>
                   <select
+                    aria-label="Target sample rate"
                     value={dsp.targetSampleRate}
                     onChange={(e) => applyAndSave({ ...dsp, targetSampleRate: Number(e.target.value) })}
                     className="bg-panel border border-border rounded-lg px-2.5 py-1.5 text-xs text-primary"
@@ -208,14 +220,15 @@ export const MuseDspModal: React.FC<{
                     <option value={384000}>384 kHz</option>
                   </select>
                   <select
+                    aria-label="Resampler quality"
                     value={dsp.resamplerQuality || 'auto'}
                     onChange={(e) => applyAndSave({ ...dsp, resamplerQuality: e.target.value as any })}
                     className="bg-panel border border-border rounded-lg px-2.5 py-1.5 text-xs text-primary"
                   >
-                    <option value="auto">Calidad Auto (según hardware)</option>
-                    <option value="soxr_high">SoXR Máxima (precision 28)</option>
-                    <option value="soxr_balanced">SoXR Equilibrado (precision 20 · -50% CPU)</option>
-                    <option value="swr">SWResample Ligero (ARM / NAS)</option>
+                    <option value="auto">{t('dsp.qualityAuto', 'Calidad Auto (según hardware)')}</option>
+                    <option value="soxr_high">{t('dsp.qualitySoxrHigh', 'SoXR Máxima (precision 28)')}</option>
+                    <option value="soxr_balanced">{t('dsp.qualitySoxrBalanced', 'SoXR Equilibrado (precision 20 · -50% CPU)')}</option>
+                    <option value="swr">{t('dsp.qualitySwr', 'SWResample Ligero (ARM / NAS)')}</option>
                   </select>
                 </>
               )}
@@ -238,11 +251,12 @@ export const MuseDspModal: React.FC<{
               </div>
               <div className="flex items-center gap-2">
                 <select
+                  aria-label="Parametric EQ preset"
                   value={dsp.peqPresetId || 'flat'}
                   onChange={(e) => applyPreset(e.target.value)}
                   className="bg-panel border border-border rounded-lg px-2.5 py-1 text-xs text-primary"
                 >
-                  <option value="custom-import">AutoEQ Importado</option>
+                  <option value="custom-import">{t('dsp.autoEqImported', 'AutoEQ Importado')}</option>
                   {presets.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -253,7 +267,7 @@ export const MuseDspModal: React.FC<{
                   onClick={() => setImportOpen(!importOpen)}
                   className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-panel border border-border text-xs hover:bg-elevated"
                 >
-                  <Upload className="w-3.5 h-3.5" /> Importar AutoEQ
+                  <Upload className="w-3.5 h-3.5" /> {t('dsp.importAutoEq', 'Importar AutoEQ')}
                 </button>
               </div>
             </div>
@@ -261,17 +275,18 @@ export const MuseDspModal: React.FC<{
             {importOpen && (
               <div className="bg-panel rounded-lg p-3 border border-border space-y-2">
                 <textarea
+                  aria-label="AutoEQ ParametricEQ.txt"
                   value={importText}
                   onChange={(e) => setImportText(e.target.value)}
-                  placeholder="Pegá el contenido de ParametricEQ.txt (Preamp: -5.4 dB / Filter 1: ON PK Fc 105 Hz Gain 5.2 dB Q 0.70)"
+                  placeholder={t('dsp.importPlaceholder', 'Pegá el contenido de ParametricEQ.txt (Preamp: -5.4 dB / Filter 1: ON PK Fc 105 Hz Gain 5.2 dB Q 0.70)')}
                   className="w-full h-24 bg-canvas border border-border rounded p-2 text-xs font-mono text-primary"
                 />
                 <div className="flex justify-end gap-2">
                   <button onClick={() => setImportOpen(false)} className="px-3 py-1 text-xs text-secondary">
-                    Cancelar
+                    {t('common.cancel', 'Cancelar')}
                   </button>
                   <button onClick={handleImportAutoEq} className="px-3 py-1 text-xs rounded bg-accent text-white">
-                    Aplicar TXT
+                    {t('dsp.applyTxt', 'Aplicar TXT')}
                   </button>
                 </div>
               </div>
@@ -304,11 +319,13 @@ export const MuseDspModal: React.FC<{
                 >
                   <input
                     type="checkbox"
+                    aria-label={`Enable band ${idx + 1}`}
                     checked={band.enabled}
                     onChange={(e) => updateBand(idx, { enabled: e.target.checked })}
                     className="col-span-1 accent-accent"
                   />
                   <select
+                    aria-label={`Band ${idx + 1} filter type`}
                     value={band.type}
                     onChange={(e) => updateBand(idx, { type: e.target.value as any })}
                     className="col-span-3 bg-canvas border border-border rounded px-1.5 py-0.5 text-[11px]"
@@ -322,6 +339,7 @@ export const MuseDspModal: React.FC<{
                   <div className="col-span-2 flex items-center gap-1">
                     <input
                       type="number"
+                      aria-label={`Band ${idx + 1} frequency Hz`}
                       min={20}
                       max={20000}
                       value={band.freq}
@@ -333,6 +351,7 @@ export const MuseDspModal: React.FC<{
                   <div className="col-span-3 flex items-center gap-1.5">
                     <input
                       type="range"
+                      aria-label={`Band ${idx + 1} gain dB`}
                       min={-15}
                       max={15}
                       step={0.1}
@@ -346,6 +365,7 @@ export const MuseDspModal: React.FC<{
                     <span className="text-[10px] text-secondary">Q</span>
                     <input
                       type="number"
+                      aria-label={`Band ${idx + 1} Q factor`}
                       min={0.1}
                       max={18}
                       step={0.1}
@@ -356,6 +376,7 @@ export const MuseDspModal: React.FC<{
                   </div>
                   <button
                     onClick={() => removeBand(idx)}
+                    aria-label={`Remove band ${idx + 1}`}
                     className="col-span-1 flex justify-end text-secondary hover:text-lowq"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -369,7 +390,7 @@ export const MuseDspModal: React.FC<{
                 onClick={addBand}
                 className="flex items-center gap-1 text-xs text-accent hover:text-accent-hover font-medium"
               >
-                <Plus className="w-3.5 h-3.5" /> Agregar banda
+                <Plus className="w-3.5 h-3.5" /> {t('dsp.addBand', 'Agregar banda')}
               </button>
             )}
           </div>
@@ -377,11 +398,11 @@ export const MuseDspModal: React.FC<{
           {/* v2.2: OPRA / AutoEQ Quick Search */}
           <div className="bg-card rounded-xl p-4 border border-border/50 space-y-2.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="font-semibold">Catálogo OPRA / AutoEQ ({presets.length} modelos)</div>
+              <div className="font-semibold">{t('dsp.opraCatalog', 'Catálogo OPRA / AutoEQ')} ({presets.length} {t('dsp.models', 'modelos')})</div>
               <input
                 value={presetSearch}
                 onChange={(e) => setPresetSearch(e.target.value)}
-                placeholder="Buscar auricular (ej: HD 600, Sundara, LCD-X)..."
+                placeholder={t('dsp.searchHeadphone', 'Buscar auricular (ej: HD 600, Sundara, LCD-X)...')}
                 className="bg-panel border border-border rounded-lg px-2.5 py-1 text-xs w-60 outline-none focus:border-accent"
               />
             </div>
@@ -414,13 +435,13 @@ export const MuseDspModal: React.FC<{
           {/* v2.2: Saved DSP Profiles */}
           <div className="bg-card rounded-xl p-4 border border-border/50 space-y-2.5 text-xs">
             <div className="font-semibold flex items-center gap-1.5">
-              <Save className="w-3.5 h-3.5 text-accent" /> Perfiles DSP guardados
+              <Save className="w-3.5 h-3.5 text-accent" /> {t('dsp.savedProfiles', 'Perfiles DSP guardados')}
             </div>
             <div className="flex flex-wrap gap-2">
               <input
                 value={profileName}
                 onChange={(e) => setProfileName(e.target.value)}
-                placeholder="Nombre (ej: Living DAC, Auriculares noche)"
+                placeholder={t('dsp.profilePlaceholder', 'Nombre (ej: Living DAC, Auriculares noche)')}
                 className="flex-1 min-w-[180px] bg-panel border border-border rounded-lg px-2.5 py-1.5 outline-none focus:border-accent"
               />
               <button
@@ -429,11 +450,11 @@ export const MuseDspModal: React.FC<{
                   await apiPost('/api/dsp/profiles', { name: profileName.trim(), config: dsp });
                   setProfileName('');
                   loadProfilesAndIrs();
-                  showToast('Perfil DSP guardado', 'success');
+                  showToast(t('dsp.profileSaved', 'Perfil DSP guardado'), 'success');
                 }}
                 className="px-3.5 py-1.5 rounded-full bg-accent disabled:opacity-45 text-white font-semibold"
               >
-                Guardar perfil
+                {t('dsp.saveProfile', 'Guardar perfil')}
               </button>
             </div>
             {profiles.length > 0 && (
@@ -454,6 +475,7 @@ export const MuseDspModal: React.FC<{
                         await apiDelete(`/api/dsp/profiles/${pf.id}`);
                         loadProfilesAndIrs();
                       }}
+                      aria-label={`Delete DSP profile ${pf.name}`}
                       className="text-secondary hover:text-lowq"
                     >
                       <X className="w-3 h-3" />
@@ -468,7 +490,7 @@ export const MuseDspModal: React.FC<{
           <div className="bg-card rounded-xl p-4 border border-border/50 space-y-2.5 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="font-semibold flex items-center gap-1.5">
-                <Waves className="w-3.5 h-3.5 text-accent" /> Convolución FIR (REW .wav)
+                <Waves className="w-3.5 h-3.5 text-accent" /> {t('dsp.convolutionTitle', 'Convolución FIR (REW .wav)')}
               </div>
               <label className="inline-flex items-center gap-2 cursor-pointer">
                 <input
@@ -477,16 +499,17 @@ export const MuseDspModal: React.FC<{
                   onChange={(e) => applyAndSave({ ...dsp, convolutionEnabled: e.target.checked })}
                   className="accent-accent"
                 />
-                <span>{dsp.convolutionEnabled ? 'Activa' : 'Bypass'}</span>
+                <span>{dsp.convolutionEnabled ? t('dsp.convActive', 'Activa') : 'Bypass'}</span>
               </label>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select
+                aria-label="FIR convolution impulse response file"
                 value={dsp.convolutionIrPath || ''}
                 onChange={(e) => applyAndSave({ ...dsp, convolutionIrPath: e.target.value || null })}
                 className="flex-1 min-w-[180px] bg-panel border border-border rounded-lg px-2.5 py-1.5"
               >
-                <option value="">Seleccionar filtro .wav...</option>
+                <option value="">{t('dsp.convSelectWav', 'Seleccionar filtro .wav...')}</option>
                 {irList.map((ir) => (
                   <option key={ir.name} value={ir.path}>
                     {ir.name} ({Math.round(ir.size / 1024)} KB)
@@ -494,7 +517,7 @@ export const MuseDspModal: React.FC<{
                 ))}
               </select>
               <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-panel border border-border hover:border-accent cursor-pointer font-medium">
-                <Upload className="w-3.5 h-3.5" /> Subir .wav
+                <Upload className="w-3.5 h-3.5" /> {t('dsp.convUploadWav', 'Subir .wav')}
                 <input
                   type="file"
                   accept=".wav,audio/wav"
@@ -517,10 +540,10 @@ export const MuseDspModal: React.FC<{
                             convolutionEnabled: true,
                             convolutionIrPath: res.path,
                           });
-                          showToast(`Filtro IR cargado: ${res.name}`, 'success');
+                          showToast(`${t('dsp.convLoaded', 'Filtro IR cargado')}: ${res.name}`, 'success');
                         }
                       } catch {
-                        showToast('Error al subir filtro .wav (máx. 15 MB, RIFF/WAVE)', 'error');
+                        showToast(t('dsp.convUploadError', 'Error al subir filtro .wav (máx. 15 MB, RIFF/WAVE)'), 'error');
                       }
                     };
                     reader.readAsDataURL(file);
@@ -539,7 +562,7 @@ export const MuseDspModal: React.FC<{
                     await applyAndSave({ ...dsp, convolutionEnabled: false, convolutionIrPath: null });
                   }}
                   className="p-1.5 text-secondary hover:text-lowq"
-                  title="Eliminar IR"
+                  title={t('dsp.convDeleteTitle', 'Eliminar IR')}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
@@ -549,6 +572,7 @@ export const MuseDspModal: React.FC<{
               <span className="text-secondary w-20">Dry / Wet</span>
               <input
                 type="range"
+                aria-label="Convolution dry/wet mix"
                 min={0}
                 max={100}
                 step={5}
@@ -560,7 +584,6 @@ export const MuseDspModal: React.FC<{
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Dialog>
   );
 };

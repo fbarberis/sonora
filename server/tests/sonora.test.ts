@@ -5,8 +5,8 @@ import { buildLavfiFilterChain, computeFrequencyResponse, DEFAULT_DSP_CONFIG } f
 import { computeSignalPath } from '../src/audio/signalPath.js';
 import { scanSingleFile } from '../src/library/scanner.js';
 import { pickNextRadioTrack, applyRadioFeedback } from '../src/radio/sonoraRadio.js';
-import { splitGenreTokens } from '../src/library/genreNormalizer.js';
-import { saveTrackLyrics, stripLrcTimestamps } from '../src/metadata/lyricsService.js';
+import { splitGenreTokens, normalizeGenres } from '../src/library/genreNormalizer.js';
+import { extractEmbeddedLyrics, saveTrackLyrics, stripLrcTimestamps } from '../src/metadata/lyricsService.js';
 import { getAlbumRecommendations, getTrackRecommendations } from '../src/radio/recommendations.js';
 import { normalizeMaItem } from '../src/integrations/musicAssistant.js';
 import { ZoneManager } from '../src/zones/zoneManager.js';
@@ -350,5 +350,108 @@ describe('Sonora Updater (Semver & GitHub Release Assets)', () => {
     expect(parsed.checksumsUrl).toBe('https://example.com/SHA256SUMS.txt');
     expect(parsed.macosName).toBe('Sonora-2.1.0-arm64.dmg');
     expect(parsed.linuxName).toBe('Sonora-2.1.0-x86_64.AppImage');
+  });
+});
+
+describe('Sonora Audit Fixes (F-01 recent_played SQL & F-19 genre normalization)', () => {
+  beforeAll(() => {
+    initDb(':memory:');
+  });
+
+  afterAll(() => {
+    closeDb();
+  });
+
+  it('orders albums by last_played_at IS NULL, last_played_at DESC cleanly', () => {
+    const db = getDb();
+    const arId = Number(db.prepare("INSERT INTO artists (name) VALUES ('Order Artist')").run().lastInsertRowid);
+    db.prepare("INSERT INTO albums (title, artist_id, album_artist, last_played_at) VALUES ('Unplayed', ?, 'Order Artist', NULL)").run(arId);
+    db.prepare("INSERT INTO albums (title, artist_id, album_artist, last_played_at) VALUES ('Older', ?, 'Order Artist', '2026-12-01 10:00:00')").run(arId);
+    db.prepare("INSERT INTO albums (title, artist_id, album_artist, last_played_at) VALUES ('Newest', ?, 'Order Artist', '2026-12-30 12:00:00')").run(arId);
+    const rows = db
+      .prepare('SELECT title FROM albums ORDER BY last_played_at IS NULL, last_played_at DESC')
+      .all() as Array<{ title: string }>;
+    expect(rows.map((r) => r.title)).toEqual(['Newest', 'Older', 'Unplayed']);
+  });
+
+  it('merges case and diacritic duplicate genres into canonical names', () => {
+    const db = getDb();
+    const arId = Number(db.prepare("INSERT INTO artists (name) VALUES ('Genre Artist')").run().lastInsertRowid);
+    const al1 = Number(db.prepare("INSERT INTO albums (title, artist_id, album_artist) VALUES ('A1', ?, 'Genre Artist')").run(arId).lastInsertRowid);
+    const al2 = Number(db.prepare("INSERT INTO albums (title, artist_id, album_artist) VALUES ('A2', ?, 'Genre Artist')").run(arId).lastInsertRowid);
+    const al3 = Number(db.prepare("INSERT INTO albums (title, artist_id, album_artist) VALUES ('A3', ?, 'Genre Artist')").run(arId).lastInsertRowid);
+    const g1 = Number(db.prepare("INSERT INTO genres (name) VALUES ('Hard rock')").run().lastInsertRowid);
+    const g2 = Number(db.prepare("INSERT INTO genres (name) VALUES ('Hard Rock')").run().lastInsertRowid);
+    const g3 = Number(db.prepare("INSERT INTO genres (name) VALUES ('Rock indépendant')").run().lastInsertRowid);
+    db.prepare('INSERT INTO album_genres (album_id, genre_id) VALUES (?, ?)').run(al1, g1);
+    db.prepare('INSERT INTO album_genres (album_id, genre_id) VALUES (?, ?)').run(al2, g2);
+    db.prepare('INSERT INTO album_genres (album_id, genre_id) VALUES (?, ?)').run(al3, g3);
+
+    const res = normalizeGenres();
+    expect(res.afterCount).toBe(2);
+    const names = (db.prepare('SELECT name FROM genres ORDER BY name ASC').all() as Array<{ name: string }>).map((r) => r.name);
+    expect(names).toEqual(['Hard Rock', 'Indie Rock']);
+  });
+});
+
+describe('Sonora Audio & Signal Path Honesty (R4)', () => {
+  it('reports FIR Convolution as Enhanced and never Bit-Perfect', () => {
+    const report = computeSignalPath(
+      { codec: 'FLAC', sample_rate: 44100, bit_depth: 16, channels: 2 },
+      {
+        ...DEFAULT_DSP_CONFIG,
+        enabled: true,
+        headroomDb: 0,
+        volumeLeveling: 'off',
+        peqEnabled: false,
+        crossfeed: 'off',
+        resampling: 'native',
+        convolutionEnabled: true,
+        convolutionIrPath: 'C:\\ir\\living_room.wav',
+        convolutionDryWet: 100,
+      },
+      { id: 'wasapi-test', name: 'Test DAC', type: 'wasapi', exclusive: true },
+      { volume: 100, decodedFormat: 's32', outputRate: 44100, outputFormat: 's32' }
+    );
+    expect(report.quality).toBe('enhanced');
+    expect(report.stages.some((s) => s.title === 'FIR Convolution' && s.subtitle.includes('living_room.wav'))).toBe(true);
+  });
+
+  it('reports bypassed Volume Leveling when track has no LUFS analysis', () => {
+    const report = computeSignalPath(
+      { codec: 'FLAC', sample_rate: 44100, bit_depth: 16, channels: 2, lufs: null },
+      {
+        ...DEFAULT_DSP_CONFIG,
+        enabled: true,
+        headroomDb: 0,
+        volumeLeveling: 'track',
+        peqEnabled: false,
+        crossfeed: 'off',
+        resampling: 'native',
+      },
+      { id: 'wasapi-test', name: 'Test DAC', type: 'wasapi', exclusive: true },
+      { volume: 100, decodedFormat: 's32', outputRate: 44100, outputFormat: 's32' }
+    );
+    const vl = report.stages.find((s) => s.title === 'Volume Leveling');
+    expect(vl?.subtitle).toContain('bypassed');
+    expect(report.quality).toBe('lossless');
+  });
+
+  it('extracts embedded lyrics cleanly from music-metadata v10+ objects, syncText, and strings', () => {
+    expect(extractEmbeddedLyrics([{ text: 'Hello world' }])).toEqual({
+      synced: null,
+      plain: 'Hello world',
+      source: 'embedded',
+    });
+    expect(extractEmbeddedLyrics([{ syncText: [{ timestamp: 12500, text: 'Line one' }] }])).toEqual({
+      synced: '[00:12.50] Line one',
+      plain: 'Line one',
+      source: 'embedded',
+    });
+    expect(extractEmbeddedLyrics(['Simple lyrics'])).toEqual({
+      synced: null,
+      plain: 'Simple lyrics',
+      source: 'embedded',
+    });
   });
 });

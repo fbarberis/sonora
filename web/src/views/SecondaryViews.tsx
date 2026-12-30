@@ -1,11 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { Play, Pause, Clock, ListMusic, Tag, Info, X, SlidersHorizontal, HelpCircle, Sparkles, Settings } from 'lucide-react';
-import { apiGet, apiPost } from '../api';
+import React, { useEffect, useRef, useState } from 'react';
+import { Play, Pause, Clock, ListMusic, Tag, Info, X, SlidersHorizontal, HelpCircle, Sparkles, Settings, Trash2, Pencil } from 'lucide-react';
+import { apiDelete, apiGet, apiPatch, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { Track, formatTime } from '../types';
 import { Artwork, FormatBadge } from '../components/Artwork';
-import { requestPrompt } from '../components/PromptModal';
+import { requestConfirm, requestPrompt } from '../components/PromptModal';
 import { useI18n } from '../i18n/useI18n';
+import { formatDateTime } from '../utils/formatDate';
 
 export const TracksView: React.FC = () => {
   const { playAlbumTracks, setTrackDetailId, zones, activeZoneId, zoneControl } = useSonoraStore();
@@ -24,10 +25,13 @@ export const TracksView: React.FC = () => {
   const [minSampleRate, setMinSampleRate] = useState<string>('');
   const [sort, setSort] = useState<string>('plays');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const PAGE_SIZE = 500;
 
-  useEffect(() => {
+  const buildTrackParams = (offset: number) => {
     const p = new URLSearchParams();
-    p.set('limit', '150');
+    p.set('limit', String(PAGE_SIZE));
+    p.set('offset', String(offset));
     p.set('sort', sort);
     if (search.trim()) p.set('search', search.trim());
     if (format) p.set('format', format);
@@ -37,8 +41,11 @@ export const TracksView: React.FC = () => {
     if (favorite) p.set('favorite', '1');
     if (hasLyrics) p.set('hasLyrics', '1');
     if (minSampleRate) p.set('minSampleRate', minSampleRate);
+    return p;
+  };
 
-    apiGet(`/api/tracks?${p.toString()}`)
+  useEffect(() => {
+    apiGet(`/api/tracks?${buildTrackParams(0).toString()}`)
       .then((d) => {
         setTracks(d.items || []);
         setTotal(d.total || 0);
@@ -47,7 +54,26 @@ export const TracksView: React.FC = () => {
       .catch(() => {});
   }, [search, format, hires, dsd, lossless, favorite, hasLyrics, minSampleRate, sort]);
 
-  const ids = tracks.map((t) => t.id);
+  const loadMoreTracks = (batchSize = PAGE_SIZE) => {
+    if (loadingMore || tracks.length >= total) return;
+    setLoadingMore(true);
+    const p = buildTrackParams(tracks.length);
+    p.set('limit', String(batchSize));
+    apiGet(`/api/tracks?${p.toString()}`)
+      .then((d) => {
+        const next = d.items || [];
+        setTracks((prev) => {
+          const seen = new Set(prev.map((x) => x.id));
+          return [...prev, ...next.filter((x: Track) => !seen.has(x.id))];
+        });
+        setTotal(d.total || 0);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingMore(false));
+  };
+
+  const ids = tracks.map((tr) => tr.id);
+  const infoTooltip = t('tracks.infoTooltip', 'Info, letra y recomendaciones');
   const hasFilters = Boolean(format || hires || dsd || lossless || favorite || hasLyrics || minSampleRate);
   const clearFilters = () => {
     setFormat('');
@@ -64,8 +90,8 @@ export const TracksView: React.FC = () => {
   if (dsd) activeFilters.push({ key: 'dsd', label: 'DSD', clear: () => setDsd(false) });
   if (lossless) activeFilters.push({ key: 'lossless', label: 'Lossless', clear: () => setLossless(false) });
   if (minSampleRate) activeFilters.push({ key: 'sr', label: `≥ ${Number(minSampleRate) / 1000} kHz`, clear: () => setMinSampleRate('') });
-  if (favorite) activeFilters.push({ key: 'fav', label: 'Favoritos', clear: () => setFavorite(false) });
-  if (hasLyrics) activeFilters.push({ key: 'lyrics', label: 'Con letras', clear: () => setHasLyrics(false) });
+  if (favorite) activeFilters.push({ key: 'fav', label: t('albums.favorites', 'Favoritos'), clear: () => setFavorite(false) });
+  if (hasLyrics) activeFilters.push({ key: 'lyrics', label: t('tracks.withLyrics', 'Con letras'), clear: () => setHasLyrics(false) });
   if (format) activeFilters.push({ key: 'fmt', label: format, clear: () => setFormat('') });
 
   return (
@@ -79,7 +105,7 @@ export const TracksView: React.FC = () => {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filtrar tracks..."
+            placeholder={t('tracks.filterPlaceholder', 'Filtrar tracks...')}
             className="flex-1 sm:flex-none min-w-[140px] bg-card border border-border rounded-xl px-3.5 min-h-[40px] text-xs text-primary outline-none focus:border-accent"
           />
           <button
@@ -91,7 +117,7 @@ export const TracksView: React.FC = () => {
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
-            <span>Filtros</span>
+            <span>{t('tracks.filtersBtn', 'Filtros')}</span>
             {activeFilters.length > 0 && (
               <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] font-mono leading-none">
                 {activeFilters.length}
@@ -99,16 +125,17 @@ export const TracksView: React.FC = () => {
             )}
           </button>
           <select
+            aria-label={t('common.sort', 'Ordenar')}
             value={sort}
             onChange={(e) => setSort(e.target.value)}
             className="bg-card border border-border rounded-xl px-3 min-h-[40px] text-xs text-primary"
           >
             <option value="plays">{t('tracks.sortPlays', 'Más escuchados')}</option>
-            <option value="sample_rate">Mayor Sample Rate</option>
+            <option value="sample_rate">{t('tracks.sortSampleRate', 'Mayor Sample Rate')}</option>
             <option value="duration">{t('tracks.sortDuration', 'Mayor duración')}</option>
             <option value="title">{t('tracks.sortTitleAZ', 'Título (A–Z)')}</option>
-            <option value="artist">Artista (A–Z)</option>
-            <option value="recent">Recientes</option>
+            <option value="artist">{t('tracks.sortArtistAZ', 'Artista (A–Z)')}</option>
+            <option value="recent">{t('tracks.sortRecent', 'Recientes')}</option>
           </select>
         </div>
       </div>
@@ -127,7 +154,7 @@ export const TracksView: React.FC = () => {
             </button>
           ))}
           <button onClick={clearFilters} className="shrink-0 px-2.5 py-1.5 text-xs text-secondary hover:text-primary">
-            Limpiar
+            {t('tracks.clear', 'Limpiar')}
           </button>
         </div>
       )}
@@ -144,12 +171,12 @@ export const TracksView: React.FC = () => {
           >
             <div className="flex items-center justify-between border-b border-border/50 pb-2">
               <div className="text-sm font-semibold flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-accent" /> Filtros de calidad y formato
+                <SlidersHorizontal className="w-4 h-4 text-accent" /> {t('tracks.filtersTitle', 'Filtros de calidad y formato')}
               </div>
               <div className="flex items-center gap-2">
                 {hasFilters && (
                   <button onClick={clearFilters} className="text-xs text-secondary hover:text-primary">
-                    Limpiar
+                    {t('tracks.clear', 'Limpiar')}
                   </button>
                 )}
                 <button
@@ -161,20 +188,20 @@ export const TracksView: React.FC = () => {
               </div>
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
-              <span className="text-[10px] uppercase tracking-wider font-semibold text-secondary w-16 shrink-0">Calidad</span>
+              <span className="text-[10px] uppercase tracking-wider font-semibold text-secondary w-16 shrink-0">{t('tracks.qualityLabel', 'Calidad')}</span>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 flex-1">
                 <TrackChip active={hires} onClick={() => setHires(!hires)}>Hi-Res 24-bit+</TrackChip>
                 <TrackChip active={dsd} onClick={() => setDsd(!dsd)}>DSD</TrackChip>
                 <TrackChip active={lossless} onClick={() => setLossless(!lossless)}>Lossless</TrackChip>
                 <TrackChip active={minSampleRate === '96000'} onClick={() => setMinSampleRate(minSampleRate === '96000' ? '' : '96000')}>≥ 96 kHz</TrackChip>
                 <TrackChip active={minSampleRate === '192000'} onClick={() => setMinSampleRate(minSampleRate === '192000' ? '' : '192000')}>≥ 192 kHz</TrackChip>
-                <TrackChip active={favorite} onClick={() => setFavorite(!favorite)}>Favoritos</TrackChip>
-                <TrackChip active={hasLyrics} onClick={() => setHasLyrics(!hasLyrics)}>Con letras</TrackChip>
+                <TrackChip active={favorite} onClick={() => setFavorite(!favorite)}>{t('albums.favorites', 'Favoritos')}</TrackChip>
+                <TrackChip active={hasLyrics} onClick={() => setHasLyrics(!hasLyrics)}>{t('tracks.withLyrics', 'Con letras')}</TrackChip>
               </div>
             </div>
             {formats.length > 0 && (
               <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3">
-                <span className="text-[10px] uppercase tracking-wider font-semibold text-secondary w-16 shrink-0">Formato</span>
+                <span className="text-[10px] uppercase tracking-wider font-semibold text-secondary w-16 shrink-0">{t('tracks.formatLabel', 'Formato')}</span>
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 flex-1">
                   {formats.slice(0, 8).map((f) => (
                     <TrackChip
@@ -192,7 +219,7 @@ export const TracksView: React.FC = () => {
               onClick={() => setFiltersOpen(false)}
               className="md:hidden w-full py-2.5 min-h-[44px] rounded-xl bg-accent text-white text-xs font-semibold"
             >
-              Ver {total} pistas
+              {t('tracks.viewCount', 'Ver {n} pistas').replace('{n}', String(total))}
             </button>
           </div>
         </div>
@@ -245,7 +272,7 @@ export const TracksView: React.FC = () => {
                   e.stopPropagation();
                   setTrackDetailId(t.id);
                 }}
-                title="Info, letra y recomendaciones"
+                title={infoTooltip}
                 className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-xl text-secondary hover:text-primary hover:bg-panel opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition shrink-0"
               >
                 <Info className="w-4 h-4" />
@@ -254,7 +281,38 @@ export const TracksView: React.FC = () => {
             </div>
           );
         })}
+        {tracks.length === 0 && (
+          <div className="py-12 text-center text-xs text-secondary">
+            {search.trim()
+              ? `${t('search.noResults', 'Sin resultados para')} «${search.trim()}».`
+              : t('tracks.empty', 'No hay pistas con estos filtros.')}
+          </div>
+        )}
       </div>
+      {tracks.length < total && (
+        <div className="flex flex-wrap justify-center gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => loadMoreTracks(PAGE_SIZE)}
+            disabled={loadingMore}
+            className="px-6 py-2.5 rounded-full bg-card hover:bg-elevated border border-border text-xs font-semibold text-primary transition disabled:opacity-50"
+          >
+            {loadingMore
+              ? t('common.loading', 'Cargando...')
+              : `${t('common.loadMore', 'Cargar más')} (${tracks.length} / ${total})`}
+          </button>
+          {total - tracks.length > PAGE_SIZE && (
+            <button
+              type="button"
+              onClick={() => loadMoreTracks(2000)}
+              disabled={loadingMore}
+              className="px-5 py-2.5 rounded-full bg-panel hover:bg-elevated border border-border text-xs font-medium text-secondary hover:text-primary transition disabled:opacity-50"
+            >
+              +2.000
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -380,9 +438,68 @@ export const PlaylistsView: React.FC = () => {
   };
 
   const deleteSmart = async (id: number) => {
+    const ok = await requestConfirm({
+      title: t('playlists.deleteSmartTitle', 'Eliminar Smart Playlist'),
+      message: t('playlists.deleteConfirm', 'Esta acción eliminará la lista de Sonora.'),
+      confirmLabel: t('common.delete', 'Eliminar'),
+      danger: true,
+    });
+    if (!ok) return;
     await fetch(`/api/smart-playlists/${id}`, { method: 'DELETE' });
     if (selected?.isSmart && selected?.playlist?.id === id) setSelected(null);
     load();
+  };
+
+  const detailRef = useRef<HTMLDivElement | null>(null);
+  const [playlistSearch, setPlaylistSearch] = useState('');
+
+  const renamePlaylist = async () => {
+    if (!selected || selected.isSmart) return;
+    const name = await requestPrompt({
+      title: t('playlists.renameTitle', 'Renombrar playlist'),
+      defaultValue: selected.playlist.name,
+      confirmLabel: t('common.save', 'Guardar'),
+    });
+    if (!name) return;
+    const updated = await apiPatch(`/api/playlists/${selected.playlist.id}`, { name });
+    setSelected({ ...selected, playlist: updated });
+    load();
+  };
+
+  const deletePlaylist = async () => {
+    if (!selected || selected.isSmart) return;
+    const ok = await requestConfirm({
+      title: t('playlists.deleteTitle', 'Eliminar playlist'),
+      message: `${t('playlists.deleteConfirm', 'Esta acción eliminará la lista de Sonora.')} (${selected.playlist.name})`,
+      confirmLabel: t('common.delete', 'Eliminar'),
+      danger: true,
+    });
+    if (!ok) return;
+    await apiDelete(`/api/playlists/${selected.playlist.id}`);
+    setSelected(null);
+    load();
+  };
+
+  const removeTrackFromPlaylist = async (trackId: number) => {
+    if (!selected || selected.isSmart) return;
+    const ok = await requestConfirm({
+      title: t('playlists.removeTrackTitle', 'Quitar de la playlist'),
+      message: t('playlists.removeTrackConfirm', 'Se quitará esta pista de la playlist (no se borra de tu biblioteca).'),
+      confirmLabel: t('common.delete', 'Eliminar'),
+      danger: true,
+    });
+    if (!ok) return;
+    await apiDelete(`/api/playlists/${selected.playlist.id}/tracks/${trackId}`);
+    const refreshed = await apiGet(`/api/playlists/${selected.playlist.id}`);
+    setSelected(refreshed);
+    load();
+  };
+
+  const displaySmartPlaylistName = (name: string) => {
+    if (name === 'Mi colección Hi-Res') return t('playlists.starterHires', 'Mi colección Hi-Res');
+    if (name === 'Favoritos') return t('albums.favorites', 'Favoritos');
+    if (name === 'Discos sin escuchar') return t('playlists.starterUnplayed', 'Discos sin escuchar');
+    return name;
   };
 
   const ruleBadges = (rules: Record<string, any> = {}): string[] => {
@@ -390,12 +507,12 @@ export const PlaylistsView: React.FC = () => {
     if (rules.hires) out.push('Hi-Res');
     if (rules.dsd) out.push('DSD');
     if (rules.lossless) out.push('Lossless');
-    if (rules.favorite) out.push('Favoritos');
-    if (rules.unplayed) out.push('Sin escuchar');
+    if (rules.favorite) out.push(t('albums.favorites', 'Favoritos'));
+    if (rules.unplayed) out.push(t('albums.unplayed', 'Sin escuchar'));
     if (rules.format) out.push(String(rules.format));
     if (rules.decade) out.push(`${rules.decade}s`);
-    if (rules.genre) out.push(`Género: ${rules.genre}`);
-    if (rules.label) out.push(`Sello: ${rules.label}`);
+    if (rules.genre) out.push(`${t('playlists.ruleGenre', 'Género')}: ${rules.genre}`);
+    if (rules.label) out.push(`${t('playlists.ruleLabel', 'Sello')}: ${rules.label}`);
     if (rules.mood) out.push(`Mood: ${rules.mood}`);
     return out;
   };
@@ -611,7 +728,7 @@ export const PlaylistsView: React.FC = () => {
                     }
                     className="min-w-0 flex-1 text-left space-y-1.5"
                   >
-                    <div className="text-sm font-semibold truncate">{sp.name}</div>
+                    <div className="text-sm font-semibold truncate">{displaySmartPlaylistName(sp.name)}</div>
                     <div className="text-[11px] text-secondary">{sp.trackCount} {t('playlists.liveTracks', 'tracks en vivo')}</div>
                     {badges.length > 0 && (
                       <div className="flex flex-wrap gap-1">
@@ -634,14 +751,14 @@ export const PlaylistsView: React.FC = () => {
                         })
                       }
                       className="w-9 h-9 rounded-full bg-accent text-white flex items-center justify-center"
-                      title="Reproducir"
+                      title={t('common.play', 'Reproducir')}
                     >
                       <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
                     </button>
                     <button
                       onClick={() => deleteSmart(sp.id)}
                       className="px-2 py-1 text-[11px] text-secondary hover:text-lowq"
-                      title="Eliminar Smart Playlist"
+                      title={t('playlists.deleteSmartTitle', 'Eliminar Smart Playlist')}
                     >
                       ✕
                     </button>
@@ -652,17 +769,31 @@ export const PlaylistsView: React.FC = () => {
           </div>
         ) : (
           <div className="bg-card/40 border border-dashed border-border/60 rounded-xl p-4 text-xs text-secondary">
-            Todavía no hay Smart Playlists. Tocá <strong>+ Nueva Smart Playlist</strong> arriba para crear una.
+            {t('playlists.emptySmartList', 'Todavía no hay Smart Playlists. Tocá + Nueva Smart Playlist arriba para crear una.')}
           </div>
         )}
       </section>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
         <div className="space-y-2">
-          {playlists.map((p) => (
+          <input
+            aria-label={t('playlists.searchPlaceholder', 'Buscar playlist...')}
+            value={playlistSearch}
+            onChange={(e) => setPlaylistSearch(e.target.value)}
+            placeholder={t('playlists.searchPlaceholder', 'Buscar playlist...')}
+            className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs text-primary outline-none focus:border-accent"
+          />
+          {playlists
+            .filter((p) => !playlistSearch.trim() || p.name.toLowerCase().includes(playlistSearch.trim().toLowerCase()))
+            .map((p) => (
             <button
               key={p.id}
-              onClick={() => apiGet(`/api/playlists/${p.id}`).then(setSelected)}
+              onClick={() =>
+                apiGet(`/api/playlists/${p.id}`).then((d) => {
+                  setSelected(d);
+                  detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                })
+              }
               className={`w-full flex items-center gap-3 p-3 rounded-xl border text-left ${
                 selected?.playlist?.id === p.id ? 'bg-card border-accent' : 'bg-card/50 border-border/50 hover:bg-card'
               }`}
@@ -670,18 +801,42 @@ export const PlaylistsView: React.FC = () => {
               <ListMusic className="w-4 h-4 text-accent shrink-0" />
               <div className="min-w-0">
                 <div className="text-xs font-semibold truncate">{p.name}</div>
-                <div className="text-[11px] text-secondary">{p.track_count} tracks</div>
+                <div className="text-[11px] text-secondary">{p.track_count} {p.track_count === 1 ? 'track' : 'tracks'}</div>
               </div>
             </button>
           ))}
         </div>
 
-        <div className="md:col-span-2 bg-card/50 border border-border/50 rounded-2xl p-5">
+        <div ref={detailRef} className="md:col-span-2 md:sticky md:top-4 bg-card/50 border border-border/50 rounded-2xl p-5">
           {selected ? (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-editorial text-2xl font-semibold">{selected.playlist.name}</h2>
-                <div className="flex items-center gap-1.5">
+                <h2 className="font-editorial text-2xl font-semibold">
+                  {selected.isSmart ? displaySmartPlaylistName(selected.playlist.name) : selected.playlist.name}
+                </h2>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {!selected.isSmart && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={renamePlaylist}
+                        aria-label={t('playlists.renameTitle', 'Renombrar playlist')}
+                        title={t('playlists.renameTitle', 'Renombrar playlist')}
+                        className="p-1.5 rounded-full bg-card border border-border hover:border-accent text-secondary hover:text-primary"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={deletePlaylist}
+                        aria-label={t('playlists.deleteTitle', 'Eliminar playlist')}
+                        title={t('playlists.deleteTitle', 'Eliminar playlist')}
+                        className="p-1.5 rounded-full bg-card border border-border hover:border-lowq text-secondary hover:text-lowq"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
                   <a
                     href={
                       selected.isSmart
@@ -707,7 +862,7 @@ export const PlaylistsView: React.FC = () => {
                       onClick={() => playAlbumTracks(selected.tracks.map((t: any) => t.id), 0)}
                       className="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-accent text-white text-xs font-semibold"
                     >
-                      <Play className="w-3.5 h-3.5 fill-current" /> Reproducir
+                      <Play className="w-3.5 h-3.5 fill-current" /> {t('common.play', 'Reproducir')}
                     </button>
                   )}
                 </div>
@@ -731,10 +886,24 @@ export const PlaylistsView: React.FC = () => {
                     <div
                       key={t.id}
                       onClick={() => playAlbumTracks(selected.tracks.map((x: any) => x.id), i)}
-                      className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-panel cursor-pointer text-xs"
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg hover:bg-panel cursor-pointer text-xs group"
                     >
-                      <span className="truncate">{t.title} — <span className="text-secondary">{t.artist_name}</span></span>
-                      <span className="font-mono text-secondary">{formatTime(t.duration_sec)}</span>
+                      <span className="truncate flex-1">{t.title} — <span className="text-secondary">{t.artist_name}</span></span>
+                      {!selected.isSmart && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeTrackFromPlaylist(t.id);
+                          }}
+                          aria-label={`Remove ${t.title}`}
+                          title="Quitar de la playlist"
+                          className="p-1 text-secondary hover:text-lowq rounded"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <span className="font-mono text-secondary shrink-0">{formatTime(t.duration_sec)}</span>
                     </div>
                   ))}
                 </div>
@@ -766,20 +935,20 @@ export const HistoryView: React.FC = () => {
       {stats && (
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-card border border-border/50 rounded-2xl p-4">
-            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">Reproducciones</div>
+            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">{t('history.plays', 'Reproducciones')}</div>
             <div className="font-editorial text-3xl font-semibold mt-1">{stats.totalPlays}</div>
           </div>
           <div className="bg-card border border-border/50 rounded-2xl p-4">
-            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">Horas escuchadas</div>
+            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">{t('history.hoursListened', 'Horas escuchadas')}</div>
             <div className="font-editorial text-3xl font-semibold mt-1">{stats.totalHours} h</div>
           </div>
           <div className="bg-card border border-border/50 rounded-2xl p-4">
-            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">Top Artista</div>
+            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">{t('history.topArtist', 'Top Artista')}</div>
             <div className="text-sm font-semibold mt-2 truncate">{stats.topArtists?.[0]?.name || '—'}</div>
             <div className="text-[11px] text-secondary">{stats.topArtists?.[0]?.plays || 0} plays</div>
           </div>
           <div className="bg-card border border-border/50 rounded-2xl p-4">
-            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">Biblioteca Lossless</div>
+            <div className="text-[10px] uppercase tracking-wider text-secondary font-semibold">{t('history.losslessLibrary', 'Biblioteca Lossless')}</div>
             <div className="text-xs font-mono mt-2 space-y-0.5 text-primary/90">
               <div>DSD: {stats.formatBreakdown?.dsd || 0} · Hi-Res: {stats.formatBreakdown?.hires || 0}</div>
               <div>Lossless: {stats.formatBreakdown?.lossless || 0} · Lossy: {stats.formatBreakdown?.lossy || 0}</div>
@@ -787,7 +956,7 @@ export const HistoryView: React.FC = () => {
           </div>
         </section>
       )}
-      <div className="space-y-1">
+      <div className="space-y-1 max-h-[65vh] overflow-y-auto" tabIndex={0} aria-label={t('history.title', 'Historial')}>
         {items.map((h) => (
           <div
             key={h.id}
@@ -801,12 +970,12 @@ export const HistoryView: React.FC = () => {
               <div className="text-xs font-semibold truncate">{h.title}</div>
               <div className="text-[11px] text-secondary truncate">{h.artist_name} · {h.album_title}</div>
             </div>
-            <div className="text-[11px] text-secondary flex items-center gap-1">
-              <Clock className="w-3 h-3" /> {h.played_at}
-            </div>
+            <time dateTime={h.played_at} className="text-[11px] text-secondary flex items-center gap-1 shrink-0">
+              <Clock className="w-3 h-3" /> {formatDateTime(h.played_at)}
+            </time>
           </div>
         ))}
-        {items.length === 0 && <div className="text-xs text-secondary">Sin reproducciones recientes todavía.</div>}
+        {items.length === 0 && <div className="text-xs text-secondary">{t('history.empty', 'Sin reproducciones recientes todavía.')}</div>}
       </div>
     </div>
   );

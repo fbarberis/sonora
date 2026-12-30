@@ -259,14 +259,17 @@ export async function syncPlexMusicLibrary(sectionKey?: string): Promise<{
         const coverPath = thumb ? `/api/plex/art?path=${encodeURIComponent(String(thumb))}` : null;
         const artistThumb = item.grandparentThumb ? `/api/plex/art?path=${encodeURIComponent(String(item.grandparentThumb))}` : null;
 
-        const codecRaw = String(media?.audioCodec || part?.container || 'FLAC').toLowerCase();
-        const codec = codecRaw.toUpperCase();
-        const sampleRate = Number(stream?.samplingRate || 0);
-        const bitDepth = Number(stream?.bitDepth || 0);
+        const codecRaw = String(stream?.codec || media?.audioCodec || part?.container || 'FLAC').toLowerCase();
+        const fileExt = String(part?.file || '').toLowerCase();
+        const isDsd = /(dsd|dsf|dff)/i.test(codecRaw) || /\.(dsf|dff)$/.test(fileExt) ? 1 : 0;
+        const codec = isDsd ? 'DSD' : codecRaw.toUpperCase();
+        const rawRate = Number(stream?.samplingRate || 0);
+        const rawDepth = Number(stream?.bitDepth || 0);
+        const sampleRate = rawRate > 0 ? rawRate : isDsd ? 2822400 : 0;
+        const bitDepth = rawDepth > 0 ? rawDepth : isDsd ? 1 : 0;
         const channels = Number(media?.audioChannels || stream?.channels || 2);
         const bitrate = Number(media?.bitrate || 0);
-        const isDsd = codecRaw === 'dsf' || codecRaw === 'dff' || codecRaw === 'dsd' ? 1 : 0;
-        const isLossless = LOSSLESS_CODECS.has(codecRaw) || isDsd ? 1 : 0;
+        const isLossless = LOSSLESS_CODECS.has(codecRaw) || /(flac|alac|wav|aiff|pcm|ape|wv|dsd|dsf|dff)/i.test(codecRaw) || isDsd ? 1 : 0;
         const isHires = isDsd || sampleRate > 48000 || bitDepth > 16 ? 1 : 0;
         const formatSummary = isDsd
           ? `DSD${sampleRate >= 5000000 ? '128' : '64'}`

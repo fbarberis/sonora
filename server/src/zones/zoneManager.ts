@@ -690,10 +690,7 @@ export class ZoneManager extends EventEmitter {
     this.refreshSignalPath(zone);
     this.recordPlay(zone, track);
 
-    if (!track.waveform_peaks_json || track.lufs === null) {
-      const tid = track.id;
-      setTimeout(() => enqueueTrackAnalysis(tid, true), 3500);
-    }
+    // Never run ffmpeg analysis while audio is actively playing from USB HDD (prevents dropouts).
 
     this.broadcastState(true);
     await this.scheduleGaplessNext(zone);
@@ -832,10 +829,7 @@ export class ZoneManager extends EventEmitter {
     this.recordPlay(zone, track);
 
     // Prioritize waveform & LUFS analysis after playback starts so ffmpeg doesn't contend with mpv on HDD
-    if (!track.waveform_peaks_json || track.lufs === null) {
-      const tid = track.id;
-      setTimeout(() => enqueueTrackAnalysis(tid, true), 3500);
-    }
+    // Never run ffmpeg analysis while audio is actively playing from USB HDD (prevents dropouts).
 
     if (isGroupLeader) {
       const members = this.getGroupMembers(zone);

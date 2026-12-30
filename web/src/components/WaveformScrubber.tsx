@@ -4,10 +4,19 @@ interface Props {
   peaksJson?: string | null;
   positionSec: number;
   durationSec: number;
-  onSeek: (sec: number) => void;
+  onSeek?: (sec: number) => void;
+  height?: number;
+  interactive?: boolean;
 }
 
-export const WaveformScrubber: React.FC<Props> = ({ peaksJson, positionSec, durationSec, onSeek }) => {
+export const WaveformScrubber: React.FC<Props> = ({
+  peaksJson,
+  positionSec,
+  durationSec,
+  onSeek,
+  height,
+  interactive = true,
+}) => {
   const peaks = useMemo<number[]>(() => {
     if (peaksJson) {
       try {
@@ -17,7 +26,6 @@ export const WaveformScrubber: React.FC<Props> = ({ peaksJson, positionSec, dura
         // fallback below
       }
     }
-    // Clean deterministic placeholder waveform until ffmpeg finishes analyzing
     return Array.from({ length: 120 }, (_, i) => {
       const v = Math.abs(Math.sin(i * 0.23) * 0.5 + Math.cos(i * 0.07) * 0.3 + Math.sin(i * 0.51) * 0.2);
       return Math.max(0.14, Math.min(0.95, v));
@@ -25,19 +33,26 @@ export const WaveformScrubber: React.FC<Props> = ({ peaksJson, positionSec, dura
   }, [peaksJson]);
 
   const progress = durationSec > 0 ? Math.max(0, Math.min(1, positionSec / durationSec)) : 0;
+  const canSeek = interactive && typeof onSeek === 'function' && durationSec > 0;
 
   const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!durationSec) return;
+    if (!canSeek) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    onSeek(pct * durationSec);
+    onSeek!(pct * durationSec);
   };
 
   return (
     <div
-      onClick={handleClick}
-      className="relative h-7 flex items-center gap-[1.5px] cursor-pointer group select-none"
-      title="Buscar posición en la pista"
+      onClick={canSeek ? handleClick : undefined}
+      role={canSeek ? 'slider' : 'progressbar'}
+      aria-label="Playback progress"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(durationSec || 0)}
+      aria-valuenow={Math.round(positionSec || 0)}
+      className={`relative flex items-center gap-[1.5px] select-none ${canSeek ? 'cursor-pointer group' : ''}`}
+      style={{ height: height ? `${height}px` : '1.75rem' }}
+      title={canSeek ? 'Seek position' : undefined}
     >
       {peaks.map((p, idx) => {
         const barPct = idx / peaks.length;

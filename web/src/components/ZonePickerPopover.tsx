@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { MonitorSpeaker, Cast, Globe, ArrowRightLeft, Volume2, X, ShieldCheck, RefreshCw, Layers, Link2, Unlink, Sliders } from 'lucide-react';
 import { ZoneState } from '../types';
 import { apiPost } from '../api';
@@ -131,13 +131,27 @@ export const ZonePickerPopover: React.FC<{
     }
   };
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onClose]);
+
   return (
     <div
-      className="fixed inset-0 z-[60] bg-black/60 md:bg-transparent md:pointer-events-none flex items-end md:block"
+      className="fixed inset-0 z-[60] bg-black/60 md:bg-black/20 flex items-end md:block"
       onClick={onClose}
     >
       <div
-        className="w-full md:w-[400px] md:absolute md:bottom-20 md:right-4 md:pointer-events-auto bg-panel border border-border rounded-t-2xl md:rounded-xl shadow-2xl p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-h-[82dvh] flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('zones.title', 'Zonas de Audio')}
+        className="w-full md:w-[400px] md:absolute md:bottom-20 md:right-4 bg-panel border border-border rounded-t-2xl md:rounded-xl shadow-2xl p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] max-h-[82dvh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-3 pb-2.5 border-b border-border/60 shrink-0">
@@ -149,12 +163,14 @@ export const ZonePickerPopover: React.FC<{
             <button
               onClick={handleRefresh}
               title={t('zones.refreshDevices', 'Refrescar dispositivos de audio')}
+              aria-label={t('zones.refreshDevices', 'Refrescar dispositivos de audio')}
               className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-secondary hover:text-primary hover:bg-card transition"
             >
               <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
             </button>
             <button
               onClick={onClose}
+              aria-label={t('common.close', 'Cerrar')}
               className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-secondary hover:text-primary hover:bg-card"
             >
               <X className="w-5 h-5 md:w-4 md:h-4" />

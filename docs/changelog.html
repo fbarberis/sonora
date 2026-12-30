@@ -42,6 +42,21 @@
 
       <section class="section">
         <div class="wrap" style="display: grid; gap: 24px;">
+          <article class="guarantee" id="v2.1.0">
+            <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
+              <h2 style="margin: 0; font-size: 2rem;">v2.1.0: Motor audiófilo, convolución FIR, auditorías R1 a R4 y Now Playing limpio</h2>
+              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v2.1.0" target="_blank" rel="noreferrer">Ver release v2.1.0</a>
+            </div>
+            <p class="section-lead" style="margin: 0 0 14px;">30 de diciembre de 2026</p>
+            <ol class="steps-list">
+              <li><strong>Funciones v2.1 y v2.2:</strong> rango dinámico DR14, búsqueda difusa, scrobbling Last.fm/ListenBrainz, backup/restore JSON, booklets digitales, convolución FIR (REW <code>.wav</code>), Party Mode con PIN <code>scrypt</code> + rate limit, perfiles de hardware (<code>auto</code> / <code>low_power</code> / <code>balanced</code> / <code>high</code>) y selector nativo de carpetas.</li>
+              <li><strong>Audio estable y Signal Path veraz:</strong> buffer WASAPI nativo, precarga en RAM de 128 MiB con prioridad alta para <code>mpv</code>, eliminación de picos <code>ffmpeg</code> al dar play, fix de streams MP3 con portadas embebidas (<code>-vn -map 0:a:0</code>), convolución FIR real en streaming web/cast, clasificación correcta de DSD en Plex y calidad lossless por defecto en escritorio.</li>
+              <li><strong>Now Playing limpio y letras corregidas:</strong> vista por defecto solo con portada y controles (Letras/Álbum a pedido), panel móvil sin solapamientos ni colisiones en la barra superior, y fix de extracción de letras embebidas <code>music-metadata</code> v10+ (<code>[object Object]</code> resuelto).</li>
+              <li><strong>Traducción ES/EN al 100% y accesibilidad:</strong> <code>712/712</code> claves sin faltantes en MUSE DSP, Guía rápida, Tracks, Playlists, Historial, Descargas, Sleep Timer, Hardware &amp; Backup y Now Playing, más <code>ErrorBoundary</code>, modales accesibles, contraste WCAG AA y normalización de géneros.</li>
+              <li><strong>Seguridad y hardening:</strong> enmascarado de secretos en API y backups, guardado no destructivo en Settings, CORS restringido a LAN/Tailscale, <code>setWindowOpenHandler</code> en Electron y <code>tsc --noEmit</code> obligatorio en el build web.</li>
+            </ol>
+          </article>
+
           <article class="guarantee" id="v2.0.1">
             <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
               <h2 style="margin: 0; font-size: 2rem;">v2.0.1: Actualizaciones automáticas, instalación limpia y APK</h2>

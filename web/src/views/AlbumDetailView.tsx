@@ -263,7 +263,7 @@ export const AlbumDetailView: React.FC<{ id: number }> = ({ id }) => {
                   title="Escuchar después (disponible en Smart Playlists)"
                 >
                   <Bookmark className={`w-3.5 h-3.5 ${inListenLater ? 'fill-current' : ''}`} />
-                  {inListenLater ? 'Guardado' : 'Escuchar después'}
+                  {inListenLater ? t('common.saved', 'Guardado') : t('album.listenLater', 'Escuchar después')}
                 </button>
                 {booklets.length > 0 && (
                   <button

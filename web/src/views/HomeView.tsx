@@ -1,19 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { Disc3, Play, Radio, RefreshCw, Users, Music2, Award, User } from 'lucide-react';
+import { Disc3, Play, Radio, RefreshCw, Users, Music2, Award, User, Search } from 'lucide-react';
 import { apiGet, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { Album, Artist } from '../types';
-import { Artwork, resolveArtworkUrl } from '../components/Artwork';
+import { Artwork } from '../components/Artwork';
 import { useI18n } from '../i18n/useI18n';
 
 export const HomeView: React.FC = () => {
-  const { navigate, playAlbumTracks, scanStatus, enrichmentStatus, metadataVersion, viewMode, uiLang } = useSonoraStore();
+  const { navigate, playAlbumTracks, scanStatus, enrichmentStatus, metadataVersion, viewMode, uiLang, setSearchOpen } = useSonoraStore();
   const { t } = useI18n();
   const [stats, setStats] = useState<any>(null);
   const [profileName, setProfileName] = useState('');
   const [activityTab, setActivityTab] = useState<'played' | 'added'>('added');
   const [recentAlbums, setRecentAlbums] = useState<Album[]>([]);
   const [playedAlbums, setPlayedAlbums] = useState<Album[]>([]);
+  const [playedError, setPlayedError] = useState(false);
   const [recentArtists, setRecentArtists] = useState<Artist[]>([]);
   const [mixes, setMixes] = useState<any[]>([]);
   const [recs, setRecs] = useState<any>(null);
@@ -27,7 +28,13 @@ export const HomeView: React.FC = () => {
       })
       .catch(() => {});
     apiGet('/api/albums?limit=12&sort=recent').then((d) => setRecentAlbums(d.items || [])).catch(() => {});
-    apiGet('/api/albums?limit=12&sort=recent_played').then((d) => setPlayedAlbums(d.items || [])).catch(() => {});
+    setPlayedError(false);
+    apiGet('/api/albums?limit=12&sort=recent_played')
+      .then((d) => setPlayedAlbums((d.items || []).filter((a: Album) => Boolean(a.last_played_at))))
+      .catch(() => {
+        setPlayedAlbums([]);
+        setPlayedError(true);
+      });
     apiGet('/api/artists?limit=12').then((d) => setRecentArtists(d.items || [])).catch(() => {});
     apiGet('/api/daily-mixes').then(setMixes).catch(() => {});
     apiGet('/api/recommendations/home').then(setRecs).catch(() => {});
@@ -41,7 +48,71 @@ export const HomeView: React.FC = () => {
     await apiPost('/api/library/scan', {});
   };
 
-  const activityAlbums = activityTab === 'played' && playedAlbums.length > 0 ? playedAlbums : recentAlbums;
+  const activityAlbums = activityTab === 'played' ? playedAlbums : recentAlbums;
+
+  // F-20: Ultra-Minimal Simple Mode
+  if (viewMode === 'simple') {
+    const simpleAlbums = playedAlbums.length > 0 ? playedAlbums.slice(0, 6) : recentAlbums.slice(0, 6);
+    return (
+      <div className="p-6 sm:p-10 max-w-5xl mx-auto space-y-8 pb-16">
+        <div className="space-y-4">
+          <h1 className="font-editorial text-4xl sm:text-5xl font-semibold leading-none tracking-tight">
+            {profileName
+              ? `${t('home.hi', 'Hola')}, ${profileName === 'Principal' ? t('profile.defaultName', 'Principal') : profileName}`
+              : t('home.greeting', 'Tu biblioteca')}
+          </h1>
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="w-full max-w-xl flex items-center gap-3 px-4 py-3 rounded-2xl bg-card border border-border hover:border-accent/60 text-left text-sm text-secondary transition"
+          >
+            <Search className="w-4 h-4 shrink-0" />
+            <span>{t('search.placeholder', 'Buscar álbumes, artistas, tracks o créditos...')}</span>
+          </button>
+        </div>
+
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-editorial text-2xl font-semibold">
+              {playedAlbums.length > 0
+                ? t('home.played', 'Escuchados')
+                : t('home.recentlyAdded', 'Agregados recientemente')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'albums' })}
+              className="px-4 py-1.5 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold transition"
+            >
+              {t('nav.albums', 'Álbumes')}
+            </button>
+          </div>
+          {simpleAlbums.length === 0 ? (
+            <div className="py-10 text-center text-secondary text-sm">
+              {t('home.noAlbumsYet', 'Aún no hay álbumes indexados')}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-4">
+              {simpleAlbums.map((a) => (
+                <button
+                  key={a.id}
+                  onClick={() => navigate({ view: 'album', id: a.id })}
+                  className="group text-left space-y-2 min-w-0"
+                >
+                  <div className="aspect-square rounded-xl overflow-hidden bg-panel shadow-sm group-hover:shadow-lg transition">
+                    <Artwork src={a.cover_path} alt="" rounded="rounded-xl" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-semibold truncate">{a.title}</div>
+                    <div className="text-[11px] text-secondary truncate">{a.album_artist}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 sm:p-6 md:p-10 space-y-8 sm:space-y-10 max-w-7xl mx-auto min-w-0 pb-16">
@@ -116,8 +187,12 @@ export const HomeView: React.FC = () => {
         </div>
 
         {activityAlbums.length === 0 ? (
-          <div className="py-10 text-center text-white/80 text-sm">
-            {t('home.noAlbumsYet', 'Aún no hay álbumes indexados')}
+          <div className="py-10 text-center text-white/90 text-sm">
+            {activityTab === 'played'
+              ? playedError
+                ? t('home.playedLoadError', 'No se pudo cargar el historial de reproducción.')
+                : t('home.noPlayedYet', 'Todavía no escuchaste álbumes. Reproducí uno para verlo acá.')
+              : t('home.noAlbumsYet', 'Aún no hay álbumes indexados')}
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
@@ -165,11 +240,7 @@ export const HomeView: React.FC = () => {
               >
                 <div className="w-24 h-24 rounded-full overflow-hidden bg-panel border border-border flex items-center justify-center shadow-sm group-hover:shadow-lg group-hover:scale-[1.03] transition">
                   {ar.image_path ? (
-                    <img
-                      src={resolveArtworkUrl(ar.image_path, metadataVersion) || ''}
-                      alt={ar.name}
-                      className="w-full h-full object-cover"
-                    />
+                    <Artwork src={ar.image_path} alt="" rounded="rounded-full" className="w-full h-full object-cover" />
                   ) : (
                     <User className="w-8 h-8 text-secondary opacity-40" />
                   )}

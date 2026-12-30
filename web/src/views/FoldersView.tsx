@@ -139,11 +139,20 @@ export const FoldersView: React.FC = () => {
       {loading ? (
         <div className="py-12 text-center text-sm text-secondary">{t('common.loading', 'Cargando...')}</div>
       ) : data.folders.length === 0 && data.tracks.length === 0 ? (
-        <div className="bg-card/60 border border-border/50 rounded-2xl p-8 text-center space-y-2">
+        <div className="bg-card/60 border border-border/50 rounded-2xl p-8 text-center space-y-3">
           <Folder className="w-8 h-8 text-secondary mx-auto" />
           <p className="text-sm text-secondary">
             {t('folders.empty', 'No hay subcarpetas ni pistas indexadas acá.')}
           </p>
+          {data.breadcrumbs.length > 0 && (
+            <button
+              type="button"
+              onClick={() => load('')}
+              className="px-4 py-1.5 rounded-full bg-panel hover:bg-elevated border border-border text-xs font-medium text-primary"
+            >
+              {t('folders.backToRoots', 'Ver todas las carpetas raíz')}
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-8">
@@ -167,9 +176,19 @@ export const FoldersView: React.FC = () => {
                     </div>
                   </div>
                   <div className="min-w-0 space-y-0.5">
-                    <div className="text-sm font-semibold text-primary truncate">{folder.name}</div>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-sm font-semibold text-primary truncate">{folder.name}</span>
+                      {folder.trackCount === 0 && (
+                        <span className="px-1.5 py-0.5 rounded bg-panel border border-border/60 text-[10px] font-medium text-secondary shrink-0">
+                          {t('folders.emptyBadge', 'Vacía')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] font-mono text-secondary truncate" title={folder.path}>
+                      {folder.path}
+                    </div>
                     <div className="text-[11px] text-secondary">
-                      {folder.trackCount.toLocaleString()} tracks · {folder.albumCount.toLocaleString()} álbumes
+                      {folder.trackCount.toLocaleString()} {folder.trackCount === 1 ? 'track' : 'tracks'} · {folder.albumCount.toLocaleString()} {folder.albumCount === 1 ? 'álbum' : 'álbumes'}
                     </div>
                   </div>
                 </button>

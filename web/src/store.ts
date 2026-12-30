@@ -122,7 +122,9 @@ export const useSonoraStore = create<SonoraStore>((set, get) => ({
   analysisStatus: null,
   enrichmentStatus: null,
   metadataVersion: 0,
-  mobileQuality: (localStorage.getItem('sonora-mobile-quality') as 'original' | 'mp3_320') || 'mp3_320',
+  mobileQuality:
+    (localStorage.getItem('sonora-mobile-quality') as 'original' | 'mp3_320') ||
+    (isMobileOrNative() ? 'mp3_320' : 'original'),
   searchOpen: false,
   dspOpen: false,
   queueOpen: false,

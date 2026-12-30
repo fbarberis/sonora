@@ -3,6 +3,7 @@ import { Search, X, Play, User, Disc3, Music2 } from 'lucide-react';
 import { apiGet } from '../api';
 import { useSonoraStore } from '../store';
 import { Artwork, FormatBadge } from './Artwork';
+import { Dialog } from './Dialog';
 import { useI18n } from '../i18n/useI18n';
 
 export const GlobalSearchModal: React.FC = () => {
@@ -11,6 +12,7 @@ export const GlobalSearchModal: React.FC = () => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<any>({ albums: [], artists: [], tracks: [], credits: [], labels: [] });
   const [maTracks, setMaTracks] = useState<any[]>([]);
+  const [searching, setSearching] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -36,50 +38,80 @@ export const GlobalSearchModal: React.FC = () => {
     if (!query.trim()) {
       setResults({ albums: [], artists: [], tracks: [], credits: [], labels: [] });
       setMaTracks([]);
+      setSearching(false);
       return;
     }
+    setSearching(true);
     const timer = setTimeout(() => {
-      apiGet(`/api/search?q=${encodeURIComponent(query.trim())}`)
-        .then(setResults)
-        .catch(() => {});
-      apiGet(`/api/ma/search?q=${encodeURIComponent(query.trim())}&limit=6`)
-        .then((d) => setMaTracks(d?.tracks || []))
-        .catch(() => setMaTracks([]));
-    }, 120);
+      Promise.allSettled([
+        apiGet(`/api/search?q=${encodeURIComponent(query.trim())}`).then(setResults),
+        apiGet(`/api/ma/search?q=${encodeURIComponent(query.trim())}&limit=6`)
+          .then((d) => setMaTracks(d?.tracks || []))
+          .catch(() => setMaTracks([])),
+      ]).finally(() => setSearching(false));
+    }, 150);
     return () => clearTimeout(timer);
   }, [query]);
 
   if (!searchOpen) return null;
 
-  return (
-    <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center pt-20 p-4"
-      onClick={() => setSearchOpen(false)}
-    >
-      <div
-        className="w-full max-w-2xl bg-panel border border-border rounded-2xl shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
-          <Search className="w-5 h-5 text-secondary" />
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('search.placeholder', 'Buscar álbumes, artistas, tracks o créditos...')}
-            className="flex-1 bg-transparent outline-none text-sm text-primary"
-          />
-          <button onClick={() => setSearchOpen(false)} className="text-secondary hover:text-primary">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+  const hasAnyResult =
+    (results.albums?.length || 0) > 0 ||
+    (results.artists?.length || 0) > 0 ||
+    (results.tracks?.length || 0) > 0 ||
+    (results.credits?.length || 0) > 0 ||
+    (results.labels?.length || 0) > 0 ||
+    maTracks.length > 0;
 
-        <div className="max-h-[65vh] overflow-y-auto p-4 space-y-5">
-          {!query.trim() && (
-            <div className="text-center text-secondary text-xs py-8">
-              {t('search.ftsHint', 'Búsqueda instantánea SQLite FTS5 en tu biblioteca y créditos.')}
-            </div>
-          )}
+  return (
+    <Dialog
+      open={searchOpen}
+      onClose={() => setSearchOpen(false)}
+      ariaLabel={t('search.placeholder', 'Buscar álbumes, artistas, tracks o créditos...')}
+      overlayClassName="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center pt-20 p-4"
+      className="w-full max-w-2xl bg-panel border border-border rounded-2xl shadow-2xl overflow-hidden"
+    >
+      <div className="flex items-center gap-3 px-4 py-3 border-b border-border">
+        <Search className="w-5 h-5 text-secondary shrink-0" />
+        <label htmlFor="sonora-global-search-input" className="sr-only">
+          {t('search.placeholder', 'Buscar álbumes, artistas, tracks o créditos...')}
+        </label>
+        <input
+          id="sonora-global-search-input"
+          ref={inputRef}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t('search.placeholder', 'Buscar álbumes, artistas, tracks o créditos...')}
+          className="flex-1 bg-transparent outline-none text-sm text-primary"
+        />
+        <button
+          type="button"
+          onClick={() => setSearchOpen(false)}
+          aria-label={t('common.close', 'Cerrar')}
+          className="p-1.5 rounded-lg text-secondary hover:text-primary hover:bg-card"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      <div className="max-h-[65vh] overflow-y-auto p-4 space-y-5">
+        {!query.trim() && (
+          <div className="text-center text-secondary text-xs py-8">
+            {t('search.ftsHint', 'Búsqueda instantánea SQLite FTS5 en tu biblioteca y créditos.')}
+          </div>
+        )}
+
+        {query.trim() && searching && !hasAnyResult && (
+          <div className="text-center text-secondary text-xs py-8">
+            {t('common.loading', 'Cargando...')}
+          </div>
+        )}
+
+        {query.trim() && !searching && !hasAnyResult && (
+          <div className="text-center text-secondary text-sm py-10">
+            {t('search.noResults', 'Sin resultados para')} «<span className="text-primary font-medium">{query.trim()}</span>».
+          </div>
+        )}
 
           {results.albums.length > 0 && (
             <div>
@@ -232,8 +264,7 @@ export const GlobalSearchModal: React.FC = () => {
               </div>
             </div>
           )}
-        </div>
       </div>
-    </div>
+    </Dialog>
   );
 };

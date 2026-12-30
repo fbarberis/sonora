@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Disc3 } from 'lucide-react';
 import { useSonoraStore } from '../store';
 
-export function resolveArtworkUrl(src: string | null | undefined, version: number): string | null {
+export function resolveArtworkUrl(src: string | null | undefined, version = 0): string | null {
   if (!src) return null;
   if (src.startsWith('/artwork/') && version > 0 && !src.includes('?')) {
     return `${src}?v=${version}`;
@@ -18,10 +18,16 @@ export const Artwork: React.FC<{
 }> = ({ src, alt, className = 'w-full h-full', rounded = 'rounded-md' }) => {
   const metadataVersion = useSonoraStore((s) => s.metadataVersion);
   const url = resolveArtworkUrl(src, metadataVersion);
+  const [failed, setFailed] = useState(false);
 
-  if (!url) {
+  useEffect(() => {
+    setFailed(false);
+  }, [url]);
+
+  if (!url || failed) {
     return (
       <div
+        aria-hidden={alt === '' ? true : undefined}
         className={`${className} ${rounded} bg-card border border-border/40 flex items-center justify-center text-secondary`}
       >
         <Disc3 className="w-1/3 h-1/3 opacity-40" />
@@ -33,6 +39,7 @@ export const Artwork: React.FC<{
       src={url}
       alt={alt}
       loading="lazy"
+      onError={() => setFailed(true)}
       className={`${className} ${rounded} object-cover bg-card select-none`}
     />
   );

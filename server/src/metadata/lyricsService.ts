@@ -49,19 +49,55 @@ export function stripLrcTimestamps(lrc: string): string {
     .join('\n');
 }
 
-async function readEmbeddedLyrics(filePath: string): Promise<{ synced: string | null; plain: string | null; source: string | null }> {
-  try {
-    const mm = await parseFile(filePath, { skipCovers: true, includeChapters: false });
-    const lyricsArr = (mm.common as any).lyrics;
-    if (Array.isArray(lyricsArr) && lyricsArr.length > 0) {
-      const raw = String(lyricsArr[0] || '').trim();
-      if (raw) {
-        const looksSynced = /\[\d{1,2}:\d{2}(?:\.\d+)?\]/.test(raw);
-        return looksSynced
+export function extractEmbeddedLyrics(lyricsArr: unknown): { synced: string | null; plain: string | null; source: string | null } {
+  if (!Array.isArray(lyricsArr) || lyricsArr.length === 0) {
+    return { synced: null, plain: null, source: null };
+  }
+  const lrcRe = /\[\d{1,2}:\d{2}(?:\.\d+)?\]/;
+  for (const entry of lyricsArr) {
+    if (typeof entry === 'string') {
+      const raw = entry.trim();
+      if (raw && raw !== '[object Object]') {
+        return lrcRe.test(raw)
           ? { synced: raw, plain: stripLrcTimestamps(raw), source: 'embedded' }
           : { synced: null, plain: raw, source: 'embedded' };
       }
+      continue;
     }
+    if (entry && typeof entry === 'object') {
+      const obj = entry as { text?: unknown; syncText?: unknown };
+      if (Array.isArray(obj.syncText) && obj.syncText.length > 0) {
+        const lines = obj.syncText
+          .filter((item: any) => item && typeof item.text === 'string')
+          .map((item: any) => {
+            const ms = Number(item.timestamp ?? 0);
+            const mins = Math.floor(Math.max(0, ms) / 60000);
+            const secs = ((Math.max(0, ms) % 60000) / 1000).toFixed(2).padStart(5, '0');
+            return `[${String(mins).padStart(2, '0')}:${secs}] ${item.text.trim()}`;
+          })
+          .filter(Boolean);
+        if (lines.length > 0) {
+          const lrc = lines.join('\n');
+          return { synced: lrc, plain: stripLrcTimestamps(lrc), source: 'embedded' };
+        }
+      }
+      if (typeof obj.text === 'string') {
+        const raw = obj.text.trim();
+        if (raw && raw !== '[object Object]') {
+          return lrcRe.test(raw)
+            ? { synced: raw, plain: stripLrcTimestamps(raw), source: 'embedded' }
+            : { synced: null, plain: raw, source: 'embedded' };
+        }
+      }
+    }
+  }
+  return { synced: null, plain: null, source: null };
+}
+
+async function readEmbeddedLyrics(filePath: string): Promise<{ synced: string | null; plain: string | null; source: string | null }> {
+  try {
+    const mm = await parseFile(filePath, { skipCovers: true, includeChapters: false });
+    return extractEmbeddedLyrics((mm.common as any).lyrics);
   } catch {
     // ignore
   }
@@ -152,7 +188,8 @@ export async function getOrFetchLyrics(trackId: number, forceRefresh = false): P
     return { synced: null, plain: null, source: null, fetchedAt: null };
   }
 
-  if (!forceRefresh && (track.lyrics_lrc || track.lyrics_plain)) {
+  const cachedCorrupt = track.lyrics_plain === '[object Object]' || track.lyrics_lrc === '[object Object]';
+  if (!forceRefresh && !cachedCorrupt && (track.lyrics_lrc || track.lyrics_plain)) {
     return {
       synced: track.lyrics_lrc || null,
       plain: track.lyrics_plain || null,

@@ -8,10 +8,12 @@ import { requestPrompt } from '../components/PromptModal';
 import { useI18n } from '../i18n/useI18n';
 
 export const AlbumsView: React.FC = () => {
-  const { focus, setFocus, navigate } = useSonoraStore();
+  const { focus, setFocus, navigate, viewMode } = useSonoraStore();
   const { t } = useI18n();
   const [albums, setAlbums] = useState<Album[]>([]);
   const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const PAGE_SIZE = 180;
   const [facets, setFacets] = useState<{ genres: any[]; decades: any[]; formats: any[]; labels: any[]; moods: any[] }>({
     genres: [],
     decades: [],
@@ -27,9 +29,10 @@ export const AlbumsView: React.FC = () => {
     apiGet('/api/genres').then(setFacets).catch(() => {});
   }, []);
 
-  useEffect(() => {
+  const buildParams = (offset: number) => {
     const p = new URLSearchParams();
-    p.set('limit', '180');
+    p.set('limit', String(PAGE_SIZE));
+    p.set('offset', String(offset));
     if (focus.format) p.set('format', focus.format);
     if (focus.hires) p.set('hires', '1');
     if (focus.dsd) p.set('dsd', '1');
@@ -42,14 +45,33 @@ export const AlbumsView: React.FC = () => {
     if (focus.mood) p.set('mood', focus.mood);
     if (focus.sort) p.set('sort', focus.sort);
     if (sourceFilter !== 'all') p.set('source', sourceFilter);
+    return p;
+  };
 
-    apiGet(`/api/albums?${p.toString()}`)
+  useEffect(() => {
+    apiGet(`/api/albums?${buildParams(0).toString()}`)
       .then((d) => {
         setAlbums(d.items || []);
         setTotal(d.total || 0);
       })
       .catch(() => {});
   }, [focus, sourceFilter]);
+
+  const loadMore = () => {
+    if (loadingMore || albums.length >= total) return;
+    setLoadingMore(true);
+    apiGet(`/api/albums?${buildParams(albums.length).toString()}`)
+      .then((d) => {
+        const next = d.items || [];
+        setAlbums((prev) => {
+          const seen = new Set(prev.map((x) => x.id));
+          return [...prev, ...next.filter((x: Album) => !seen.has(x.id))];
+        });
+        setTotal(d.total || 0);
+      })
+      .catch(() => {})
+      .finally(() => setLoadingMore(false));
+  };
 
   const saveBookmark = async () => {
     const name = await requestPrompt({
@@ -92,8 +114,11 @@ export const AlbumsView: React.FC = () => {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-none">{t('albums.title', 'Álbumes')}</h1>
-          <div className="text-xs text-secondary mt-1">{total} {t('common.albums', 'álbumes')}</div>
+          <div className="text-xs text-secondary mt-1">
+            {albums.length < total ? `${albums.length} / ${total}` : total} {total === 1 ? t('common.albumSingular', 'álbum') : t('common.albums', 'álbumes')}
+          </div>
         </div>
+        {viewMode !== 'simple' && (
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center bg-panel border border-border rounded-full p-0.5 text-[11px] font-medium">
             {([
@@ -130,6 +155,7 @@ export const AlbumsView: React.FC = () => {
             )}
           </button>
           <select
+            aria-label={t('common.sort', 'Ordenar')}
             value={focus.sort || 'recent'}
             onChange={(e) => setFocus({ ...focus, sort: e.target.value })}
             className="bg-card border border-border rounded-xl px-3 min-h-[40px] text-xs text-primary"
@@ -142,6 +168,7 @@ export const AlbumsView: React.FC = () => {
             <option value="plays">{t('albums.sortPlays', 'Más escuchados')}</option>
           </select>
         </div>
+        )}
       </div>
 
       {/* Single-line horizontal strip of ACTIVE filters only */}
@@ -386,6 +413,21 @@ export const AlbumsView: React.FC = () => {
           </button>
         ))}
       </div>
+
+      {albums.length < total && (
+        <div className="flex justify-center pt-4">
+          <button
+            type="button"
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="px-6 py-2.5 rounded-full bg-card hover:bg-elevated border border-border text-xs font-semibold text-primary transition disabled:opacity-50"
+          >
+            {loadingMore
+              ? t('common.loading', 'Cargando...')
+              : `${t('common.loadMore', 'Cargar más')} (${albums.length} / ${total})`}
+          </button>
+        </div>
+      )}
     </div>
   );
 };

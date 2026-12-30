@@ -23,6 +23,7 @@ import { formatTime } from '../types';
 import { Artwork, FormatBadge } from '../components/Artwork';
 import { requestPrompt } from '../components/PromptModal';
 import { useI18n } from '../i18n/useI18n';
+import { requestConfirm } from '../components/PromptModal';
 
 export const QueueView: React.FC = () => {
   const { t } = useI18n();
@@ -89,7 +90,7 @@ export const QueueView: React.FC = () => {
           <h1 className="font-editorial text-4xl font-semibold mt-0.5">{t('queue.activeListTitle', 'Lista de reproducción activa')}</h1>
           <div className="text-xs text-secondary mt-1">
             {t('queue.zoneLabel', 'Zona')}: <span className="text-primary font-medium">{zone.name}</span> · {zone.queue.length} {t('queue.tracksInQueue', 'tracks en cola')}
-            {upcoming.length > 0 ? ` · ${upcoming.length} encolados (~${remainingMin} min restantes)` : ''}
+            {upcoming.length > 0 ? ` · ${upcoming.length} ${t('queue.queuedCount', 'encolados')} (~${remainingMin} ${t('queue.minLeft', 'min restantes')})` : ''}
           </div>
         </div>
 
@@ -112,13 +113,21 @@ export const QueueView: React.FC = () => {
                 onClick={handleSavePlaylist}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-card hover:bg-elevated border border-border text-xs font-medium"
               >
-                <Save className="w-3.5 h-3.5" /> Guardar como Playlist
+                <Save className="w-3.5 h-3.5" /> {t('queue.saveAsPlaylist', 'Guardar como Playlist')}
               </button>
               <button
-                onClick={() => zoneControl('clear_queue')}
+                onClick={async () => {
+                  const ok = await requestConfirm({
+                    title: t('queue.clearQueue', 'Limpiar cola'),
+                    message: t('queue.clearConfirm', 'Se quitarán todas las pistas de la cola actual.'),
+                    confirmLabel: t('queue.clearQueue', 'Limpiar cola'),
+                    danger: true,
+                  });
+                  if (ok) zoneControl('clear_queue');
+                }}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-card hover:bg-elevated border border-border text-xs text-secondary hover:text-lowq"
               >
-                <Trash2 className="w-3.5 h-3.5" /> Limpiar cola
+                <Trash2 className="w-3.5 h-3.5" /> {t('queue.clearQueue', 'Limpiar cola')}
               </button>
             </>
           )}
@@ -202,7 +211,7 @@ export const QueueView: React.FC = () => {
       {/* Section 2: Now Playing */}
       {current && (
         <section className="space-y-2">
-          <div className="text-xs uppercase tracking-wider text-accent font-semibold">Sonando ahora</div>
+          <div className="text-xs uppercase tracking-wider text-accent font-semibold">{t('queue.nowPlayingLabel', 'Sonando ahora')}</div>
           <div className="bg-card border border-accent/50 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center gap-5 shadow-lg">
             <button
               onClick={() => setNowPlayingOpen(true)}
@@ -275,6 +284,7 @@ export const QueueView: React.FC = () => {
               </button>
               <button
                 onClick={() => zoneControl('toggle')}
+                aria-label={zone.isPlaying ? t('common.pause', 'Pausar') : t('common.play', 'Reproducir')}
                 className="w-11 h-11 rounded-full bg-accent hover:bg-accent-hover text-white flex items-center justify-center shadow"
               >
                 {zone.isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
@@ -288,10 +298,10 @@ export const QueueView: React.FC = () => {
       <section className="space-y-2">
         <div className="flex items-center justify-between">
           <div className="text-xs uppercase tracking-wider text-secondary font-semibold">
-            A continuación ({upcoming.length})
+            {t('queue.upNext', 'A continuación')} ({upcoming.length})
           </div>
           {upcoming.length > 0 && (
-            <div className="text-[11px] text-secondary font-mono">~{remainingMin} min restantes</div>
+            <div className="text-[11px] text-secondary font-mono">~{remainingMin} {t('queue.minLeft', 'min restantes')}</div>
           )}
         </div>
 
@@ -315,7 +325,8 @@ export const QueueView: React.FC = () => {
                   </span>
                   <button
                     onClick={() => zoneControl('jump', { index: realIdx })}
-                    className="hidden group-hover:flex w-6 justify-end text-accent"
+                    aria-label={`Play ${t.title}`}
+                    className="hidden group-hover:flex w-6 h-6 items-center justify-end text-accent"
                     title="Reproducir ahora"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
@@ -334,34 +345,38 @@ export const QueueView: React.FC = () => {
                   </button>
                   <FormatBadge label={t.format_summary} isDsd={t.is_dsd} isHires={t.is_hires} />
 
-                  <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition">
+                  <div className="flex items-center gap-0.5 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition">
                     <button
                       onClick={() => offset > 0 && zoneControl('move_queue_item', { fromIndex: realIdx, toIndex: realIdx - 1 })}
                       disabled={offset === 0}
+                      aria-label="Move up"
                       title="Subir en la cola"
-                      className="p-1 text-secondary hover:text-primary disabled:opacity-30"
+                      className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-secondary hover:text-primary hover:bg-panel disabled:opacity-30"
                     >
                       <ArrowUp className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => offset < upcoming.length - 1 && zoneControl('move_queue_item', { fromIndex: realIdx, toIndex: realIdx + 1 })}
                       disabled={offset === upcoming.length - 1}
+                      aria-label="Move down"
                       title="Bajar en la cola"
-                      className="p-1 text-secondary hover:text-primary disabled:opacity-30"
+                      className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-secondary hover:text-primary hover:bg-panel disabled:opacity-30"
                     >
                       <ArrowDown className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => setTrackDetailId(t.id)}
+                      aria-label="Track info"
                       title="Info del tema"
-                      className="p-1 text-secondary hover:text-primary"
+                      className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-secondary hover:text-primary hover:bg-panel"
                     >
                       <Info className="w-3.5 h-3.5" />
                     </button>
                     <button
                       onClick={() => zoneControl('remove_queue_item', { index: realIdx })}
+                      aria-label="Remove from queue"
                       title="Quitar de la cola"
-                      className="p-1 text-secondary hover:text-lowq"
+                      className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded-lg text-secondary hover:text-lowq hover:bg-panel"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>

@@ -3,7 +3,6 @@ import { getDb, rebuildFtsIndex } from '../db/index.js';
 const NOISE_GENRES = new Set([
   'musique',
   'music',
-  'música',
   'musica',
   'unknown',
   'other',
@@ -15,6 +14,8 @@ const NOISE_GENRES = new Set([
 const ALIAS_MAP: Record<string, string> = {
   'alternative adulte': 'Alternative',
   'rock alternatif': 'Alternative Rock',
+  'rock independant': 'Indie Rock',
+  'independant': 'Indie',
   'alt rock': 'Alternative Rock',
   'alt. rock': 'Alternative Rock',
   'post punk': 'Post-Punk',
@@ -22,26 +23,50 @@ const ALIAS_MAP: Record<string, string> = {
   'synthpop': 'Synth-Pop',
   'hip hop': 'Hip-Hop',
   'r&b/soul': 'R&B',
+  'rnb': 'R&B',
   'pop/rock': 'Pop Rock',
   'hardrock': 'Hard Rock',
+  'hard rock': 'Hard Rock',
+  'classic rock': 'Classic Rock',
+  'soft rock': 'Soft Rock',
+  'folk rock': 'Folk Rock',
+  'blues rock': 'Blues Rock',
+  'jazz fusion': 'Jazz Fusion',
+  'bossa nova': 'Bossa Nova',
+  'rock nacional': 'Rock Nacional',
   'electro': 'Electronic',
-  'électronique': 'Electronic',
+  'electronique': 'Electronic',
   'electronica': 'Electronic',
-  'electrónica': 'Electronic',
   'banda sonora': 'Soundtrack',
 };
+
+export function foldGenreKey(raw: string): string {
+  return raw
+    .trim()
+    .replace(/\s+/g, ' ')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
+function titleCaseGenre(raw: string): string {
+  return raw.replace(/\b([a-zà-öø-ÿ])(\w*)/gi, (_m, first: string, rest: string) => {
+    const word = first + rest;
+    if (word.toUpperCase() === 'R&B' || word.toUpperCase() === 'EDM' || word.toUpperCase() === 'MPB' || word.toUpperCase() === 'OST') {
+      return word.toUpperCase();
+    }
+    return first.toUpperCase() + rest.toLowerCase();
+  });
+}
 
 function cleanToken(raw: string): string | null {
   const t = raw.trim().replace(/\s+/g, ' ');
   if (!t || t.length < 2) return null;
-  const low = t.toLowerCase();
-  if (NOISE_GENRES.has(low)) return null;
-  if (ALIAS_MAP[low]) return ALIAS_MAP[low];
-  // Title-case if all lowercase
-  if (t === low) {
-    return t.replace(/\b\w/g, (c) => c.toUpperCase());
-  }
-  return t;
+  const key = foldGenreKey(t);
+  if (NOISE_GENRES.has(key)) return null;
+  if (ALIAS_MAP[key]) return ALIAS_MAP[key];
+  // Canonicalize casing consistently so "Hard rock" and "Hard Rock" merge
+  return titleCaseGenre(t);
 }
 
 export function splitGenreTokens(raw: string): string[] {
@@ -51,7 +76,7 @@ export function splitGenreTokens(raw: string): string[] {
   for (const p of parts) {
     const cleaned = cleanToken(p);
     if (!cleaned) continue;
-    const key = cleaned.toLowerCase();
+    const key = foldGenreKey(cleaned);
     if (!seen.has(key)) {
       seen.add(key);
       out.push(cleaned);
@@ -75,27 +100,38 @@ export function normalizeGenres(): NormalizeGenresResult {
   let removedOrphans = 0;
 
   const tx = db.transaction(() => {
-    const allGenres = db.prepare('SELECT id, name FROM genres').all() as Array<{ id: number; name: string }>;
-    const canonicalByLower = new Map<string, number>();
+    const allGenres = db.prepare('SELECT id, name FROM genres ORDER BY id ASC').all() as Array<{ id: number; name: string }>;
+    const canonicalByKey = new Map<string, { id: number; name: string }>();
 
-    // First pass: register clean single-token genres
+    // First pass: register canonical single-token genres by folded key (merging case/accent duplicates)
     for (const g of allGenres) {
       const tokens = splitGenreTokens(g.name);
-      if (tokens.length === 1 && tokens[0] === g.name.trim()) {
-        const key = tokens[0].toLowerCase();
-        if (!canonicalByLower.has(key)) {
-          canonicalByLower.set(key, g.id);
+      if (tokens.length === 1) {
+        const canonicalName = tokens[0];
+        const key = foldGenreKey(canonicalName);
+        if (!canonicalByKey.has(key)) {
+          if (g.name !== canonicalName) {
+            const existsConflict = db.prepare('SELECT id FROM genres WHERE name = ? AND id != ?').get(canonicalName, g.id) as { id: number } | undefined;
+            if (!existsConflict) {
+              db.prepare('UPDATE genres SET name = ? WHERE id = ?').run(canonicalName, g.id);
+              canonicalByKey.set(key, { id: g.id, name: canonicalName });
+            } else {
+              canonicalByKey.set(key, { id: existsConflict.id, name: canonicalName });
+            }
+          } else {
+            canonicalByKey.set(key, { id: g.id, name: g.name });
+          }
         }
       }
     }
 
     const getOrCreateGenre = (name: string): number => {
-      const key = name.toLowerCase();
-      const existing = canonicalByLower.get(key);
-      if (existing) return existing;
+      const key = foldGenreKey(name);
+      const existing = canonicalByKey.get(key);
+      if (existing) return existing.id;
       db.prepare('INSERT OR IGNORE INTO genres (name) VALUES (?)').run(name);
       const row = db.prepare('SELECT id FROM genres WHERE LOWER(name) = LOWER(?)').get(name) as { id: number };
-      canonicalByLower.set(key, row.id);
+      canonicalByKey.set(key, { id: row.id, name });
       return row.id;
     };
 
@@ -110,8 +146,14 @@ export function normalizeGenres(): NormalizeGenresResult {
       const rawName = genreNameById.get(link.genre_id);
       if (!rawName) continue;
       const tokens = splitGenreTokens(rawName);
-      const isCompoundOrDirty = tokens.length !== 1 || tokens[0] !== rawName;
-      if (!isCompoundOrDirty) continue;
+      if (tokens.length === 1) {
+        const targetId = getOrCreateGenre(tokens[0]);
+        if (targetId === link.genre_id) continue;
+        db.prepare('DELETE FROM album_genres WHERE album_id = ? AND genre_id = ?').run(link.album_id, link.genre_id);
+        insertLink.run(link.album_id, targetId);
+        remappedLinks++;
+        continue;
+      }
 
       db.prepare('DELETE FROM album_genres WHERE album_id = ? AND genre_id = ?').run(link.album_id, link.genre_id);
       for (const tok of tokens) {

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut, Tray, Menu, nativeImage, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, globalShortcut, Tray, Menu, nativeImage, ipcMain, shell, dialog } from 'electron';
 import { ChildProcess, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -178,6 +178,14 @@ function createWindow() {
 
   mainWindow.loadURL(CORE_URL);
 
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url) && !url.startsWith(CORE_URL)) {
+      shell.openExternal(url).catch(() => {});
+      return { action: 'deny' };
+    }
+    return { action: 'allow' };
+  });
+
   mainWindow.on('blur', () => {
     refreshCloseBehavior().catch(() => {});
   });
@@ -233,6 +241,14 @@ app.whenReady().then(async () => {
     }
     await shell.openExternal(url);
     return { ok: true };
+  });
+
+  ipcMain.handle('sonora:pick-folder', async () => {
+    const res = mainWindow
+      ? await dialog.showOpenDialog(mainWindow, { properties: ['openDirectory'] })
+      : await dialog.showOpenDialog({ properties: ['openDirectory'] });
+    if (res.canceled || !res.filePaths[0]) return null;
+    return res.filePaths[0];
   });
 
   ipcMain.handle('sonora:install-update', async (_e, filePath: string) => {

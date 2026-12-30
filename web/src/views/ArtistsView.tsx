@@ -5,6 +5,7 @@ import { useSonoraStore } from '../store';
 import { Artist } from '../types';
 import { Artwork, FormatBadge, resolveArtworkUrl } from '../components/Artwork';
 import { useI18n } from '../i18n/useI18n';
+import { formatCount } from '../utils/plural';
 
 const ALPHABET = ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')];
 
@@ -19,15 +20,21 @@ export const ArtistsView: React.FC = () => {
   const { t } = useI18n();
   const [artists, setArtists] = useState<Artist[]>([]);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'local' | 'plex' | 'streaming'>('all');
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
     const p = new URLSearchParams();
     p.set('limit', '2000');
-    if (search.trim()) p.set('search', search.trim());
+    if (debouncedSearch) p.set('search', debouncedSearch);
     if (sourceFilter !== 'all') p.set('source', sourceFilter);
     apiGet(`/api/artists?${p.toString()}`).then((d) => setArtists(d.items || [])).catch(() => {});
-  }, [search, sourceFilter, metadataVersion]);
+  }, [debouncedSearch, sourceFilter, metadataVersion]);
 
   const grouped = React.useMemo(() => {
     const map = new Map<string, Artist[]>();
@@ -75,6 +82,7 @@ export const ArtistsView: React.FC = () => {
             ))}
           </div>
           <input
+            aria-label={t('artists.searchPlaceholder', 'Buscar artista...')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t('artists.searchPlaceholder', 'Buscar artista...')}
@@ -87,7 +95,7 @@ export const ArtistsView: React.FC = () => {
       {showAlphabetRail && (
         <nav
           aria-label="Jump to letter"
-          className="fixed right-2 sm:right-3 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center py-1.5 px-1 rounded-full bg-panel/85 backdrop-blur-md border border-border/60 shadow-lg"
+          className="fixed right-1 sm:right-2.5 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center max-h-[80dvh] overflow-y-auto no-scrollbar py-1 px-0.5 rounded-full bg-panel/90 backdrop-blur-md border border-border/60 shadow-lg"
         >
           {ALPHABET.map((letter) => {
             const enabled = availableLetters.has(letter);
@@ -97,10 +105,11 @@ export const ArtistsView: React.FC = () => {
                 type="button"
                 disabled={!enabled}
                 onClick={() => jumpToLetter(letter)}
-                className={`w-5 h-[17px] flex items-center justify-center rounded-full text-[9px] font-bold leading-none transition ${
+                aria-label={`Jump to ${letter}`}
+                className={`w-6 h-6 min-w-[24px] min-h-[24px] flex items-center justify-center rounded-full text-[10px] font-bold leading-none transition ${
                   enabled
                     ? 'text-primary hover:bg-accent hover:text-white cursor-pointer'
-                    : 'text-secondary/25 cursor-default'
+                    : 'text-secondary/35 cursor-default'
                 }`}
                 title={letter}
               >
@@ -132,13 +141,13 @@ export const ArtistsView: React.FC = () => {
                   >
                     <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden bg-card border border-border/50 flex items-center justify-center shadow group-hover:scale-[1.03] transition">
                       {ar.image_path ? (
-                        <img src={resolveArtworkUrl(ar.image_path, metadataVersion) || ''} alt={ar.name} className="w-full h-full object-cover" />
+                        <Artwork src={ar.image_path} alt="" rounded="rounded-full" className="w-full h-full object-cover" />
                       ) : (
                         <User className="w-10 h-10 text-secondary opacity-40" />
                       )}
                     </div>
                     <div className="text-xs font-semibold group-hover:text-accent truncate max-w-full">{ar.name}</div>
-                    <div className="text-[11px] text-secondary">{ar.album_count} {t('common.albums', 'álbumes')}</div>
+                    <div className="text-[11px] text-secondary">{formatCount(ar.album_count || 0, t('common.albumSingular', 'álbum'), t('common.albums', 'álbumes'))}</div>
                   </button>
                 ))}
               </div>
@@ -155,13 +164,13 @@ export const ArtistsView: React.FC = () => {
             >
               <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-full overflow-hidden bg-card border border-border/50 flex items-center justify-center shadow group-hover:scale-[1.03] transition">
                 {ar.image_path ? (
-                  <img src={resolveArtworkUrl(ar.image_path, metadataVersion) || ''} alt={ar.name} className="w-full h-full object-cover" />
+                  <Artwork src={ar.image_path} alt="" rounded="rounded-full" className="w-full h-full object-cover" />
                 ) : (
                   <User className="w-10 h-10 text-secondary opacity-40" />
                 )}
               </div>
               <div className="text-xs font-semibold group-hover:text-accent truncate max-w-full">{ar.name}</div>
-              <div className="text-[11px] text-secondary">{ar.album_count} {t('common.albums', 'álbumes')}</div>
+              <div className="text-[11px] text-secondary">{formatCount(ar.album_count || 0, t('common.albumSingular', 'álbum'), t('common.albums', 'álbumes'))}</div>
             </button>
           ))}
         </div>
@@ -238,7 +247,7 @@ export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
           <h1 className="font-editorial text-5xl font-semibold">{artist.name}</h1>
           <div className="flex flex-wrap gap-3 text-xs text-secondary">
             {artist.country && <span>{t('artist.country', 'País')}: {artist.country}</span>}
-            {artist.born_or_formed && <span>· Origen / Inicio: {artist.born_or_formed}</span>}
+            {artist.born_or_formed && <span>· {t('artist.origin', 'Origen / Inicio')}: {artist.born_or_formed}</span>}
           </div>
           {artistTags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
@@ -330,7 +339,7 @@ export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
       )}
 
       <section className="space-y-4">
-        <h2 className="font-editorial text-2xl font-semibold">Discografía en tu biblioteca ({albums.length})</h2>
+        <h2 className="font-editorial text-2xl font-semibold">{t('artist.discographyTitle', 'Discografía en tu biblioteca')} ({albums.length})</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-5">
           {albums.map((a: any) => (
             <button key={a.id} onClick={() => navigate({ view: 'album', id: a.id })} className="text-left group space-y-2">
@@ -366,7 +375,7 @@ export const ArtistDetailView: React.FC<{ id: number }> = ({ id }) => {
 
       {similarArtists.length > 0 && (
         <section className="space-y-4">
-          <h2 className="font-editorial text-2xl font-semibold">Artistas similares en tu biblioteca</h2>
+          <h2 className="font-editorial text-2xl font-semibold">{t('artist.similarTitle', 'Artistas similares en tu biblioteca')}</h2>
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-5">
             {similarArtists.map((sa: any) => (
               <button key={sa.id} onClick={() => navigate({ view: 'artist', id: sa.id })} className="group flex flex-col items-center text-center gap-1.5">

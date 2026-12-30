@@ -138,9 +138,37 @@ export const TransportBar: React.FC = () => {
       return;
     }
     const fmtParam = mobileQuality === 'mp3_320' ? '&format=mp3' : '';
-    const targetSrc = `/api/stream/${track.id}?zone=${encodeURIComponent(zone.id)}&dsp=${zone.dsp.enabled ? 1 : 0}${fmtParam}`;
-    if (!audio.src.endsWith(targetSrc)) {
+    const dspSig = zone.dsp?.enabled
+      ? JSON.stringify({
+          h: zone.dsp.headroomDb,
+          v: zone.dsp.volumeLeveling,
+          p: zone.dsp.peqEnabled ? zone.dsp.peqBands : 0,
+          c: zone.dsp.crossfeed,
+          r: zone.dsp.resampling,
+          sr: zone.dsp.targetSampleRate,
+          ir: zone.dsp.convolutionEnabled ? `${zone.dsp.convolutionIrPath}:${zone.dsp.convolutionDryWet}` : 0,
+        })
+      : '';
+    const dspVerParam = dspSig ? `&dspv=${encodeURIComponent(dspSig.slice(0, 120))}` : '';
+    const targetSrc = `/api/stream/${track.id}?zone=${encodeURIComponent(zone.id)}&dsp=${zone.dsp.enabled ? 1 : 0}${fmtParam}${dspVerParam}`;
+    const srcChanged = !audio.src.endsWith(targetSrc);
+    if (srcChanged) {
+      const sameTrackReload = audio.src.includes(`/api/stream/${track.id}?`);
+      const resumeAt = sameTrackReload && audio.currentTime > 0.5 ? audio.currentTime : zone.positionSec > 1 ? zone.positionSec : 0;
       audio.src = targetSrc;
+      if (resumeAt > 0.5) {
+        const onMeta = () => {
+          audio.removeEventListener('loadedmetadata', onMeta);
+          try {
+            if (Number.isFinite(audio.duration) && resumeAt < audio.duration) {
+              audio.currentTime = resumeAt;
+            }
+          } catch {
+            // ignore seek error before ready
+          }
+        };
+        audio.addEventListener('loadedmetadata', onMeta);
+      }
     }
     audio.volume = Math.max(0, Math.min(1, zone.volume / 100));
     if (zone.isPlaying) {
@@ -148,7 +176,28 @@ export const TransportBar: React.FC = () => {
     } else {
       audio.pause();
     }
-  }, [hasNativeAudio, dacStatus?.isUsbConnected, dacStatus?.bitPerfectEnabled, zone?.id, zone?.type, zone?.isPlaying, zone?.volume, zone?.dsp?.enabled, mobileQuality, track?.id]);
+  }, [
+    hasNativeAudio,
+    dacStatus?.isUsbConnected,
+    dacStatus?.bitPerfectEnabled,
+    zone?.id,
+    zone?.type,
+    zone?.isPlaying,
+    zone?.volume,
+    zone?.dsp?.enabled,
+    zone?.dsp?.headroomDb,
+    zone?.dsp?.volumeLeveling,
+    zone?.dsp?.peqEnabled,
+    zone?.dsp?.crossfeed,
+    zone?.dsp?.resampling,
+    zone?.dsp?.targetSampleRate,
+    zone?.dsp?.convolutionEnabled,
+    zone?.dsp?.convolutionIrPath,
+    zone?.dsp?.convolutionDryWet,
+    JSON.stringify(zone?.dsp?.peqBands || []),
+    mobileQuality,
+    track?.id,
+  ]);
 
   // Native Media Session API (Galaxy S24 FE lock screen & notification controls)
   useEffect(() => {
@@ -292,7 +341,7 @@ export const TransportBar: React.FC = () => {
                 <div className="flex items-center gap-1.5 text-xs text-secondary truncate">
                   <button
                     onClick={() => track.album_id && navigate({ view: 'album', id: track.album_id })}
-                    className="hover:text-primary truncate"
+                    className="hover:text-primary truncate min-h-[24px] py-0.5 inline-flex items-center"
                   >
                     {track.artist_name}
                   </button>
@@ -305,7 +354,11 @@ export const TransportBar: React.FC = () => {
 
           {zone.signalPath && (
             <button
-              onClick={() => setSignalOpen(!signalOpen)}
+              onClick={() => {
+                setZonesOpen(false);
+                setSignalOpen(!signalOpen);
+              }}
+              aria-label={`Signal Path: ${zone.signalPath.label}`}
               title={`Signal Path: ${zone.signalPath.label}`}
               className="p-2 rounded-full hover:bg-card transition shrink-0"
             >
@@ -344,21 +397,43 @@ export const TransportBar: React.FC = () => {
           <div className="flex items-center justify-center gap-4">
             <button
               onClick={() => zoneControl('radio', { enabled: !zone.radioEnabled })}
+              aria-label={`Sonora Radio: ${zone.radioEnabled ? 'ON' : 'OFF'}`}
               title={`Sonora Radio: ${zone.radioEnabled ? 'ON' : 'OFF'}`}
               className={`p-1 transition ${zone.radioEnabled ? 'text-accent' : 'text-secondary hover:text-primary'}`}
             >
               <Radio className="w-3.5 h-3.5" />
             </button>
-            <button onClick={() => zoneControl('prev')} className="text-secondary hover:text-primary transition">
+            <button
+              onClick={() => zoneControl('prev')}
+              disabled={!track && (!zone.queue || zone.queue.length === 0)}
+              aria-label={t('transport.prev', 'Anterior')}
+              title={t('transport.prev', 'Anterior')}
+              className="text-secondary hover:text-primary disabled:opacity-35 disabled:cursor-not-allowed transition"
+            >
               <SkipBack className="w-4 h-4" />
             </button>
             <button
               onClick={() => zoneControl('toggle')}
-              className="w-9 h-9 rounded-full bg-primary text-canvas flex items-center justify-center hover:scale-105 transition"
+              disabled={!track && (!zone.queue || zone.queue.length === 0)}
+              aria-label={zone.isPlaying ? t('common.pause', 'Pausar') : t('common.play', 'Reproducir')}
+              title={
+                !track && (!zone.queue || zone.queue.length === 0)
+                  ? t('transport.readyToPlay', 'Listo para reproducir')
+                  : zone.isPlaying
+                  ? t('common.pause', 'Pausar')
+                  : t('common.play', 'Reproducir')
+              }
+              className="w-9 h-9 rounded-full bg-primary text-canvas flex items-center justify-center hover:scale-105 disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:scale-100 transition"
             >
               {zone.isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
             </button>
-            <button onClick={() => zoneControl('next')} className="text-secondary hover:text-primary transition">
+            <button
+              onClick={() => zoneControl('next')}
+              disabled={!track && (!zone.queue || zone.queue.length === 0)}
+              aria-label={t('transport.next', 'Siguiente')}
+              title={t('transport.next', 'Siguiente')}
+              className="text-secondary hover:text-primary disabled:opacity-35 disabled:cursor-not-allowed transition"
+            >
               <SkipForward className="w-4 h-4" />
             </button>
             <span className="text-[11px] font-mono text-secondary w-20 text-center">
@@ -383,7 +458,11 @@ export const TransportBar: React.FC = () => {
         {/* Mobile compact controls */}
         <div className="flex md:hidden items-center gap-1.5 shrink-0">
           <button
-            onClick={() => setZonesOpen(!zonesOpen)}
+            onClick={() => {
+              setSignalOpen(false);
+              setZonesOpen(!zonesOpen);
+            }}
+            aria-label={t('transport.zonesTooltip', 'Zonas y dispositivos de audio')}
             title="Cambiar salida"
             className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl bg-card/70 text-secondary hover:text-primary active:scale-95 transition"
           >
@@ -391,13 +470,17 @@ export const TransportBar: React.FC = () => {
           </button>
           <button
             onClick={() => zoneControl('toggle')}
-            className="w-11 h-11 rounded-full bg-primary text-canvas flex items-center justify-center shadow-lg active:scale-95 transition"
+            disabled={!track && (!zone.queue || zone.queue.length === 0)}
+            aria-label={zone.isPlaying ? t('common.pause', 'Pausar') : t('common.play', 'Reproducir')}
+            className="w-11 h-11 rounded-full bg-primary text-canvas flex items-center justify-center shadow-lg active:scale-95 disabled:opacity-35 transition"
           >
             {zone.isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current ml-0.5" />}
           </button>
           <button
             onClick={() => zoneControl('next')}
-            className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl text-secondary hover:text-primary active:scale-95 transition"
+            disabled={!track && (!zone.queue || zone.queue.length === 0)}
+            aria-label={t('transport.next', 'Siguiente')}
+            className="min-w-[42px] min-h-[42px] flex items-center justify-center rounded-xl text-secondary hover:text-primary active:scale-95 disabled:opacity-35 transition"
           >
             <SkipForward className="w-5 h-5" />
           </button>
@@ -409,6 +492,7 @@ export const TransportBar: React.FC = () => {
             <>
               <button
                 onClick={() => setTrackDetailId(track.id)}
+                aria-label={t('transport.trackMetaTooltip', 'Metadata, créditos y recomendaciones del tema')}
                 title={t('transport.trackMetaTooltip', 'Metadata, créditos y recomendaciones del tema')}
                 className="p-2 rounded-lg text-secondary hover:text-primary hover:bg-card transition"
               >
@@ -416,6 +500,7 @@ export const TransportBar: React.FC = () => {
               </button>
               <button
                 onClick={() => setNowPlayingOpen(!nowPlayingOpen)}
+                aria-label={t('transport.lyricsTooltip', 'Letras sincronizadas / Now Playing')}
                 title={t('transport.lyricsTooltip', 'Letras sincronizadas / Now Playing')}
                 className={`p-2 rounded-lg transition ${nowPlayingOpen ? 'text-accent bg-accent/10' : 'text-secondary hover:text-primary hover:bg-card'}`}
               >
@@ -425,6 +510,7 @@ export const TransportBar: React.FC = () => {
           )}
           <button
             onClick={() => setDspOpen(true)}
+            aria-label="MUSE DSP Engine"
             title="MUSE DSP Engine"
             className={`p-2 rounded-lg transition ${zone.dsp.enabled ? 'text-enhanced bg-enhanced/10' : 'text-secondary hover:text-primary hover:bg-card'}`}
           >
@@ -433,6 +519,7 @@ export const TransportBar: React.FC = () => {
 
           <button
             onClick={() => setDisplayCastOpen(true)}
+            aria-label={t('display.title', 'Enviar a Pantalla / TV')}
             title={t('display.title', 'Enviar a Pantalla / TV')}
             className="p-2 rounded-lg text-secondary hover:text-primary hover:bg-card transition"
           >
@@ -441,6 +528,7 @@ export const TransportBar: React.FC = () => {
           <div className="relative">
             <button
               onClick={() => setSleepOpen(!sleepOpen)}
+              aria-label="Sleep Timer"
               title="Sleep Timer"
               className={`p-2 rounded-lg transition flex items-center gap-1 ${
                 (zone as any).sleepTimerEndsAt || (zone as any).sleepTimerEndOfTrack
@@ -471,7 +559,7 @@ export const TransportBar: React.FC = () => {
                     }}
                     className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-card transition"
                   >
-                    {m} minutos
+                    {m} {t('transport.minutes', 'minutos')}
                   </button>
                 ))}
                 <button
@@ -481,7 +569,7 @@ export const TransportBar: React.FC = () => {
                   }}
                   className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-card transition"
                 >
-                  Al terminar el tema
+                  {t('transport.endOfTrack', 'Al terminar el tema')}
                 </button>
                 {((zone as any).sleepTimerEndsAt || (zone as any).sleepTimerEndOfTrack) && (
                   <button
@@ -491,7 +579,7 @@ export const TransportBar: React.FC = () => {
                     }}
                     className="w-full text-left px-2.5 py-1.5 rounded-lg text-lowq hover:bg-card transition"
                   >
-                    Cancelar timer
+                    {t('transport.cancelTimer', 'Cancelar timer')}
                   </button>
                 )}
               </div>
@@ -499,6 +587,7 @@ export const TransportBar: React.FC = () => {
           </div>
           <button
             onClick={() => setQueueOpen(!queueOpen)}
+            aria-label={t('transport.queueTooltip', 'Cola de reproducción')}
             title={t('transport.queueTooltip', 'Cola de reproducción')}
             className={`p-2 rounded-lg transition ${queueOpen ? 'text-accent bg-accent/10' : 'text-secondary hover:text-primary hover:bg-card'}`}
           >
@@ -506,7 +595,11 @@ export const TransportBar: React.FC = () => {
           </button>
 
           <button
-            onClick={() => setZonesOpen(!zonesOpen)}
+            onClick={() => {
+              setSignalOpen(false);
+              setZonesOpen(!zonesOpen);
+            }}
+            aria-label={t('transport.zonesTooltip', 'Zonas y dispositivos de audio')}
             title={t('transport.zonesTooltip', 'Zonas y dispositivos de audio')}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs transition max-w-[132px] shrink-0 ${
               zonesOpen ? 'border-accent bg-accent/10 text-primary' : 'border-border/70 bg-card text-secondary hover:text-primary'
@@ -515,7 +608,7 @@ export const TransportBar: React.FC = () => {
             <MonitorSpeaker className="w-3.5 h-3.5 shrink-0" />
             <span className="truncate">
               {zone.type === 'web' && hasNativeAudio
-                ? dacStatus?.dacName || dacStatus?.usbProduct || 'Este dispositivo'
+                ? dacStatus?.dacName || dacStatus?.usbProduct || t('transport.thisDevice', 'Este dispositivo')
                 : zone.name}
             </span>
           </button>
@@ -524,6 +617,7 @@ export const TransportBar: React.FC = () => {
             <Volume2 className="w-3.5 h-3.5 text-secondary shrink-0" />
             <input
               type="range"
+              aria-label={t('transport.volume', 'Volumen')}
               min={0}
               max={100}
               value={zone.volume}

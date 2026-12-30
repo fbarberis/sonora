@@ -115,6 +115,20 @@ function getMimeType(filePath: string): string {
 }
 
 export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager, port: number) {
+  const SECRET_SETTING_KEYS = new Set([
+    'ai_api_key',
+    'ma_token',
+    'freellm_key',
+    'spotify_access_token',
+    'spotify_refresh_token',
+    'plex_token',
+    'listenbrainz_token',
+    'lastfm_api_secret',
+    'lastfm_session_key',
+    'lastfm_api_key',
+    'party_mode_pin_hash',
+  ]);
+
   // Health
   app.get('/api/health', async () => ({
     status: 'ok',
@@ -144,7 +158,8 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   app.get('/api/library/stats', async () => {
     const db = getDb();
     const albums = (db.prepare('SELECT COUNT(*) as c FROM albums').get() as any).c;
-    const artists = (db.prepare('SELECT COUNT(*) as c FROM artists').get() as any).c;
+    const artists = (db.prepare('SELECT COUNT(DISTINCT ar.id) as c FROM artists ar JOIN albums al ON al.artist_id = ar.id').get() as any).c;
+    const totalArtistsAll = (db.prepare('SELECT COUNT(*) as c FROM artists').get() as any).c;
     const tracks = (db.prepare('SELECT COUNT(*) as c FROM tracks').get() as any).c;
     const totalHours = (db.prepare('SELECT COALESCE(SUM(duration_sec), 0) / 3600.0 as h FROM tracks').get() as any).h;
     const hiresAlbums = (db.prepare('SELECT COUNT(*) as c FROM albums WHERE is_hires = 1').get() as any).c;
@@ -160,6 +175,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     return {
       albums,
       artists,
+      totalArtistsAll,
       tracks,
       totalHours: Number(totalHours.toFixed(1)),
       hiresAlbums,
@@ -207,11 +223,21 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   });
 
   // Watched folders management
-  app.post('/api/library/folders', async (req) => {
-    const { path: folderPath } = req.body as { path: string };
-    if (!folderPath) return { error: 'Path required' };
+  app.post('/api/library/folders', async (req, reply) => {
+    const { path: folderPath } = (req.body as { path?: string }) || {};
+    const trimmed = String(folderPath || '').trim();
+    if (!trimmed) return reply.code(400).send({ error: 'Path required' });
+    let isValidDir = false;
+    try {
+      isValidDir = fs.existsSync(trimmed) && fs.statSync(trimmed).isDirectory();
+    } catch {
+      isValidDir = false;
+    }
+    if (!isValidDir) {
+      return reply.code(400).send({ error: 'Folder does not exist or is not accessible' });
+    }
     const db = getDb();
-    db.prepare('INSERT OR IGNORE INTO watched_folders (path, enabled) VALUES (?, 1)').run(folderPath);
+    db.prepare('INSERT OR IGNORE INTO watched_folders (path, enabled) VALUES (?, 1)').run(trimmed);
     return db.prepare('SELECT * FROM watched_folders ORDER BY id').all();
   });
 
@@ -301,7 +327,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
       case 'year_desc': orderBy = 'COALESCE(a.year, 0) DESC, a.title ASC'; break;
       case 'year_asc': orderBy = 'COALESCE(a.year, 9999) ASC, a.title ASC'; break;
       case 'plays': orderBy = 'a.play_count DESC, a.title ASC'; break;
-      case 'recent_played': orderBy = 'COALESCE(a.last_played_at, "") DESC'; break;
+      case 'recent_played': orderBy = 'a.last_played_at IS NULL, a.last_played_at DESC'; break;
     }
 
     const limit = Math.min(500, Math.max(1, parseInt(q.limit || '120', 10)));
@@ -719,6 +745,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     const q = req.query as Record<string, string>;
     const db = getDb();
     const limit = Math.min(300, Math.max(1, parseInt(q.limit || '120', 10)));
+    const offset = Math.max(0, parseInt(q.offset || '0', 10));
     const where: string[] = [];
     const params: any[] = [];
 
@@ -736,6 +763,9 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     }
 
     const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+    const totalRow = db
+      .prepare(`SELECT COUNT(DISTINCT LOWER(c.person_name)) as c FROM credits c ${whereSql}`)
+      .get(...params) as { c: number };
     const items = db
       .prepare(
         `SELECT c.person_name,
@@ -750,9 +780,9 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
          ${whereSql}
          GROUP BY LOWER(c.person_name)
          ORDER BY album_count DESC, credit_count DESC, c.person_name ASC
-         LIMIT ?`
+         LIMIT ? OFFSET ?`
       )
-      .all(...params, limit);
+      .all(...params, limit, offset);
 
     const roleWhere = q.category && q.category !== 'all' ? 'WHERE role_category = ?' : '';
     const roleParams = q.category && q.category !== 'all' ? [q.category] : [];
@@ -766,7 +796,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
       )
       .all(...roleParams);
 
-    return { items, topRoles };
+    return { items, total: totalRow.c, topRoles };
   });
 
   // Explore directory: Record Labels
@@ -774,11 +804,15 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     const q = req.query as Record<string, string>;
     const db = getDb();
     const limit = Math.min(300, Math.max(1, parseInt(q.limit || '120', 10)));
+    const offset = Math.max(0, parseInt(q.offset || '0', 10));
     const search = q.search?.trim();
     const whereSql = search
       ? "WHERE a.label IS NOT NULL AND TRIM(a.label) != '' AND LOWER(a.label) LIKE ?"
       : "WHERE a.label IS NOT NULL AND TRIM(a.label) != ''";
-    const params = search ? [`%${search.toLowerCase()}%`, limit] : [limit];
+    const baseParams = search ? [`%${search.toLowerCase()}%`] : [];
+    const totalRow = db
+      .prepare(`SELECT COUNT(DISTINCT a.label) as c FROM albums a ${whereSql}`)
+      .get(...baseParams) as { c: number };
     const items = db
       .prepare(
         `SELECT a.label as name,
@@ -791,10 +825,10 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
          ${whereSql}
          GROUP BY a.label
          ORDER BY album_count DESC, a.label ASC
-         LIMIT ?`
+         LIMIT ? OFFSET ?`
       )
-      .all(...params);
-    return { items };
+      .all(...baseParams, limit, offset);
+    return { items, total: totalRow.c };
   });
 
   // Label detail view
@@ -862,7 +896,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   app.get('/api/tracks', async (req) => {
     const q = req.query as Record<string, string>;
     const db = getDb();
-    const limit = Math.min(500, Math.max(1, parseInt(q.limit || '100', 10)));
+    const limit = Math.min(2000, Math.max(1, parseInt(q.limit || '100', 10)));
     const offset = Math.max(0, parseInt(q.offset || '0', 10));
     const where: string[] = [];
     const params: any[] = [];
@@ -1114,6 +1148,34 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     const db = getDb();
     const pos = ((db.prepare('SELECT COALESCE(MAX(position), -1) as m FROM playlist_tracks WHERE playlist_id = ?').get(id) as any).m) + 1;
     db.prepare('INSERT OR IGNORE INTO playlist_tracks (playlist_id, track_id, position) VALUES (?, ?, ?)').run(id, trackId, pos);
+    return { ok: true };
+  });
+
+  app.patch('/api/playlists/:id', async (req, reply) => {
+    const id = Number((req.params as any).id);
+    const { name, description } = (req.body as { name?: string; description?: string }) || {};
+    const db = getDb();
+    const existing = db.prepare('SELECT * FROM playlists WHERE id = ?').get(id) as any;
+    if (!existing) return reply.code(404).send({ error: 'Playlist not found' });
+    const nextName = typeof name === 'string' && name.trim() ? name.trim() : existing.name;
+    const nextDesc = typeof description === 'string' ? description : existing.description;
+    db.prepare('UPDATE playlists SET name = ?, description = ? WHERE id = ?').run(nextName, nextDesc, id);
+    return db.prepare('SELECT * FROM playlists WHERE id = ?').get(id);
+  });
+
+  app.delete('/api/playlists/:id', async (req) => {
+    const id = Number((req.params as any).id);
+    const db = getDb();
+    db.prepare('DELETE FROM playlist_tracks WHERE playlist_id = ?').run(id);
+    db.prepare('DELETE FROM playlists WHERE id = ?').run(id);
+    return { ok: true };
+  });
+
+  app.delete('/api/playlists/:id/tracks/:trackId', async (req) => {
+    const id = Number((req.params as any).id);
+    const trackId = Number((req.params as any).trackId);
+    const db = getDb();
+    db.prepare('DELETE FROM playlist_tracks WHERE playlist_id = ? AND track_id = ?').run(id, trackId);
     return { ok: true };
   });
 
@@ -1559,8 +1621,28 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   });
 
   // ---- v2.2: Party Mode ("Do No Harm"), Volume Limits & Manual DLNA ----
-  const hashPartyPin = (pin: string) =>
-    crypto.createHash('sha256').update(`sonora-party-v1:${pin}`, 'utf8').digest('hex');
+  const hashPartyPin = (pin: string) => {
+    const salt = crypto.randomBytes(16).toString('hex');
+    const derived = crypto.scryptSync(pin, salt, 32).toString('hex');
+    return `scrypt:${salt}:${derived}`;
+  };
+
+  const verifyPartyPin = (pin: string, storedHash: string): boolean => {
+    if (!storedHash) return true;
+    if (storedHash.startsWith('scrypt:')) {
+      const parts = storedHash.split(':');
+      if (parts.length !== 3) return false;
+      const [, salt, hex] = parts;
+      const derived = crypto.scryptSync(pin, salt, 32);
+      const expected = Buffer.from(hex, 'hex');
+      return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
+    }
+    // Legacy SHA-256 fallback
+    const legacy = crypto.createHash('sha256').update(`sonora-party-v1:${pin}`, 'utf8').digest('hex');
+    return legacy === storedHash;
+  };
+
+  const partyPinAttempts = { count: 0, resetAt: 0 };
 
   app.get('/api/party-mode', async () => {
     return {
@@ -1576,10 +1658,21 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     const storedHash = getSetting('party_mode_pin_hash', '').trim();
 
     if (currentlyEnabled && body.enabled === false && storedHash) {
+      const now = Date.now();
+      if (now < partyPinAttempts.resetAt && partyPinAttempts.count >= 5) {
+        return reply.code(429).send({ error: 'Too many PIN attempts. Please wait 5 minutes.' });
+      }
+      if (now >= partyPinAttempts.resetAt) {
+        partyPinAttempts.count = 0;
+        partyPinAttempts.resetAt = now + 5 * 60 * 1000;
+      }
       const provided = String(body.pin || '');
-      if (!provided || hashPartyPin(provided) !== storedHash) {
+      if (!provided || !verifyPartyPin(provided, storedHash)) {
+        partyPinAttempts.count++;
         return reply.code(403).send({ error: 'PIN incorrecto para desactivar Modo Fiesta.' });
       }
+      partyPinAttempts.count = 0;
+      partyPinAttempts.resetAt = 0;
     }
 
     if (typeof body.newPin === 'string' && !currentlyEnabled) {
@@ -1762,16 +1855,44 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
         args.push('-ss', startSec.toFixed(2));
       }
       args.push('-i', inputSource);
-      const filters: string[] = [];
+
+      const useFir = Boolean(
+        useDsp &&
+          zone?.dsp?.enabled &&
+          zone.dsp.convolutionEnabled &&
+          zone.dsp.convolutionIrPath &&
+          fs.existsSync(zone.dsp.convolutionIrPath)
+      );
+
+      const preFilters: string[] = [];
       if (chain && chain.filters.length > 0) {
-        filters.push(...chain.filters);
+        preFilters.push(...chain.filters);
       }
+      const postFilters: string[] = [];
       if (needsCastTranscode && ((track.sample_rate || 0) > 96000 || isDsd)) {
-        filters.push(buildResampleFilter(96000, 'auto'));
+        postFilters.push(buildResampleFilter(96000, 'auto'));
       }
-      if (filters.length > 0) {
-        args.push('-af', filters.join(','));
+
+      if (useFir && zone?.dsp?.convolutionIrPath) {
+        args.push('-i', zone.dsp.convolutionIrPath);
+        const wet = Math.max(0, Math.min(1, (zone.dsp.convolutionDryWet ?? 100) / 100));
+        const dry = Number((1 - wet).toFixed(2));
+        const wetFixed = Number(wet.toFixed(2));
+        const preChain = preFilters.length > 0 ? `${preFilters.join(',')},` : '';
+        const postChain = postFilters.length > 0 ? `,${postFilters.join(',')}` : '';
+        const filterGraph =
+          wet >= 0.99
+            ? `[0:a:0]${preChain}afir=dry=0:wet=10${postChain}[out]`
+            : `[0:a:0]${preChain}asplit=2[dry_in][wet_in];[wet_in][1:a]afir=dry=0:wet=10[wet_out];[dry_in]volume=${dry}[dry_s];[wet_out]volume=${wetFixed}[wet_s];[dry_s][wet_s]amix=inputs=2:normalize=0${postChain}[out]`;
+        args.push('-filter_complex', filterGraph, '-map', '[out]');
+      } else {
+        args.push('-vn', '-map', '0:a:0');
+        const filters = [...preFilters, ...postFilters];
+        if (filters.length > 0) {
+          args.push('-af', filters.join(','));
+        }
       }
+
       if (forCast && (track.channels || 2) > 2) {
         args.push('-ac', '2');
       }
@@ -1849,7 +1970,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
       .slice(0, 80);
 
     if (quality === 'mp3_320') {
-      const args = ['-hide_banner', '-loglevel', 'error', '-i', track.file_path, '-c:a', 'libmp3lame', '-b:a', '320k', '-f', 'mp3', 'pipe:1'];
+      const args = ['-hide_banner', '-loglevel', 'error', '-i', track.file_path, '-vn', '-map', '0:a:0', '-c:a', 'libmp3lame', '-b:a', '320k', '-f', 'mp3', 'pipe:1'];
       const proc = spawn('ffmpeg', args, { windowsHide: true });
       req.raw.on('close', () => proc.kill());
       reply.header('Content-Type', 'audio/mpeg');
@@ -1947,10 +2068,9 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   app.get('/api/settings', async () => {
     const db = getDb();
     const rows = db.prepare('SELECT key, value FROM settings').all() as Array<{ key: string; value: string }>;
-    const secretKeys = new Set(['ai_api_key', 'ma_token', 'freellm_key', 'spotify_access_token', 'spotify_refresh_token']);
     const obj: Record<string, string> = {};
     for (const r of rows) {
-      if (secretKeys.has(r.key)) {
+      if (SECRET_SETTING_KEYS.has(r.key)) {
         obj[`has_${r.key}`] = r.value && r.value.trim().length > 0 ? 'true' : 'false';
       } else {
         obj[r.key] = r.value;
@@ -2329,9 +2449,24 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   });
 
   app.post('/api/settings', async (req) => {
-    const body = (req.body as Record<string, string>) || {};
+    const body = (req.body as Record<string, any>) || {};
+    const clearSecrets = Array.isArray(body.clearSecrets)
+      ? new Set<string>(body.clearSecrets.map((s: any) => String(s)))
+      : new Set<string>();
+    for (const keyToClear of clearSecrets) {
+      if (SECRET_SETTING_KEYS.has(keyToClear)) {
+        setSetting(keyToClear, '');
+      }
+    }
     for (const [k, v] of Object.entries(body)) {
-      setSetting(k, String(v));
+      if (k === 'clearSecrets') continue;
+      if (k === 'party_mode_pin_hash') continue; // only modifiable via /api/party-mode
+      const strVal = String(v ?? '');
+      // R3-01: Never wipe stored secrets when an empty string is sent without explicit clearSecrets
+      if (SECRET_SETTING_KEYS.has(k) && strVal.trim() === '' && !clearSecrets.has(k)) {
+        continue;
+      }
+      setSetting(k, strVal);
     }
     return { ok: true };
   });
@@ -2807,7 +2942,8 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     const body = (req.body as { provider?: string; token?: string }) || {};
     const provider = body.provider || 'listenbrainz';
     if (provider === 'listenbrainz') {
-      const tok = (body.token ?? getSetting('listenbrainz_token', '')).trim();
+      const provided = typeof body.token === 'string' ? body.token.trim() : '';
+      const tok = provided || getSetting('listenbrainz_token', '').trim();
       return validateListenBrainzToken(tok);
     }
     const apiKey = getSetting('lastfm_api_key', '').trim();
@@ -3104,7 +3240,11 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     const today = new Date().toISOString().slice(0, 10);
     const settingsRows = db.prepare('SELECT key, value FROM settings').all() as Array<{ key: string; value: string }>;
     const settings: Record<string, string> = {};
-    for (const r of settingsRows) settings[r.key] = r.value;
+    for (const r of settingsRows) {
+      if (!SECRET_SETTING_KEYS.has(r.key)) {
+        settings[r.key] = r.value;
+      }
+    }
 
     const watched_folders = db.prepare('SELECT path, enabled FROM watched_folders').all();
     const user_profiles = db.prepare('SELECT id, name, avatar_color FROM user_profiles ORDER BY id ASC').all();

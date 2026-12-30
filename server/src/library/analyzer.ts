@@ -50,7 +50,9 @@ export function enqueueTrackAnalysis(trackId: number, priority = false): void {
 export function enqueueMissingAnalysis(limit = 100): void {
   const db = getDb();
   const rows = db
-    .prepare('SELECT id FROM tracks WHERE waveform_peaks_json IS NULL OR lufs IS NULL LIMIT ?')
+    .prepare(
+      "SELECT id FROM tracks WHERE (waveform_peaks_json IS NULL OR lufs IS NULL OR dynamic_range IS NULL) AND COALESCE(source, 'local') = 'local' LIMIT ?"
+    )
     .all(limit) as Array<{ id: number }>;
   for (const r of rows) enqueueTrackAnalysis(r.id, false);
 }
