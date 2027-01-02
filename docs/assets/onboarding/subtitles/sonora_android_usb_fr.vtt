@@ -1,0 +1,17 @@
+WEBVTT
+
+1
+00:00:00.300 --> 00:00:08.990
+Branchez n'importe quel DAC USB-C sur votre Android et écoutez en vrai bit-perfect, sans passer par Android AudioFlinger.
+
+2
+00:00:09.740 --> 00:00:19.970
+Au lieu de forcer chaque piste dans le mixeur 48 kHz d'Android, Sonora pilote l'horloge de votre DAC directement en UAC1 et UAC2.
+
+3
+00:00:20.720 --> 00:00:31.290
+Profitez du vrai gapless, d'une pause automatique au débranchement du DAC et du basculement automatique vers l'USB direct.
+
+4
+00:00:32.040 --> 00:00:43.760
+Touchez le badge violet Signal Path pour vérifier la fréquence, la résolution et le bypass AudioFlinger. Téléchargez l'APK gratuit dans Sonora v2.2.
