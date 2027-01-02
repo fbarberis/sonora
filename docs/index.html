@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Sonora: Biblioteca Hi-Fi editorial y bit-perfect gratuita</title>
-    <meta name="description" content="Alternativa gratuita, local-first y financiada por donaciones a los gestores audiófilos por suscripción. Metadatos cruzados, Signal Path veraz, Android 14+ Bit-Perfect y Sonora Bridge para Raspberry Pi." />
+    <meta name="description" content="Free, local-first, donation-funded Hi-Fi editorial music library & bit-perfect player. Cross-linked metadata, honest Signal Path, Android 8–15+ Direct USB Audio (UAC1/UAC2), Box Sets & DR14, and Classical Works." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -16,11 +16,11 @@
         <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>Sonora</a>
         <nav class="nav-links" aria-label="Principal">
           <a href="#features" data-i18n="nav.features">Funciones</a>
-          <a href="./downloads.html">Descargas</a>
-          <a href="./onboarding.html">Guía Visual</a>
-          <a href="./explainer.html">Explainer</a>
-          <a href="./wiki.html">Wiki y FAQs</a>
-          <a href="./changelog.html">Changelog</a>
+          <a href="./downloads.html" data-i18n="nav.downloads">Descargas</a>
+          <a href="./onboarding.html" data-i18n="nav.visualGuide">Guía Visual</a>
+          <a href="./explainer.html" data-i18n="nav.explainer">Explainer</a>
+          <a href="./wiki.html" data-i18n="nav.wiki">Wiki y FAQs</a>
+          <a href="./changelog.html" data-i18n="nav.changelog">Changelog</a>
           <a href="#onboarding" data-i18n="nav.onboarding">Onboarding</a>
           <a href="#compare" data-i18n="nav.compare">Comparativa</a>
           <a href="#roadmap" data-i18n="nav.roadmap">Roadmap</a>
@@ -43,20 +43,20 @@
             <h1 data-i18n="hero.title">Tu música real, sin pagar $830.</h1>
             <p class="hero-lead" data-i18n="hero.lead">Metadatos cruzados, Signal Path veraz y audio bit-perfect gratis por donaciones.</p>
             <div class="hero-actions">
-              <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Descargar última versión</a>
+              <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer" data-i18n="hero.ctaDownload">Descargar última versión</a>
               <a class="btn btn-ghost" href="#onboarding" data-i18n="hero.ctaStart">Empezar en 3 minutos</a>
               <a class="btn btn-ghost" href="#donaciones" data-i18n="hero.ctaDonate">Apoyar con donación</a>
             </div>
           </div>
 
-          <div class="signal-panel" aria-label="Demostrador interactivo de Signal Path">
+          <div class="signal-panel" aria-label="Interactive Signal Path demo">
             <div class="tab-strip">
-              <button class="tab-btn sp-btn" type="button" aria-pressed="true" data-mode="lossless">Bit-Perfect</button>
-              <button class="tab-btn sp-btn" type="button" aria-pressed="false" data-mode="dsp">Ecualización</button>
-              <button class="tab-btn sp-btn" type="button" aria-pressed="false" data-mode="dsd">DSD a PCM</button>
+              <button class="tab-btn sp-btn" type="button" aria-pressed="true" data-mode="lossless" data-i18n="sp.tabLossless">Bit-Perfect</button>
+              <button class="tab-btn sp-btn" type="button" aria-pressed="false" data-mode="dsp" data-i18n="sp.tabDsp">Ecualización</button>
+              <button class="tab-btn sp-btn" type="button" aria-pressed="false" data-mode="dsd" data-i18n="sp.tabDsd">DSD a PCM</button>
             </div>
             <div class="signal-header">
-              <span class="signal-title">Signal Path en vivo</span>
+              <span class="signal-title" data-i18n="sp.title">Signal Path en vivo</span>
               <span class="signal-badge" id="sp-label" style="color: var(--lossless);">Lossless</span>
             </div>
             <ul class="signal-list" id="sp-list">
@@ -92,48 +92,52 @@
           <p class="section-lead" data-i18n="features.lead">Sin funciones bloqueadas tras un muro de pago. Todo corre localmente en tu propio hardware.</p>
           <div class="features-grid">
             <article class="feature">
-              <h3>Metadatos cruzados</h3>
-              <p>Explorá compositores, productores, músicos, sellos, estudios y obras conectadas en toda tu biblioteca.</p>
+              <h3 data-i18n="f1.title">Metadatos cruzados</h3>
+              <p data-i18n="f1.desc">Explorá compositores, productores, músicos, sellos, estudios y obras conectadas en toda tu biblioteca.</p>
             </article>
             <article class="feature">
-              <h3>Signal Path veraz</h3>
-              <p>Telemetría real desde mpv y WASAPI: detecta resampling, volumen digital y conversión DSD a PCM.</p>
+              <h3 data-i18n="f2.title">Signal Path veraz</h3>
+              <p data-i18n="f2.desc">Telemetría real desde mpv, WASAPI y USB DAC: detecta resampling, DSP/FIR, volumen digital y conversión DSD a PCM.</p>
             </article>
             <article class="feature">
-              <h3>Android Bit-Perfect</h3>
-              <p>App nativa con soporte Android 14+ para enviar audio directo a tu DAC USB-C en primer plano.</p>
+              <h3 data-i18n="f3.title">Android Direct USB Audio</h3>
+              <p data-i18n="f3.desc">App nativa con driver C++ UAC1/UAC2 (Android 8–15+, alineado a 16 KB) que saltea AudioFlinger hacia tu DAC USB-C.</p>
             </article>
             <article class="feature">
-              <h3>Letras reactivas</h3>
-              <p>Barrido karaoke a 60 FPS impulsado por los picos reales del waveform de cada tema.</p>
+              <h3 data-i18n="f4.title">Box Sets y Versiones (DR14)</h3>
+              <p data-i18n="f4.desc">Discos múltiples colapsables y pestaña Versiones comparando remasters, vinilos y SACD con badges Mejor DR14 y Mayor resolución.</p>
             </article>
             <article class="feature">
-              <h3>Streaming e IA opcional</h3>
-              <p>YouTube Music directo sin cuenta, Spotify, Music Assistant y reseñas con Ollama local o tu API key.</p>
+              <h3 data-i18n="f5.title">Música Clásica · Obras</h3>
+              <p data-i18n="f5.desc">Navegá por Compositor → Obra (Op., BWV, K.) → Interpretaciones y Movimientos ordenados comparando directores por DR14.</p>
             </article>
             <article class="feature">
-              <h3>Core sincronizado</h3>
-              <p>Los enriquecimientos se guardan en SQLite con snapshot JSON y se reflejan en vivo en todos tus clientes.</p>
+              <h3 data-i18n="f6.title">MUSE DSP, FIR REW y OPRA</h3>
+              <p data-i18n="f6.desc">Convolución FIR de sala (REW .wav), catálogo OPRA/AutoEQ para auriculares, headroom automático y Modo Fiesta con PIN.</p>
             </article>
             <article class="feature">
-              <h3>TV Display &amp; Vista Simple</h3>
-              <p>Mostrá Now Playing en tu TV o tablet con <code>/display</code>, QR y DashCast, y alterná entre Vista Simple y Avanzada en 1 clic.</p>
-            </article>
-            <article class="feature-card">
-              <h3>Plex y biblioteca unificada</h3>
-              <p>Integrá tu biblioteca de música de Plex, YouTube Music y Spotify junto a tus archivos locales con filtros rápidos.</p>
-            </article>
-            <article class="feature-card">
-              <h3>Multi-room sincronizado</h3>
-              <p>Agrupá zonas WASAPI, Sonora Bridge y parlantes de red con volumen independiente y ajuste fino de sincronía en milisegundos.</p>
+              <h3 data-i18n="f7.title">Letras reactivas y Booklets PDF</h3>
+              <p data-i18n="f7.desc">Barrido karaoke a 60 FPS impulsado por los picos reales del waveform y visor integrado de librillos PDF.</p>
             </article>
             <article class="feature">
-              <h3>Reproducción Gapless real</h3>
-              <p>Pre-encolado nativo en mpv sin silencios entre temas para discos en vivo, música clásica y álbumes conceptuales.</p>
+              <h3 data-i18n="f8.title">Streaming e IA opcional</h3>
+              <p data-i18n="f8.desc">YouTube Music directo sin cuenta, Spotify, Plex, Music Assistant y reseñas con Ollama local ($0) o tu API key.</p>
             </article>
             <article class="feature">
-              <h3>Carpetas, Smart Playlists y Perfiles</h3>
-              <p>Navegá directo por tus carpetas del disco, creá listas dinámicas y separá favoritos e historial por integrante del hogar.</p>
+              <h3 data-i18n="f9.title">TV Display y Vista Simple</h3>
+              <p data-i18n-html="f9.desc">Mostrá Now Playing en tu TV o tablet con <code>/display</code>, QR y DashCast, y alterná entre Vista Simple y Avanzada en 1 clic.</p>
+            </article>
+            <article class="feature">
+              <h3 data-i18n="f10.title">Multi-room sincronizado</h3>
+              <p data-i18n="f10.desc">Agrupá zonas WASAPI, Sonora Bridge y parlantes UPnP/DLNA con volumen independiente y ajuste fino de sincronía en milisegundos.</p>
+            </article>
+            <article class="feature">
+              <h3 data-i18n="f11.title">Reproducción Gapless real</h3>
+              <p data-i18n="f11.desc">Pre-encolado nativo en mpv y Android sin silencios entre temas para discos en vivo, música clásica y álbumes conceptuales.</p>
+            </article>
+            <article class="feature">
+              <h3 data-i18n="f12.title">Carpetas, Smart Playlists y Perfiles</h3>
+              <p data-i18n="f12.desc">Navegá directo por tus carpetas del disco, creá listas dinámicas con DR14/Listen Later y separá perfiles familiares.</p>
             </article>
           </div>
         </div>
@@ -141,66 +145,66 @@
 
       <section class="section" id="onboarding">
         <div class="wrap">
-          <h2>Empezá en 3 minutos (paso a paso)</h2>
-          <p class="section-lead">No necesitás saber programar. En Windows, Mac y Android se instala como cualquier programa común: descargar, abrir y escuchar.</p>
+          <h2 data-i18n="ob.title">Empezá en 3 minutos (paso a paso)</h2>
+          <p class="section-lead" data-i18n="ob.lead">No necesitás saber programar. En Windows, Mac y Android se instala como cualquier programa común: descargar, abrir y escuchar.</p>
           <div class="onboarding-box">
-            <div class="tab-strip" role="tablist" aria-label="Plataforma de instalación">
-              <button class="tab-btn ob-btn" type="button" aria-pressed="true" data-target="win">Windows (Sin comandos)</button>
-              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="mac">Mac (macOS)</button>
-              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="android">Android (Celular / Tablet)</button>
-              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="bridge">Raspberry Pi / Linux (Opcional)</button>
+            <div class="tab-strip" role="tablist" aria-label="Installation platform">
+              <button class="tab-btn ob-btn" type="button" aria-pressed="true" data-target="win" data-i18n="ob.tabWin">Windows (Sin comandos)</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="mac" data-i18n="ob.tabMac">Mac (macOS)</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="android" data-i18n="ob.tabAndroid">Android (Celular / Tablet)</button>
+              <button class="tab-btn ob-btn" type="button" aria-pressed="false" data-target="bridge" data-i18n="ob.tabBridge">Raspberry Pi / Linux (Opcional)</button>
             </div>
 
             <div class="ob-pane" id="pane-win">
               <p style="margin: 0 0 16px;">
-                <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Descargar instalador para Windows (.exe)</a>
+                <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer" data-i18n="ob.winBtn">Descargar instalador para Windows (.exe)</a>
               </p>
               <ol class="steps-list">
-                <li><strong>1. Descargá el archivo:</strong> hacé clic en el botón azul de arriba y bajá el archivo que termina en <code>.exe</code> (ya trae todo incluido: no tenés que instalar nada aparte).</li>
-                <li><strong>2. Abrilo con doble clic:</strong> si aparece un cartel azul que dice <em>"Windows protegió su PC"</em>, es normal en programas gratuitos sin firma paga. Hacé clic en <strong>Más información</strong> y luego en <strong>Ejecutar de todas formas</strong>.</li>
-                <li><strong>3. Elegí tu carpeta de música:</strong> al abrir Sonora, el asistente encuentra tus discos y busca carátulas, créditos y letras automáticamente.</li>
-                <li><strong>4. Probá tu sonido:</strong> elegí tu equipo o DAC USB en la lista y apretá el botón <strong>Probar sonido</strong>. Si escuchás un tono suave, ya está listo.</li>
+                <li data-i18n-html="ob.win1"><strong>1. Descargá el archivo:</strong> hacé clic en el botón azul de arriba y bajá el archivo que termina en <code>.exe</code> (ya trae todo incluido: no tenés que instalar nada aparte).</li>
+                <li data-i18n-html="ob.win2"><strong>2. Abrilo con doble clic:</strong> si aparece un cartel azul que dice <em>"Windows protegió su PC"</em>, es normal en programas gratuitos sin firma paga. Hacé clic en <strong>Más información</strong> y luego en <strong>Ejecutar de todas formas</strong>.</li>
+                <li data-i18n-html="ob.win3"><strong>3. Elegí tu carpeta de música:</strong> al abrir Sonora, el asistente encuentra tus discos y busca carátulas, créditos y letras automáticamente.</li>
+                <li data-i18n-html="ob.win4"><strong>4. Probá tu sonido:</strong> elegí tu equipo o DAC USB en la lista y apretá el botón <strong>Probar sonido</strong>. Si escuchás un tono suave, ya está listo.</li>
               </ol>
             </div>
 
             <div class="ob-pane" id="pane-mac" hidden>
               <p style="margin: 0 0 16px;">
-                <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Descargar para Mac (.dmg)</a>
+                <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer" data-i18n="ob.macBtn">Descargar para Mac (.dmg)</a>
               </p>
               <ol class="steps-list">
-                <li><strong>1. Descargá y abrí el archivo:</strong> elegí <code>arm64</code> si tu Mac es moderno (M1, M2, M3, M4) o <code>x64</code> si es Intel. Arrastrá el ícono de Sonora a la carpeta <strong>Aplicaciones</strong>.</li>
-                <li><strong>2. Primera apertura:</strong> hacé <strong>clic derecho</strong> sobre Sonora en Aplicaciones y elegí <strong>Abrir</strong> (y confirmá <strong>Abrir</strong> si macOS pregunta).</li>
-                <li><strong>3. Solo si el audio no inicia:</strong> abrí la app <strong>Terminal</strong> (tocá la lupa arriba a la derecha, escribí <em>Terminal</em> y apretá <strong>Enter</strong>). Tocá el botón <strong>Copiar</strong> de abajo, pegá con <strong>Cmd + V</strong> en esa ventana y apretá <strong>Enter</strong>.</li>
+                <li data-i18n-html="ob.mac1"><strong>1. Descargá y abrí el archivo:</strong> elegí <code>arm64</code> si tu Mac es moderno (M1, M2, M3, M4) o <code>x64</code> si es Intel. Arrastrá el ícono de Sonora a la carpeta <strong>Aplicaciones</strong>.</li>
+                <li data-i18n-html="ob.mac2"><strong>2. Primera apertura:</strong> hacé <strong>clic derecho</strong> sobre Sonora en Aplicaciones y elegí <strong>Abrir</strong> (y confirmá <strong>Abrir</strong> si macOS pregunta).</li>
+                <li data-i18n-html="ob.mac3"><strong>3. Solo si el audio no inicia:</strong> abrí la app <strong>Terminal</strong> (tocá la lupa arriba a la derecha, escribí <em>Terminal</em> y apretá <strong>Enter</strong>). Tocá el botón <strong>Copiar</strong> de abajo, pegá con <strong>Cmd + V</strong> en esa ventana y apretá <strong>Enter</strong>.</li>
               </ol>
               <div class="code-block">
-                <button class="copy-btn" type="button" data-copy="brew install mpv ffmpeg">Copiar</button>
+                <button class="copy-btn" type="button" data-copy="brew install mpv ffmpeg" data-i18n="common.copy">Copiar</button>
                 <pre>brew install mpv ffmpeg</pre>
               </div>
             </div>
 
             <div class="ob-pane" id="pane-android" hidden>
               <p style="margin: 0 0 16px;">
-                <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer">Descargar app Android (.apk)</a>
+                <a class="btn btn-primary" href="https://github.com/fbarberis/sonora/releases/latest" target="_blank" rel="noreferrer" data-i18n="ob.andBtn">Descargar app Android (.apk)</a>
               </p>
               <ol class="steps-list">
-                <li><strong>1. Descargá la app:</strong> tocá el botón azul desde tu celular o tablet Android (también podés bajarla directo desde tu PC en <code>http://ip-de-tu-pc:4747/api/companion/download</code>).</li>
-                <li><strong>2. Instalala:</strong> tocá el archivo descargado. Si el teléfono te pide permiso para instalar aplicaciones externas, aceptá <strong>Permitir desde esta fuente</strong> y tocá <strong>Instalar</strong>.</li>
-                <li><strong>3. Conectá y escuchá:</strong> conectá tu DAC USB-C (si usás uno). Sonora se elige solo como salida de audio y en Android 14+ activa el modo <strong>Bit-Perfect</strong> automáticamente, sin cables a la PC.</li>
+                <li data-i18n-html="ob.and1"><strong>1. Descargá la app:</strong> tocá el botón azul desde tu celular o tablet Android (también podés bajarla directo desde tu PC en <code>http://ip-de-tu-pc:4747/api/companion/download</code>).</li>
+                <li data-i18n-html="ob.and2"><strong>2. Instalala:</strong> tocá el archivo descargado. Si el teléfono te pide permiso para instalar aplicaciones externas, aceptá <strong>Permitir desde esta fuente</strong> y tocá <strong>Instalar</strong>.</li>
+                <li data-i18n-html="ob.and3"><strong>3. Conectá y escuchá:</strong> conectá tu DAC USB-C (si usás uno). Sonora activa <strong>Direct USB Audio (UAC1/UAC2)</strong> en Android 8–15+ salteando AudioFlinger automáticamente, con gapless real.</li>
               </ol>
             </div>
 
             <div class="ob-pane" id="pane-bridge" hidden>
-              <p class="section-lead" style="margin: 0 0 12px;">Este paso es <strong>opcional</strong>: sirve solo si querés usar una Raspberry Pi o PC con Linux conectada al equipo de música del living.</p>
+              <p class="section-lead" style="margin: 0 0 12px;" data-i18n-html="ob.brLead">Este paso es <strong>opcional</strong>: sirve solo si querés usar una Raspberry Pi o PC con Linux conectada al equipo de música del living.</p>
               <ol class="steps-list" style="margin-bottom: 16px;">
-                <li><strong>1. Abrí la ventana negra (Terminal):</strong> en tu Raspberry Pi tocá el ícono negro <code>&gt;_</code> en la barra superior.</li>
-                <li><strong>2. Copiá el texto de abajo:</strong> hacé clic en el botón <strong>Copiar</strong>.</li>
-                <li><strong>3. Pegalo y ejecutá:</strong> en la ventana negra hacé <strong>clic derecho → Pegar</strong>, reemplazá <code>192.168.1.50</code> por la dirección IP que te muestra Sonora en <em>Settings</em> de tu PC principal, y apretá la tecla <strong>Enter</strong>.</li>
+                <li data-i18n-html="ob.br1"><strong>1. Abrí la ventana negra (Terminal):</strong> en tu Raspberry Pi tocá el ícono negro <code>&gt;_</code> en la barra superior.</li>
+                <li data-i18n-html="ob.br2"><strong>2. Copiá el texto de abajo:</strong> hacé clic en el botón <strong>Copiar</strong>.</li>
+                <li data-i18n-html="ob.br3"><strong>3. Pegalo y ejecutá:</strong> en la ventana negra hacé <strong>clic derecho → Pegar</strong>, reemplazá <code>192.168.1.50</code> por la dirección IP que te muestra Sonora en <em>Settings</em> de tu PC principal, y apretá la tecla <strong>Enter</strong>.</li>
               </ol>
               <div class="code-block">
-                <button class="copy-btn" type="button" data-copy='bash bridge/install-rpi.sh ws://192.168.1.50:4747/ws/bridge "Living RPi DAC" auto'>Copiar</button>
+                <button class="copy-btn" type="button" data-copy='bash bridge/install-rpi.sh ws://192.168.1.50:4747/ws/bridge "Living RPi DAC" auto' data-i18n="common.copy">Copiar</button>
                 <pre>bash bridge/install-rpi.sh ws://192.168.1.50:4747/ws/bridge "Living RPi DAC" auto</pre>
               </div>
-              <p class="section-lead" style="margin: 12px 0 0;">Cuando termine, el equipo del living aparecerá solo dentro de Sonora para elegirlo con un clic.</p>
+              <p class="section-lead" style="margin: 12px 0 0;" data-i18n="ob.brDone">Cuando termine, el equipo del living aparecerá solo dentro de Sonora para elegirlo con un clic.</p>
             </div>
           </div>
         </div>
@@ -208,84 +212,84 @@
 
       <section class="section" id="compare">
         <div class="wrap">
-          <h2>Comparativa honesta</h2>
-          <p class="section-lead">Pensado para quienes valoran una experiencia editorial de alto nivel sin pagar suscripciones ni licencias de $830.</p>
+          <h2 data-i18n="cmp.title">Comparativa honesta</h2>
+          <p class="section-lead" data-i18n="cmp.lead">Pensado para quienes valoran una experiencia editorial de alto nivel sin pagar suscripciones ni licencias de $830.</p>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Reproductor</th>
-                  <th>Costo</th>
-                  <th>Créditos y sellos</th>
-                  <th>Signal Path real</th>
-                  <th>Android USB DAC</th>
+                  <th data-i18n="cmp.hPlayer">Reproductor</th>
+                  <th data-i18n="cmp.hCost">Costo</th>
+                  <th data-i18n="cmp.hCredits">Créditos y sellos</th>
+                  <th data-i18n="cmp.hSignal">Signal Path real</th>
+                  <th data-i18n="cmp.hAndroid">Android USB DAC</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td class="col-sonora">Sonora</td>
-                  <td class="col-sonora">Gratis (donaciones)</td>
-                  <td>Sí, navegable</td>
-                  <td>Sí, telemetría DAC</td>
-                  <td>Sí, Android 14+</td>
+                  <td class="col-sonora" data-i18n="cmp.sCost">Gratis (donaciones)</td>
+                  <td data-i18n="cmp.sCredits">Sí, navegable</td>
+                  <td data-i18n="cmp.sSignal">Sí, telemetría DAC</td>
+                  <td data-i18n="cmp.sAndroid">Sí, Android 8–15+ (UAC1/UAC2)</td>
                 </tr>
                 <tr>
-                  <td>Roon</td>
-                  <td>$14.99/mes o $829.99</td>
-                  <td>Sí</td>
-                  <td>Sí</td>
-                  <td>Parcial (ARC)</td>
+                  <td data-i18n="cmp.rName">Suite Hi-Fi por suscripción</td>
+                  <td data-i18n="cmp.rCost">$14.99/mes o $829.99</td>
+                  <td data-i18n="cmp.yes">Sí</td>
+                  <td data-i18n="cmp.yes">Sí</td>
+                  <td data-i18n="cmp.partial">Parcial</td>
                 </tr>
                 <tr>
                   <td>Audirvana Origin</td>
-                  <td>$149.99 único</td>
-                  <td>Básico</td>
-                  <td>Sí</td>
-                  <td>No</td>
+                  <td data-i18n="cmp.aCost">$149.99 único</td>
+                  <td data-i18n="cmp.basic">Básico</td>
+                  <td data-i18n="cmp.yes">Sí</td>
+                  <td data-i18n="cmp.no">No</td>
                 </tr>
                 <tr>
                   <td>Plexamp</td>
-                  <td>$4.99/mes o $119.99+</td>
-                  <td>Limitado</td>
-                  <td>Básico</td>
-                  <td>No</td>
+                  <td data-i18n="cmp.pCost">$4.99/mes o $119.99+</td>
+                  <td data-i18n="cmp.limited">Limitado</td>
+                  <td data-i18n="cmp.basic">Básico</td>
+                  <td data-i18n="cmp.no">No</td>
                 </tr>
                 <tr>
                   <td>Navidrome</td>
-                  <td>Gratis open-source</td>
-                  <td>Básico</td>
-                  <td>No</td>
-                  <td>No</td>
+                  <td data-i18n="cmp.nCost">Gratis open-source</td>
+                  <td data-i18n="cmp.basic">Básico</td>
+                  <td data-i18n="cmp.no">No</td>
+                  <td data-i18n="cmp.no">No</td>
                 </tr>
               </tbody>
             </table>
           </div>
           <div class="guarantee-box" style="margin-top: 24px;">
-            <h3>¿Por qué Sonora es gratis?</h3>
-            <p>Todo corre en tu hardware sin servidores centrales pagos: los <strong>metadatos son auto-proveídos</strong> (tags locales + fuentes públicas abiertas como MusicBrainz, Wikipedia y LRCLIB en tu SQLite local). Para reseñas, biografías y traducción única de la interfaz, <strong>la experiencia editorial depende del modelo de IA que asignes</strong>: Ollama local ($0), FreeLLMAPI ($0) o tu propia API key (Gemini, GPT, Grok o Claude).</p>
+            <h3 data-i18n="why.title">¿Por qué Sonora es gratis?</h3>
+            <p data-i18n-html="why.desc">Todo corre en tu hardware sin servidores centrales pagos: los <strong>metadatos son auto-proveídos</strong> (tags locales + fuentes públicas abiertas como MusicBrainz, Wikipedia y LRCLIB en tu SQLite local). Para reseñas, biografías y traducción única de la interfaz, <strong>la experiencia editorial depende del modelo de IA que asignes</strong>: Ollama local ($0), FreeLLMAPI ($0) o tu propia API key (Gemini, GPT, Grok o Claude).</p>
           </div>
         </div>
       </section>
 
       <section class="section" id="roadmap">
         <div class="wrap">
-          <h2>En qué estamos trabajando</h2>
-          <p class="section-lead">El desarrollo es abierto y guiado por la comunidad. Enviá ideas o reportá errores directo desde la app o en GitHub Issues.</p>
+          <h2 data-i18n="rm.title">En qué estamos trabajando</h2>
+          <p class="section-lead" data-i18n="rm.lead">El desarrollo es abierto y guiado por la comunidad. Enviá ideas o reportá errores directo desde la app o en GitHub Issues.</p>
           <div class="donate-grid">
             <div class="donate-card">
-              <h3>Trabajando ahora</h3>
-              <p>Editor integrado de tags, carátulas y exportación .m3u/CSV; modo Android TV / Apple TV y tarjeta compartible de Signal Path.</p>
+              <h3 data-i18n="rm.nowTitle">Trabajando ahora (v2.3)</h3>
+              <p data-i18n="rm.nowDesc">Integración nativa de Qobuz y TIDAL unificados por perfil familiar, y asistente guiado de Room Correction (REW → FIR).</p>
             </div>
             <div class="donate-card">
-              <h3>Próximamente</h3>
-              <p>Capa 3 Android USB Audio (UAC1/UAC2 directo) y análisis automático de Rango Dinámico (DR14) por álbum.</p>
+              <h3 data-i18n="rm.nextTitle">Próximamente (v3.0)</h3>
+              <p data-i18n="rm.nextDesc">Endpoints AirPlay y Squeezelite/LMS, Sonora Mobile Offline-First (Opus + MicroSD + LAN↔Tailscale) y AI DJ local con Ollama.</p>
             </div>
             <div class="donate-card">
-              <h3>Último lanzamiento (v2.0.0)</h3>
-              <p>Rediseño editorial Claro/Oscuro, Vista Simple, TV Display (/display), Plex Music Library y Android Auto mejorado.</p>
+              <h3 data-i18n="rm.lastTitle">Último lanzamiento (v2.2.0)</h3>
+              <p data-i18n="rm.lastDesc">Android Direct USB Audio (UAC1/UAC2 + 16 KB), Box Sets colapsables y pestaña Versiones (DR14), Música Clásica (Compositor → Obra), Home editorial y 16/16 mejoras de seguridad.</p>
               <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px;">
-                <a class="btn btn-ghost" href="./changelog.html">Ver Changelog completo</a>
-                <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/issues/new" target="_blank" rel="noreferrer">Pedir una función</a>
+                <a class="btn btn-ghost" href="./changelog.html" data-i18n="rm.changelogBtn">Ver Changelog completo</a>
+                <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/issues/new" target="_blank" rel="noreferrer" data-i18n="rm.requestBtn">Pedir una función</a>
               </div>
             </div>
           </div>
@@ -294,13 +298,13 @@
 
       <section class="section" id="donaciones">
         <div class="wrap">
-          <h2>Financiado por donaciones</h2>
-          <p class="section-lead">Sonora es 100% gratuito y sin funciones bloqueadas. Tu aporte sostiene el desarrollo, el soporte de nuevos DACs y las mejoras de la comunidad.</p>
+          <h2 data-i18n="don.title">Financiado por donaciones</h2>
+          <p class="section-lead" data-i18n="don.lead">Sonora es 100% gratuito y sin funciones bloqueadas. Tu aporte sostiene el desarrollo, el soporte de nuevos DACs y las mejoras de la comunidad.</p>
           <div class="donate-grid" id="donations-dynamic-grid"></div>
 
           <div class="guarantee">
-            <h3>Garantía de Continuidad Perpetua</h3>
-            <p>Tu música y tus metadatos viven siempre en tu disco, sin DRM ni servidores obligatorios. <strong>Si el proyecto alguna vez queda sin soporte oficial, será publicado en código abierto con licencia gratuita para uso particular.</strong></p>
+            <h3 data-i18n="guar.title">Garantía de Continuidad Perpetua</h3>
+            <p data-i18n-html="guar.desc">Tu música y tus metadatos viven siempre en tu disco, sin DRM ni servidores obligatorios. <strong>Si el proyecto alguna vez queda sin soporte oficial, será publicado en código abierto con licencia gratuita para uso particular.</strong></p>
           </div>
         </div>
       </section>
@@ -308,54 +312,91 @@
 
     <footer class="wrap footer">
       <span>Sonora Audio Project</span>
-      <span>Gratuito, local-first y sostenido por la comunidad · <a href="mailto:sonoraaudio.app@gmail.com" style="color: var(--lossless); text-decoration: underline;">sonoraaudio.app@gmail.com</a></span>
+      <span><span data-i18n="footer.copy">Gratuito, local-first y sostenido por la comunidad</span> · <a href="mailto:sonoraaudio.app@gmail.com" style="color: var(--lossless); text-decoration: underline;">sonoraaudio.app@gmail.com</a></span>
     </footer>
 
     <script>
-      const SP_MODES = {
-        lossless: {
-          label: 'Lossless',
-          color: 'var(--lossless)',
-          steps: [
-            ['Source', 'FLAC 96 kHz 24-bit 2ch', 'var(--lossless)'],
-            ['Audio Decode', 'FLAC a S32PCM nativo', 'var(--lossless)'],
-            ['USB DAC Output', 'WASAPI Exclusive 96 kHz', 'var(--lossless)'],
-          ],
+      const SP_MODES_BY_LANG = {
+        es: {
+          lossless: {
+            label: 'Lossless',
+            color: 'var(--lossless)',
+            steps: [
+              ['Source', 'FLAC 96 kHz 24-bit 2ch', 'var(--lossless)'],
+              ['Audio Decode', 'FLAC a S32PCM nativo', 'var(--lossless)'],
+              ['USB DAC Output', 'WASAPI Exclusive / Direct USB 96 kHz', 'var(--lossless)'],
+            ],
+          },
+          dsp: {
+            label: 'Enhanced',
+            color: 'var(--enhanced)',
+            steps: [
+              ['Source', 'FLAC 44.1 kHz 16-bit 2ch', 'var(--lossless)'],
+              ['DSP 64-bit', 'FIR REW + AutoEQ 10 bandas y Crossfeed bs2b', 'var(--enhanced)'],
+              ['USB DAC Output', 'WASAPI Exclusive 44.1 kHz S32', 'var(--enhanced)'],
+            ],
+          },
+          dsd: {
+            label: 'High Quality',
+            color: 'var(--highq)',
+            steps: [
+              ['Source', 'DSD64 352.8 kHz 1-bit 2ch', 'var(--lossless)'],
+              ['DSD a PCM', 'Conversión FFmpeg/mpv sin DSD nativo', 'var(--highq)'],
+              ['Resampling DAC', '352.8 kHz a 96 kHz límite de hardware', 'var(--highq)'],
+            ],
+          },
         },
-        dsp: {
-          label: 'Enhanced',
-          color: 'var(--enhanced)',
-          steps: [
-            ['Source', 'FLAC 44.1 kHz 16-bit 2ch', 'var(--lossless)'],
-            ['DSP 64-bit', 'AutoEQ 10 bandas y Crossfeed bs2b', 'var(--enhanced)'],
-            ['USB DAC Output', 'WASAPI Exclusive 44.1 kHz S32', 'var(--enhanced)'],
-          ],
-        },
-        dsd: {
-          label: 'High Quality',
-          color: 'var(--highq)',
-          steps: [
-            ['Source', 'DSD64 352.8 kHz 1-bit 2ch', 'var(--lossless)'],
-            ['DSD a PCM', 'Conversión FFmpeg/mpv sin DSD nativo', 'var(--highq)'],
-            ['Resampling DAC', '352.8 kHz a 96 kHz límite de hardware', 'var(--highq)'],
-          ],
+        en: {
+          lossless: {
+            label: 'Lossless',
+            color: 'var(--lossless)',
+            steps: [
+              ['Source', 'FLAC 96 kHz 24-bit 2ch', 'var(--lossless)'],
+              ['Audio Decode', 'FLAC to native S32PCM', 'var(--lossless)'],
+              ['USB DAC Output', 'WASAPI Exclusive / Direct USB 96 kHz', 'var(--lossless)'],
+            ],
+          },
+          dsp: {
+            label: 'Enhanced',
+            color: 'var(--enhanced)',
+            steps: [
+              ['Source', 'FLAC 44.1 kHz 16-bit 2ch', 'var(--lossless)'],
+              ['64-bit DSP', 'REW FIR + 10-band AutoEQ & bs2b Crossfeed', 'var(--enhanced)'],
+              ['USB DAC Output', 'WASAPI Exclusive 44.1 kHz S32', 'var(--enhanced)'],
+            ],
+          },
+          dsd: {
+            label: 'High Quality',
+            color: 'var(--highq)',
+            steps: [
+              ['Source', 'DSD64 352.8 kHz 1-bit 2ch', 'var(--lossless)'],
+              ['DSD to PCM', 'FFmpeg/mpv conversion without native DSD', 'var(--highq)'],
+              ['DAC Resampling', '352.8 kHz to 96 kHz hardware ceiling', 'var(--highq)'],
+            ],
+          },
         },
       };
 
+      let currentLang = 'es';
+      let currentSpMode = 'lossless';
       const spBtns = document.querySelectorAll('.sp-btn');
       const spLabel = document.getElementById('sp-label');
       const spList = document.getElementById('sp-list');
+
+      const renderSpMode = (modeKey) => {
+        currentSpMode = modeKey;
+        const modes = SP_MODES_BY_LANG[currentLang] || SP_MODES_BY_LANG.es;
+        const mode = modes[modeKey] || modes.lossless;
+        spBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === modeKey)));
+        spLabel.textContent = mode.label;
+        spLabel.style.color = mode.color;
+        spList.innerHTML = mode.steps
+          .map(([t, s, c]) => `<li class="signal-step"><span class="signal-dot" style="background:${c};"></span><div><div class="signal-step-name">${t}</div><div class="signal-step-sub">${s}</div></div></li>`)
+          .join('');
+      };
+
       spBtns.forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const mode = SP_MODES[btn.dataset.mode];
-          if (!mode) return;
-          spBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-          spLabel.textContent = mode.label;
-          spLabel.style.color = mode.color;
-          spList.innerHTML = mode.steps
-            .map(([t, s, c]) => `<li class="signal-step"><span class="signal-dot" style="background:${c};"></span><div><div class="signal-step-name">${t}</div><div class="signal-step-sub">${s}</div></div></li>`)
-            .join('');
-        });
+        btn.addEventListener('click', () => renderSpMode(btn.dataset.mode));
       });
 
       const obBtns = document.querySelectorAll('.ob-btn');
@@ -372,16 +413,24 @@
         btn.addEventListener('click', async () => {
           try {
             await navigator.clipboard.writeText(btn.dataset.copy);
-            const prev = btn.textContent;
-            btn.textContent = 'Copiado';
-            setTimeout(() => { btn.textContent = prev; }, 1600);
+            const copiedLabel = currentLang === 'en' ? 'Copied' : 'Copiado';
+            const copyLabel = currentLang === 'en' ? 'Copy' : 'Copiar';
+            btn.textContent = copiedLabel;
+            setTimeout(() => { btn.textContent = copyLabel; }, 1600);
           } catch {}
         });
       });
 
       const SITE_I18N = {
         es: {
+          'page.title': 'Sonora: Biblioteca Hi-Fi editorial y bit-perfect gratuita',
+          'common.copy': 'Copiar',
           'nav.features': 'Funciones',
+          'nav.downloads': 'Descargas',
+          'nav.visualGuide': 'Guía Visual',
+          'nav.explainer': 'Explainer',
+          'nav.wiki': 'Wiki y FAQs',
+          'nav.changelog': 'Changelog',
           'nav.onboarding': 'Onboarding',
           'nav.compare': 'Comparativa',
           'nav.roadmap': 'Roadmap',
@@ -389,13 +438,111 @@
           'nav.github': 'Ver en GitHub',
           'hero.title': 'Tu música real, sin pagar $830.',
           'hero.lead': 'Metadatos cruzados, Signal Path veraz y audio bit-perfect gratis por donaciones.',
+          'hero.ctaDownload': 'Descargar última versión',
           'hero.ctaStart': 'Empezar en 3 minutos',
           'hero.ctaDonate': 'Apoyar con donación',
+          'sp.tabLossless': 'Bit-Perfect',
+          'sp.tabDsp': 'Ecualización',
+          'sp.tabDsd': 'DSD a PCM',
+          'sp.title': 'Signal Path en vivo',
           'features.title': 'Todo lo que hace especial a Sonora',
           'features.lead': 'Sin funciones bloqueadas tras un muro de pago. Todo corre localmente en tu propio hardware.',
+          'f1.title': 'Metadatos cruzados',
+          'f1.desc': 'Explorá compositores, productores, músicos, sellos, estudios y obras conectadas en toda tu biblioteca.',
+          'f2.title': 'Signal Path veraz',
+          'f2.desc': 'Telemetría real desde mpv, WASAPI y USB DAC: detecta resampling, DSP/FIR, volumen digital y conversión DSD a PCM.',
+          'f3.title': 'Android Direct USB Audio',
+          'f3.desc': 'App nativa con driver C++ UAC1/UAC2 (Android 8–15+, alineado a 16 KB) que saltea AudioFlinger hacia tu DAC USB-C.',
+          'f4.title': 'Box Sets y Versiones (DR14)',
+          'f4.desc': 'Discos múltiples colapsables y pestaña Versiones comparando remasters, vinilos y SACD con badges Mejor DR14 y Mayor resolución.',
+          'f5.title': 'Música Clásica · Obras',
+          'f5.desc': 'Navegá por Compositor → Obra (Op., BWV, K.) → Interpretaciones y Movimientos ordenados comparando directores por DR14.',
+          'f6.title': 'MUSE DSP, FIR REW y OPRA',
+          'f6.desc': 'Convolución FIR de sala (REW .wav), catálogo OPRA/AutoEQ para auriculares, headroom automático y Modo Fiesta con PIN.',
+          'f7.title': 'Letras reactivas y Booklets PDF',
+          'f7.desc': 'Barrido karaoke a 60 FPS impulsado por los picos reales del waveform y visor integrado de librillos PDF.',
+          'f8.title': 'Streaming e IA opcional',
+          'f8.desc': 'YouTube Music directo sin cuenta, Spotify, Plex, Music Assistant y reseñas con Ollama local ($0) o tu API key.',
+          'f9.title': 'TV Display y Vista Simple',
+          'f9.desc': 'Mostrá Now Playing en tu TV o tablet con <code>/display</code>, QR y DashCast, y alterná entre Vista Simple y Avanzada en 1 clic.',
+          'f10.title': 'Multi-room sincronizado',
+          'f10.desc': 'Agrupá zonas WASAPI, Sonora Bridge y parlantes UPnP/DLNA con volumen independiente y ajuste fino de sincronía en milisegundos.',
+          'f11.title': 'Reproducción Gapless real',
+          'f11.desc': 'Pre-encolado nativo en mpv y Android sin silencios entre temas para discos en vivo, música clásica y álbumes conceptuales.',
+          'f12.title': 'Carpetas, Smart Playlists y Perfiles',
+          'f12.desc': 'Navegá directo por tus carpetas del disco, creá listas dinámicas con DR14/Listen Later y separá perfiles familiares.',
+          'ob.title': 'Empezá en 3 minutos (paso a paso)',
+          'ob.lead': 'No necesitás saber programar. En Windows, Mac y Android se instala como cualquier programa común: descargar, abrir y escuchar.',
+          'ob.tabWin': 'Windows (Sin comandos)',
+          'ob.tabMac': 'Mac (macOS)',
+          'ob.tabAndroid': 'Android (Celular / Tablet)',
+          'ob.tabBridge': 'Raspberry Pi / Linux (Opcional)',
+          'ob.winBtn': 'Descargar instalador para Windows (.exe)',
+          'ob.win1': '<strong>1. Descargá el archivo:</strong> hacé clic en el botón azul de arriba y bajá el archivo que termina en <code>.exe</code> (ya trae todo incluido: no tenés que instalar nada aparte).',
+          'ob.win2': '<strong>2. Abrilo con doble clic:</strong> si aparece un cartel azul que dice <em>"Windows protegió su PC"</em>, es normal en programas gratuitos sin firma paga. Hacé clic en <strong>Más información</strong> y luego en <strong>Ejecutar de todas formas</strong>.',
+          'ob.win3': '<strong>3. Elegí tu carpeta de música:</strong> al abrir Sonora, el asistente encuentra tus discos y busca carátulas, créditos y letras automáticamente.',
+          'ob.win4': '<strong>4. Probá tu sonido:</strong> elegí tu equipo o DAC USB en la lista y apretá el botón <strong>Probar sonido</strong>. Si escuchás un tono suave, ya está listo.',
+          'ob.macBtn': 'Descargar para Mac (.dmg)',
+          'ob.mac1': '<strong>1. Descargá y abrí el archivo:</strong> elegí <code>arm64</code> si tu Mac es moderno (M1, M2, M3, M4) o <code>x64</code> si es Intel. Arrastrá el ícono de Sonora a la carpeta <strong>Aplicaciones</strong>.',
+          'ob.mac2': '<strong>2. Primera apertura:</strong> hacé <strong>clic derecho</strong> sobre Sonora en Aplicaciones y elegí <strong>Abrir</strong> (y confirmá <strong>Abrir</strong> si macOS pregunta).',
+          'ob.mac3': '<strong>3. Solo si el audio no inicia:</strong> abrí la app <strong>Terminal</strong> (tocá la lupa arriba a la derecha, escribí <em>Terminal</em> y apretá <strong>Enter</strong>). Tocá el botón <strong>Copiar</strong> de abajo, pegá con <strong>Cmd + V</strong> en esa ventana y apretá <strong>Enter</strong>.',
+          'ob.andBtn': 'Descargar app Android (.apk)',
+          'ob.and1': '<strong>1. Descargá la app:</strong> tocá el botón azul desde tu celular o tablet Android (también podés bajarla directo desde tu PC en <code>http://ip-de-tu-pc:4747/api/companion/download</code>).',
+          'ob.and2': '<strong>2. Instalala:</strong> tocá el archivo descargado. Si el teléfono te pide permiso para instalar aplicaciones externas, aceptá <strong>Permitir desde esta fuente</strong> y tocá <strong>Instalar</strong>.',
+          'ob.and3': '<strong>3. Conectá y escuchá:</strong> conectá tu DAC USB-C (si usás uno). Sonora activa <strong>Direct USB Audio (UAC1/UAC2)</strong> en Android 8–15+ salteando AudioFlinger automáticamente, con gapless real.',
+          'ob.brLead': 'Este paso es <strong>opcional</strong>: sirve solo si querés usar una Raspberry Pi o PC con Linux conectada al equipo de música del living.',
+          'ob.br1': '<strong>1. Abrí la ventana negra (Terminal):</strong> en tu Raspberry Pi tocá el ícono negro <code>&gt;_</code> en la barra superior.',
+          'ob.br2': '<strong>2. Copiá el texto de abajo:</strong> hacé clic en el botón <strong>Copiar</strong>.',
+          'ob.br3': '<strong>3. Pegalo y ejecutá:</strong> en la ventana negra hacé <strong>clic derecho → Pegar</strong>, reemplazá <code>192.168.1.50</code> por la dirección IP que te muestra Sonora en <em>Settings</em> de tu PC principal, y apretá la tecla <strong>Enter</strong>.',
+          'ob.brDone': 'Cuando termine, el equipo del living aparecerá solo dentro de Sonora para elegirlo con un clic.',
+          'cmp.title': 'Comparativa honesta',
+          'cmp.lead': 'Pensado para quienes valoran una experiencia editorial de alto nivel sin pagar suscripciones ni licencias de $830.',
+          'cmp.hPlayer': 'Reproductor',
+          'cmp.hCost': 'Costo',
+          'cmp.hCredits': 'Créditos y sellos',
+          'cmp.hSignal': 'Signal Path real',
+          'cmp.hAndroid': 'Android USB DAC',
+          'cmp.sCost': 'Gratis (donaciones)',
+          'cmp.sCredits': 'Sí, navegable',
+          'cmp.sSignal': 'Sí, telemetría DAC',
+          'cmp.sAndroid': 'Sí, Android 8–15+ (UAC1/UAC2)',
+          'cmp.rName': 'Suite Hi-Fi por suscripción',
+          'cmp.rCost': '$14.99/mes o $829.99',
+          'cmp.aCost': '$149.99 único',
+          'cmp.pCost': '$4.99/mes o $119.99+',
+          'cmp.nCost': 'Gratis open-source',
+          'cmp.yes': 'Sí',
+          'cmp.no': 'No',
+          'cmp.basic': 'Básico',
+          'cmp.limited': 'Limitado',
+          'cmp.partial': 'Parcial',
+          'why.title': '¿Por qué Sonora es gratis?',
+          'why.desc': 'Todo corre en tu hardware sin servidores centrales pagos: los <strong>metadatos son auto-proveídos</strong> (tags locales + fuentes públicas abiertas como MusicBrainz, Wikipedia y LRCLIB en tu SQLite local). Para reseñas, biografías y traducción única de la interfaz, <strong>la experiencia editorial depende del modelo de IA que asignes</strong>: Ollama local ($0), FreeLLMAPI ($0) o tu propia API key (Gemini, GPT, Grok o Claude).',
+          'rm.title': 'En qué estamos trabajando',
+          'rm.lead': 'El desarrollo es abierto y guiado por la comunidad. Enviá ideas o reportá errores directo desde la app o en GitHub Issues.',
+          'rm.nowTitle': 'Trabajando ahora (v2.3)',
+          'rm.nowDesc': 'Integración nativa de Qobuz y TIDAL unificados por perfil familiar, y asistente guiado de Room Correction (REW → FIR).',
+          'rm.nextTitle': 'Próximamente (v3.0)',
+          'rm.nextDesc': 'Endpoints AirPlay y Squeezelite/LMS, Sonora Mobile Offline-First (Opus + MicroSD + LAN↔Tailscale) y AI DJ local con Ollama.',
+          'rm.lastTitle': 'Último lanzamiento (v2.2.0)',
+          'rm.lastDesc': 'Android Direct USB Audio (UAC1/UAC2 + 16 KB), Box Sets colapsables y pestaña Versiones (DR14), Música Clásica (Compositor → Obra), Home editorial y 16/16 mejoras de seguridad.',
+          'rm.changelogBtn': 'Ver Changelog completo',
+          'rm.requestBtn': 'Pedir una función',
+          'don.title': 'Financiado por donaciones',
+          'don.lead': 'Sonora es 100% gratuito y sin funciones bloqueadas. Tu aporte sostiene el desarrollo, el soporte de nuevos DACs y las mejoras de la comunidad.',
+          'guar.title': 'Garantía de Continuidad Perpetua',
+          'guar.desc': 'Tu música y tus metadatos viven siempre en tu disco, sin DRM ni servidores obligatorios. <strong>Si el proyecto alguna vez queda sin soporte oficial, será publicado en código abierto con licencia gratuita para uso particular.</strong>',
+          'footer.copy': 'Gratuito, local-first y sostenido por la comunidad',
         },
         en: {
+          'page.title': 'Sonora: Free Editorial Hi-Fi & Bit-Perfect Music Library',
+          'common.copy': 'Copy',
           'nav.features': 'Features',
+          'nav.downloads': 'Downloads',
+          'nav.visualGuide': 'Visual Guide',
+          'nav.explainer': 'Explainer',
+          'nav.wiki': 'Wiki & FAQs',
+          'nav.changelog': 'Changelog',
           'nav.onboarding': 'Onboarding',
           'nav.compare': 'Compare',
           'nav.roadmap': 'Roadmap',
@@ -403,24 +550,123 @@
           'nav.github': 'View on GitHub',
           'hero.title': 'Your real music, without paying $830.',
           'hero.lead': 'Cross-linked metadata, honest Signal Path, and bit-perfect audio funded by donations.',
+          'hero.ctaDownload': 'Download latest release',
           'hero.ctaStart': 'Start in 3 minutes',
           'hero.ctaDonate': 'Support with a donation',
+          'sp.tabLossless': 'Bit-Perfect',
+          'sp.tabDsp': 'Equalizer / DSP',
+          'sp.tabDsd': 'DSD to PCM',
+          'sp.title': 'Live Signal Path',
           'features.title': 'Everything that makes Sonora special',
           'features.lead': 'No features locked behind a paywall. Everything runs locally on your own hardware.',
+          'f1.title': 'Cross-linked metadata',
+          'f1.desc': 'Explore composers, producers, musicians, record labels, studios, and connected works across your entire library.',
+          'f2.title': 'Honest Signal Path',
+          'f2.desc': 'Real telemetry from mpv, WASAPI, and USB DACs: detects resampling, DSP/FIR, digital volume, and DSD-to-PCM conversion.',
+          'f3.title': 'Android Direct USB Audio',
+          'f3.desc': 'Native app with custom C++ UAC1/UAC2 driver (Android 8–15+, 16 KB aligned) bypassing AudioFlinger straight to your USB-C DAC.',
+          'f4.title': 'Box Sets & Versions (DR14)',
+          'f4.desc': 'Collapsible multi-disc sets and a Versions tab comparing remasters, vinyl rips, and SACDs with Best DR14 and Highest Res badges.',
+          'f5.title': 'Classical Music · Works',
+          'f5.desc': 'Browse Composer → Work (Op., BWV, K.) → Performances and ordered Movements, comparing conductors by DR14.',
+          'f6.title': 'MUSE DSP, REW FIR & OPRA',
+          'f6.desc': 'Room FIR convolution (REW .wav), OPRA/AutoEQ headphone curves, automatic headroom, and PIN-locked Party Mode.',
+          'f7.title': 'Reactive lyrics & PDF Booklets',
+          'f7.desc': '60 FPS karaoke sweep driven by real waveform peaks plus a built-in PDF liner-notes & booklet reader.',
+          'f8.title': 'Streaming & optional AI',
+          'f8.desc': 'Direct YouTube Music (no account), Spotify, Plex, Music Assistant, and editorial reviews via local Ollama ($0) or your own API key.',
+          'f9.title': 'TV Display & Simple View',
+          'f9.desc': 'Cast Now Playing to your TV or tablet with <code>/display</code>, QR & DashCast, and toggle Simple vs. Advanced view in 1 click.',
+          'f10.title': 'Synchronized Multi-Room',
+          'f10.desc': 'Group WASAPI, Sonora Bridge, and UPnP/DLNA speakers with independent volume and millisecond-level sync adjustment.',
+          'f11.title': 'True Gapless playback',
+          'f11.desc': 'Native pre-queuing in mpv and Android with zero silence between tracks for live records, classical works, and concept albums.',
+          'f12.title': 'Folders, Smart Playlists & Profiles',
+          'f12.desc': 'Browse your exact disk folder hierarchy, build live DR14/Listen Later Smart Playlists, and keep separate family profiles.',
+          'ob.title': 'Start in 3 minutes (step by step)',
+          'ob.lead': 'No coding required. On Windows, Mac, and Android it installs like any everyday app: download, open, and listen.',
+          'ob.tabWin': 'Windows (No commands)',
+          'ob.tabMac': 'Mac (macOS)',
+          'ob.tabAndroid': 'Android (Phone / Tablet)',
+          'ob.tabBridge': 'Raspberry Pi / Linux (Optional)',
+          'ob.winBtn': 'Download Windows installer (.exe)',
+          'ob.win1': '<strong>1. Download the file:</strong> click the blue button above and download the <code>.exe</code> installer (everything is bundled—no extra dependencies required).',
+          'ob.win2': '<strong>2. Double-click to open:</strong> if Windows shows a blue <em>"Windows protected your PC"</em> dialog, that is normal for free unsigned software. Click <strong>More info</strong> → <strong>Run anyway</strong>.',
+          'ob.win3': '<strong>3. Pick your music folder:</strong> when Sonora opens, the setup wizard scans your albums and fetches covers, credits, and lyrics automatically.',
+          'ob.win4': '<strong>4. Test your audio:</strong> pick your DAC or audio device from the list and press <strong>Test sound</strong>. Once you hear the gentle chime, you are ready.',
+          'ob.macBtn': 'Download for Mac (.dmg)',
+          'ob.mac1': '<strong>1. Download and open:</strong> choose <code>arm64</code> for Apple Silicon (M1–M4) or <code>x64</code> for Intel. Drag Sonora into your <strong>Applications</strong> folder.',
+          'ob.mac2': '<strong>2. First launch:</strong> <strong>right-click</strong> Sonora in Applications and choose <strong>Open</strong> (confirm <strong>Open</strong> if macOS prompts).',
+          'ob.mac3': '<strong>3. Only if audio does not start:</strong> open <strong>Terminal</strong> (Spotlight → type <em>Terminal</em> → <strong>Enter</strong>). Click <strong>Copy</strong> below, paste with <strong>Cmd + V</strong>, and press <strong>Enter</strong>.',
+          'ob.andBtn': 'Download Android app (.apk)',
+          'ob.and1': '<strong>1. Download the app:</strong> tap the blue button on your Android phone or tablet (or download directly from your PC at <code>http://your-pc-ip:4747/api/companion/download</code>).',
+          'ob.and2': '<strong>2. Install it:</strong> open the downloaded APK. If Android asks for permission to install unknown apps, tap <strong>Allow from this source</strong> and then <strong>Install</strong>.',
+          'ob.and3': '<strong>3. Plug in and listen:</strong> connect your USB-C DAC (if you use one). Sonora activates <strong>Direct USB Audio (UAC1/UAC2)</strong> on Android 8–15+, bypassing AudioFlinger automatically with true gapless.',
+          'ob.brLead': 'This step is <strong>optional</strong>: only needed if you want a Raspberry Pi or Linux PC connected to your living-room Hi-Fi system.',
+          'ob.br1': '<strong>1. Open Terminal:</strong> on your Raspberry Pi, click the black <code>&gt;_</code> icon in the top bar.',
+          'ob.br2': '<strong>2. Copy the command below:</strong> click the <strong>Copy</strong> button.',
+          'ob.br3': '<strong>3. Paste and run:</strong> <strong>right-click → Paste</strong> in Terminal, replace <code>192.168.1.50</code> with the LAN IP shown in Sonora <em>Settings</em> on your main PC, and press <strong>Enter</strong>.',
+          'ob.brDone': 'Once finished, your living-room endpoint appears automatically inside Sonora for 1-click playback.',
+          'cmp.title': 'Honest comparison',
+          'cmp.lead': 'Built for listeners who want a flagship editorial Hi-Fi experience without monthly subscriptions or $830 licenses.',
+          'cmp.hPlayer': 'Player',
+          'cmp.hCost': 'Cost',
+          'cmp.hCredits': 'Credits & labels',
+          'cmp.hSignal': 'Real Signal Path',
+          'cmp.hAndroid': 'Android USB DAC',
+          'cmp.sCost': 'Free (donations)',
+          'cmp.sCredits': 'Yes, cross-linked',
+          'cmp.sSignal': 'Yes, live DAC telemetry',
+          'cmp.sAndroid': 'Yes, Android 8–15+ (UAC1/UAC2)',
+          'cmp.rName': 'Subscription Hi-Fi Suite',
+          'cmp.rCost': '$14.99/mo or $829.99',
+          'cmp.aCost': '$149.99 one-time',
+          'cmp.pCost': '$4.99/mo or $119.99+',
+          'cmp.nCost': 'Free open-source',
+          'cmp.yes': 'Yes',
+          'cmp.no': 'No',
+          'cmp.basic': 'Basic',
+          'cmp.limited': 'Limited',
+          'cmp.partial': 'Partial',
+          'why.title': 'Why is Sonora free?',
+          'why.desc': 'Everything runs on your own hardware with zero paid cloud servers: <strong>metadata is self-provided</strong> (local tags + open public sources like MusicBrainz, Wikipedia, and LRCLIB stored in your local SQLite database). For reviews, bios, and one-time UI translation, <strong>the editorial experience uses whichever AI model you choose</strong>: local Ollama ($0), FreeLLMAPI ($0), or your own API key (Gemini, GPT, Grok, or Claude).',
+          'rm.title': 'What we are working on',
+          'rm.lead': 'Development is open and community-driven. Send feature ideas or bug reports straight from the app or on GitHub Issues.',
+          'rm.nowTitle': 'Working on now (v2.3)',
+          'rm.nowDesc': 'Native unified Qobuz & TIDAL streaming with per-profile family accounts, plus a guided Room Correction wizard (REW → FIR).',
+          'rm.nextTitle': 'Coming next (v3.0)',
+          'rm.nextDesc': 'AirPlay & Squeezelite/LMS endpoints, Sonora Mobile Offline-First (Opus + MicroSD + LAN↔Tailscale), and local Ollama AI DJ.',
+          'rm.lastTitle': 'Latest release (v2.2.0)',
+          'rm.lastDesc': 'Android Direct USB Audio (UAC1/UAC2 + 16 KB), collapsible Box Sets & Versions tab (DR14), Classical Music (Composer → Work), Editorial Home, and 16/16 security fixes.',
+          'rm.changelogBtn': 'View full Changelog',
+          'rm.requestBtn': 'Request a feature',
+          'don.title': 'Funded by donations',
+          'don.lead': 'Sonora is 100% free with zero locked features. Your support sustains ongoing development, new DAC support, and community features.',
+          'guar.title': 'Perpetual Continuity Guarantee',
+          'guar.desc': 'Your music and metadata always live on your own disk, with zero DRM and no mandatory cloud servers. <strong>Sonora is published as free open-source software (GPL-3.0) so your library remains yours forever.</strong>',
+          'footer.copy': 'Free, local-first, and community-supported',
         },
       };
 
       const applySiteLang = (lang) => {
-        const dict = SITE_I18N[lang] || SITE_I18N.es;
-        document.documentElement.lang = lang;
+        currentLang = lang === 'en' ? 'en' : 'es';
+        const dict = SITE_I18N[currentLang];
+        document.documentElement.lang = currentLang;
+        if (dict['page.title']) document.title = dict['page.title'];
         document.querySelectorAll('[data-i18n]').forEach((el) => {
           const val = dict[el.getAttribute('data-i18n')];
           if (val) el.textContent = val;
         });
-        document.querySelectorAll('.lang-btn').forEach((b) => {
-          b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+        document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+          const val = dict[el.getAttribute('data-i18n-html')];
+          if (val) el.innerHTML = val;
         });
-        try { localStorage.setItem('sonora-site-lang', lang); } catch {}
+        document.querySelectorAll('.lang-btn').forEach((b) => {
+          b.setAttribute('aria-pressed', String(b.dataset.lang === currentLang));
+        });
+        renderSpMode(currentSpMode);
+        try { localStorage.setItem('sonora-site-lang', currentLang); } catch {}
+        window.dispatchEvent(new CustomEvent('sonora-lang-change', { detail: currentLang }));
       };
 
       document.querySelectorAll('.lang-btn').forEach((btn) => {
