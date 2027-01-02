@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Disc3, Play, Radio, RefreshCw, Users, Music2, Award, User, Search } from 'lucide-react';
+import { Disc3, Play, Radio, RefreshCw, Users, Music2, Award, User, Search, Sparkles, Clock } from 'lucide-react';
 import { apiGet, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { Album, Artist } from '../types';
@@ -7,19 +7,36 @@ import { Artwork } from '../components/Artwork';
 import { useI18n } from '../i18n/useI18n';
 
 export const HomeView: React.FC = () => {
-  const { navigate, playAlbumTracks, scanStatus, enrichmentStatus, metadataVersion, viewMode, uiLang, setSearchOpen } = useSonoraStore();
+  const {
+    navigate,
+    playAlbumTracks,
+    zoneControl,
+    zones,
+    activeZoneId,
+    scanStatus,
+    enrichmentStatus,
+    metadataVersion,
+    viewMode,
+    uiLang,
+    setSearchOpen,
+  } = useSonoraStore();
   const { t } = useI18n();
+  const activeZone = zones.find((z) => z.id === activeZoneId) || zones[0];
   const [stats, setStats] = useState<any>(null);
   const [profileName, setProfileName] = useState('');
-  const [activityTab, setActivityTab] = useState<'played' | 'added'>('added');
+  const [activityTab, setActivityTab] = useState<'played' | 'added'>('played');
   const [recentAlbums, setRecentAlbums] = useState<Album[]>([]);
   const [playedAlbums, setPlayedAlbums] = useState<Album[]>([]);
   const [playedError, setPlayedError] = useState(false);
   const [recentArtists, setRecentArtists] = useState<Artist[]>([]);
   const [mixes, setMixes] = useState<any[]>([]);
+  const [smartPlaylists, setSmartPlaylists] = useState<any[]>([]);
+  const [lastSession, setLastSession] = useState<any>(null);
   const [recs, setRecs] = useState<any>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = () => {
+    setLoadError(null);
     apiGet('/api/library/stats').then(setStats).catch(() => {});
     apiGet('/api/profiles')
       .then((d) => {
@@ -27,16 +44,31 @@ export const HomeView: React.FC = () => {
         if (active?.name) setProfileName(active.name);
       })
       .catch(() => {});
-    apiGet('/api/albums?limit=12&sort=recent').then((d) => setRecentAlbums(d.items || [])).catch(() => {});
+    apiGet('/api/albums?limit=12&sort=recent')
+      .then((d) => setRecentAlbums(d.items || []))
+      .catch((err: any) => setLoadError(err?.message || 'No se pudo conectar con Sonora Core.'));
     setPlayedError(false);
     apiGet('/api/albums?limit=12&sort=recent_played')
-      .then((d) => setPlayedAlbums((d.items || []).filter((a: Album) => Boolean(a.last_played_at))))
+      .then((d) => {
+        const played = (d.items || []).filter((a: Album) => Boolean(a.last_played_at));
+        setPlayedAlbums(played);
+        if (played.length === 0) setActivityTab('added');
+      })
       .catch(() => {
         setPlayedAlbums([]);
         setPlayedError(true);
+        setActivityTab('added');
       });
     apiGet('/api/artists?limit=12').then((d) => setRecentArtists(d.items || [])).catch(() => {});
     apiGet('/api/daily-mixes').then(setMixes).catch(() => {});
+    apiGet('/api/smart-playlists')
+      .then((d) => setSmartPlaylists(Array.isArray(d?.items) ? d.items : []))
+      .catch(() => {});
+    apiGet('/api/history')
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) setLastSession(rows[0]);
+      })
+      .catch(() => {});
     apiGet('/api/recommendations/home').then(setRecs).catch(() => {});
   };
 
@@ -46,6 +78,81 @@ export const HomeView: React.FC = () => {
 
   const startScan = async () => {
     await apiPost('/api/library/scan', {});
+  };
+
+  const playAlbumQuick = async (e: React.MouseEvent, albumId: number) => {
+    e.stopPropagation();
+    try {
+      const d = await apiGet(`/api/albums/${albumId}`);
+      const ids = (d?.tracks || []).map((tr: any) => tr.id);
+      if (ids.length > 0) playAlbumTracks(ids, 0);
+    } catch {
+      navigate({ view: 'album', id: albumId });
+    }
+  };
+
+  const resumeSessionItem = activeZone?.currentTrack
+    ? {
+        isActiveTrack: true,
+        track_id: activeZone.currentTrack.id,
+        album_id: activeZone.currentTrack.album_id,
+        title: activeZone.currentTrack.title,
+        artist_name: activeZone.currentTrack.artist_name,
+        album_title: activeZone.currentTrack.album_title,
+        cover_path: activeZone.currentTrack.cover_path,
+        format_summary: activeZone.currentTrack.format_summary,
+      }
+    : lastSession
+    ? {
+        isActiveTrack: false,
+        track_id: lastSession.track_id,
+        album_id: lastSession.album_id,
+        title: lastSession.title,
+        artist_name: lastSession.artist_name,
+        album_title: lastSession.album_title,
+        cover_path: lastSession.cover_path,
+        format_summary: lastSession.format_summary,
+      }
+    : null;
+
+  const handleResumeLastSession = async () => {
+    if (!resumeSessionItem) return;
+    if (resumeSessionItem.isActiveTrack) {
+      zoneControl(activeZone?.isPlaying ? 'pause' : 'play');
+      return;
+    }
+    if (resumeSessionItem.album_id) {
+      try {
+        const d = await apiGet(`/api/albums/${resumeSessionItem.album_id}`);
+        const tracks = d?.tracks || [];
+        const ids = tracks.map((tr: any) => tr.id);
+        const startIdx = Math.max(0, tracks.findIndex((tr: any) => tr.id === resumeSessionItem.track_id));
+        if (ids.length > 0) {
+          playAlbumTracks(ids, startIdx);
+          return;
+        }
+      } catch {
+        // fallback to single track
+      }
+    }
+    if (resumeSessionItem.track_id) {
+      playAlbumTracks([resumeSessionItem.track_id], 0);
+    }
+  };
+
+  const playSmartPlaylist = async (spId: number) => {
+    try {
+      const d = await apiGet(`/api/smart-playlists/${spId}/tracks`);
+      const ids = (d?.tracks || []).map((tr: any) => tr.id);
+      if (ids.length > 0) {
+        playAlbumTracks(ids, 0);
+        navigate({ view: 'queue' });
+      } else {
+        navigate({ view: 'playlists' });
+      }
+    } catch {
+      navigate({ view: 'playlists' });
+    }
   };
 
   const activityAlbums = activityTab === 'played' ? playedAlbums : recentAlbums;
@@ -70,6 +177,27 @@ export const HomeView: React.FC = () => {
             <span>{t('search.placeholder', 'Buscar álbumes, artistas, tracks o créditos...')}</span>
           </button>
         </div>
+
+        {resumeSessionItem && (
+          <section className="editorial-card rounded-2xl p-4 flex items-center gap-4">
+            <div className="w-14 h-14 rounded-lg overflow-hidden bg-panel shrink-0">
+              <Artwork src={resumeSessionItem.cover_path} alt={resumeSessionItem.title} rounded="rounded-lg" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] uppercase tracking-wider text-accent font-semibold">
+                {t('home.continueListening', 'Seguir escuchando · Última sesión')}
+              </div>
+              <div className="text-sm font-semibold truncate">{resumeSessionItem.title}</div>
+              <div className="text-xs text-secondary truncate">{resumeSessionItem.artist_name}</div>
+            </div>
+            <button
+              onClick={handleResumeLastSession}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold shrink-0 transition"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" /> {t('home.resumeBtn', 'Continuar')}
+            </button>
+          </section>
+        )}
 
         <section className="space-y-4">
           <div className="flex items-center justify-between">
@@ -118,6 +246,14 @@ export const HomeView: React.FC = () => {
     <div className="p-4 sm:p-6 md:p-10 space-y-8 sm:space-y-10 max-w-7xl mx-auto min-w-0 pb-16">
       {/* Editorial Greeting + Stats Strip */}
       <div className="space-y-5">
+        {loadError && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-lowq/10 border border-lowq/40 px-4 py-2.5 text-xs text-lowq">
+            <span>{loadError}</span>
+            <button onClick={load} className="px-3 py-1 rounded-full bg-lowq text-white font-semibold shrink-0">
+              {t('common.retry', 'Reintentar')}
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 space-y-1">
             <h1 className="font-editorial text-4xl sm:text-5xl font-semibold leading-none tracking-tight">
@@ -152,8 +288,49 @@ export const HomeView: React.FC = () => {
         )}
       </div>
 
-      {/* Colored Editorial Hero Band: Recent Activity */}
-      <section className="rounded-3xl bg-gradient-to-br from-accent via-accent to-[#4c4fd6] text-white p-5 sm:p-7 shadow-xl space-y-5">
+      {/* Roon-Style Continue Listening (Resume Last Session) */}
+      {resumeSessionItem && (
+        <section className="editorial-card rounded-2xl p-4 sm:p-5 flex flex-wrap sm:flex-nowrap items-center gap-4 border border-border/70">
+          <div
+            onClick={() => resumeSessionItem.album_id && navigate({ view: 'album', id: resumeSessionItem.album_id })}
+            className="w-16 h-16 sm:w-20 sm:h-20 rounded-lg overflow-hidden bg-panel shrink-0 cursor-pointer shadow-md"
+          >
+            <Artwork src={resumeSessionItem.cover_path} alt={resumeSessionItem.title} rounded="rounded-lg" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="text-[10px] uppercase tracking-[0.16em] text-accent font-semibold flex items-center gap-1.5">
+              <Clock className="w-3 h-3" /> {t('home.continueListening', 'Seguir escuchando · Última sesión')}
+            </div>
+            <div className="text-base sm:text-lg font-semibold truncate text-primary">{resumeSessionItem.title}</div>
+            <div className="text-xs text-secondary truncate">
+              {resumeSessionItem.artist_name}
+              {resumeSessionItem.album_title ? ` · ${resumeSessionItem.album_title}` : ''}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+            <button
+              onClick={handleResumeLastSession}
+              className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-accent hover:bg-accent-hover text-white text-xs font-semibold shadow-sm transition"
+            >
+              <Play className="w-3.5 h-3.5 fill-current" />
+              {resumeSessionItem.isActiveTrack && activeZone?.isPlaying
+                ? t('common.pause', 'Pausar')
+                : t('home.resumeBtn', 'Continuar')}
+            </button>
+            {resumeSessionItem.album_id && (
+              <button
+                onClick={() => navigate({ view: 'album', id: resumeSessionItem.album_id })}
+                className="px-4 py-2.5 rounded-full bg-panel hover:bg-elevated border border-border text-xs font-medium text-primary transition"
+              >
+                {t('home.openAlbum', 'Ver álbum')}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Roon-Style Recent Activity Band */}
+      <section className="rounded-2xl bg-panel border border-border/70 p-5 sm:p-7 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-5">
             <h2 className="font-editorial text-2xl sm:text-3xl font-semibold leading-none">
@@ -163,7 +340,7 @@ export const HomeView: React.FC = () => {
               <button
                 onClick={() => setActivityTab('played')}
                 className={`pb-0.5 border-b-2 transition ${
-                  activityTab === 'played' ? 'border-white text-white' : 'border-transparent text-white/60 hover:text-white'
+                  activityTab === 'played' ? 'border-accent text-primary' : 'border-transparent text-secondary hover:text-primary'
                 }`}
               >
                 {t('home.played', 'Escuchados')}
@@ -171,7 +348,7 @@ export const HomeView: React.FC = () => {
               <button
                 onClick={() => setActivityTab('added')}
                 className={`pb-0.5 border-b-2 transition ${
-                  activityTab === 'added' ? 'border-white text-white' : 'border-transparent text-white/60 hover:text-white'
+                  activityTab === 'added' ? 'border-accent text-primary' : 'border-transparent text-secondary hover:text-primary'
                 }`}
               >
                 {t('home.added', 'Agregados')}
@@ -180,14 +357,14 @@ export const HomeView: React.FC = () => {
           </div>
           <button
             onClick={() => navigate({ view: 'albums' })}
-            className="text-[11px] uppercase tracking-[0.14em] font-semibold px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 transition"
+            className="text-[11px] uppercase tracking-[0.14em] font-semibold px-3 py-1 rounded-full bg-card border border-border hover:border-accent text-secondary hover:text-primary transition"
           >
             {t('home.more', 'Ver más')}
           </button>
         </div>
 
         {activityAlbums.length === 0 ? (
-          <div className="py-10 text-center text-white/90 text-sm">
+          <div className="py-10 text-center text-secondary text-sm">
             {activityTab === 'played'
               ? playedError
                 ? t('home.playedLoadError', 'No se pudo cargar el historial de reproducción.')
@@ -197,13 +374,21 @@ export const HomeView: React.FC = () => {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
             {activityAlbums.slice(0, 6).map((a) => (
-              <button
+              <div
                 key={a.id}
                 onClick={() => navigate({ view: 'album', id: a.id })}
-                className="group text-left space-y-2 min-w-0"
+                className="group text-left space-y-2 min-w-0 cursor-pointer"
               >
-                <div className="aspect-square rounded-xl overflow-hidden bg-black/25 shadow-lg group-hover:scale-[1.03] transition relative">
-                  <Artwork src={a.cover_path} alt={a.title} rounded="rounded-xl" />
+                <div className="aspect-square rounded-lg overflow-hidden bg-card shadow-md group-hover:shadow-xl transition relative">
+                  <Artwork src={a.cover_path} alt={a.title} rounded="rounded-lg" />
+                  <button
+                    type="button"
+                    onClick={(e) => playAlbumQuick(e, a.id)}
+                    aria-label={`Reproducir ${a.title}`}
+                    className="absolute bottom-2 right-2 w-9 h-9 rounded-full bg-accent text-white shadow-lg flex items-center justify-center opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0 transition"
+                  >
+                    <Play className="w-4 h-4 fill-current ml-0.5" />
+                  </button>
                   {a.source && a.source !== 'local' && (
                     <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/65 text-[9px] font-bold uppercase tracking-wide text-white">
                       {a.source === 'ytmusic' ? 'YT' : a.source === 'music_assistant' ? 'MA' : a.source}
@@ -211,14 +396,59 @@ export const HomeView: React.FC = () => {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[13px] font-semibold truncate text-white">{a.title}</div>
-                  <div className="text-[11px] text-white/75 truncate">{a.album_artist}</div>
+                  <div className="text-[13px] font-semibold truncate text-primary group-hover:text-accent transition">{a.title}</div>
+                  <div className="text-[11px] text-secondary truncate">{a.album_artist}</div>
                 </div>
-              </button>
+              </div>
             ))}
           </div>
         )}
       </section>
+
+      {/* Smart Playlists Strip on Home */}
+      {smartPlaylists.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-accent" />
+              <h2 className="font-editorial text-2xl sm:text-3xl font-semibold">
+                {t('home.smartPlaylists', 'Listas inteligentes')}
+              </h2>
+            </div>
+            <button onClick={() => navigate({ view: 'playlists' })} className="text-xs text-secondary hover:text-primary font-medium">
+              {t('home.more', 'Ver más')}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            {smartPlaylists.slice(0, 8).map((sp) => (
+              <div
+                key={sp.id}
+                onClick={() => playSmartPlaylist(sp.id)}
+                className="editorial-card group rounded-xl p-3 flex items-center gap-3 cursor-pointer min-w-0"
+              >
+                <div className="w-12 h-12 rounded-lg overflow-hidden bg-panel shrink-0 relative">
+                  <Artwork src={sp.coverPath} alt={sp.name} rounded="rounded-lg" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold truncate group-hover:text-accent transition">{sp.name}</div>
+                  <div className="text-[11px] text-secondary">{sp.trackCount} tracks</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    playSmartPlaylist(sp.id);
+                  }}
+                  aria-label={`Reproducir ${sp.name}`}
+                  className="w-8 h-8 rounded-full bg-panel group-hover:bg-accent text-primary group-hover:text-white flex items-center justify-center shrink-0 transition"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Circular Recent Artists Strip */}
       {recentArtists.length > 0 && (

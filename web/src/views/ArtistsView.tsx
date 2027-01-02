@@ -22,18 +22,26 @@ export const ArtistsView: React.FC = () => {
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'local' | 'plex' | 'streaming'>('all');
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [search]);
 
-  useEffect(() => {
+  const loadArtists = () => {
+    setLoadError(null);
     const p = new URLSearchParams();
     p.set('limit', '2000');
     if (debouncedSearch) p.set('search', debouncedSearch);
     if (sourceFilter !== 'all') p.set('source', sourceFilter);
-    apiGet(`/api/artists?${p.toString()}`).then((d) => setArtists(d.items || [])).catch(() => {});
+    apiGet(`/api/artists?${p.toString()}`)
+      .then((d) => setArtists(d.items || []))
+      .catch((err: any) => setLoadError(err?.message || 'No se pudieron cargar los artistas.'));
+  };
+
+  useEffect(() => {
+    loadArtists();
   }, [debouncedSearch, sourceFilter, metadataVersion]);
 
   const grouped = React.useMemo(() => {
@@ -61,6 +69,12 @@ export const ArtistsView: React.FC = () => {
         <div>
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-none">{t('artists.title', 'Artistas')}</h1>
           <div className="text-xs text-secondary mt-1">{artists.length} {t('nav.artists', 'Artistas').toLowerCase()}</div>
+          {loadError && (
+            <div role="alert" className="mt-2 inline-flex items-center gap-2 rounded-lg bg-lowq/10 border border-lowq/40 px-3 py-1.5 text-xs text-lowq">
+              <span>{loadError}</span>
+              <button onClick={loadArtists} className="underline font-semibold">{t('common.retry', 'Reintentar')}</button>
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center bg-panel border border-border rounded-full p-0.5 text-[11px] font-medium">

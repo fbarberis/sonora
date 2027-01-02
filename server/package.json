@@ -1,6 +1,6 @@
 {
   "name": "@sonora/server",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "main": "dist/index.js",
@@ -12,13 +12,13 @@
   },
   "dependencies": {
     "@fastify/cors": "^10.0.1",
-    "@fastify/static": "^8.0.2",
+    "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.0.1",
     "bonjour-service": "^1.3.0",
     "castv2-client": "^1.2.0",
     "chokidar": "^4.0.1",
     "fastify": "^5.1.0",
-    "music-metadata": "^10.6.3",
+    "music-metadata": "^13.12.0",
     "upnp-mediarenderer-client": "^1.4.0"
   },
   "devDependencies": {

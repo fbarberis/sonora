@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { SignalPathReport } from '../types';
 import { Sparkles, X, Download } from 'lucide-react';
+import { useI18n } from '../i18n/useI18n';
 
 const DOT_COLORS: Record<string, string> = {
   lossless: '#9797F6',
@@ -14,6 +15,7 @@ export const SignalPathPopover: React.FC<{
   onClose: () => void;
   onOpenDsp: () => void;
 }> = ({ report, onClose, onOpenDsp }) => {
+  const { t } = useI18n();
   useEffect(() => {
     if (!report) return;
     const onKey = (e: KeyboardEvent) => {
@@ -151,7 +153,7 @@ export const SignalPathPopover: React.FC<{
             }}
             className="w-full py-2 min-h-[40px] flex items-center justify-center gap-1.5 text-xs font-semibold rounded-xl bg-accent/15 hover:bg-accent/25 border border-accent/40 text-accent transition"
           >
-            <Download className="w-3.5 h-3.5" /> Descargar Tarjeta Hi-Fi (.png)
+            <Download className="w-3.5 h-3.5" /> {t('signalPath.downloadCard', 'Descargar Tarjeta Hi-Fi (.png)')}
           </button>
           <button
             onClick={() => {

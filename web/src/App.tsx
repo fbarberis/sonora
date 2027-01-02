@@ -13,6 +13,7 @@ import {
   Globe,
   Download,
   Award,
+  ScrollText,
   BookOpen,
   Lightbulb,
   FolderOpen,
@@ -43,6 +44,7 @@ import { StreamingView } from './views/StreamingView';
 import { QueueView } from './views/QueueView';
 import { DownloadsView } from './views/DownloadsView';
 import { ExploreMetadataView, LabelDetailView } from './views/ExploreMetadataView';
+import { ClassicalView } from './views/ClassicalView';
 import { GuideView } from './views/GuideView';
 import { RoadmapView } from './views/RoadmapView';
 import { FoldersView } from './views/FoldersView';
@@ -67,6 +69,7 @@ const NAV_GROUPS = [
       { view: 'albums' as const, key: 'nav.albums', label: 'Álbumes', icon: Disc3 },
       { view: 'folders' as const, key: 'nav.folders', label: 'Carpetas', icon: FolderOpen },
       { view: 'artists' as const, key: 'nav.artists', label: 'Artistas', icon: Users },
+      { view: 'classical' as const, key: 'nav.classical', label: 'Clásica / Obras', icon: ScrollText },
       { view: 'explore' as const, key: 'nav.creditsLabels', label: 'Créditos y Sellos', icon: Award },
       { view: 'tracks' as const, key: 'nav.tracks', label: 'Tracks', icon: Music2 },
       { view: 'genres' as const, key: 'nav.genres', label: 'Géneros', icon: Tag },
@@ -255,6 +258,7 @@ export const App: React.FC = () => {
       case 'album': return <AlbumDetailView id={route.id} />;
       case 'artists': return <ArtistsView />;
       case 'artist': return <ArtistDetailView id={route.id} />;
+      case 'classical': return <ClassicalView initialComposer={route.composer} />;
       case 'credit': return <CreditPersonView name={route.name} />;
       case 'explore': return <ExploreMetadataView />;
       case 'label': return <LabelDetailView name={route.name} />;

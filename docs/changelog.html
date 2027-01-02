@@ -42,6 +42,21 @@
 
       <section class="section">
         <div class="wrap" style="display: grid; gap: 24px;">
+          <article class="guarantee" id="v2.2.0">
+            <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
+              <h2 style="margin: 0; font-size: 2rem;">v2.2.0: Android Direct USB Audio (UAC1/UAC2), Box Sets &amp; Versions (DR14), Classical Works, and Security Hardening</h2>
+              <a class="btn btn-ghost" href="https://github.com/fbarberis/sonora/releases/tag/v2.2.0" target="_blank" rel="noreferrer">View release v2.2.0</a>
+            </div>
+            <p class="section-lead" style="margin: 0 0 14px;">January 2, 2027</p>
+            <ol class="steps-list">
+              <li><strong>Android Direct USB Audio (Layer 3 UAC1/UAC2 via C++/JNI + 16 KB aligned):</strong> custom userspace isochronous driver (<code>libsonora_usb_audio.so</code>) bypassing AudioFlinger on Android 8–15+, automatic fallback with Android 14+ <code>MIXER_BEHAVIOR_BIT_PERFECT</code>, true gapless, USB DAC hot-plug, 16 KB ELF alignment (<code>0x4000</code>), and live Signal Path telemetry.</li>
+              <li><strong>Collapsible Box Sets &amp; Versions tab (DR14 comparison):</strong> multi-disc albums group into collapsible discs with per-disc Play/Enqueue and quick disc jump bar; the new <strong>Versions</strong> tab compares alternate editions (Remaster, Deluxe, Vinyl, SACD/DSD) with <strong>Best DR14</strong> and <strong>Highest Res</strong> badges.</li>
+              <li><strong>First-class Classical Music browser:</strong> new <strong>Classical / Works</strong> view (<em>Composer → Work → Performances &amp; Movements</em>) with catalog badges (<code>Op.</code>, <code>BWV</code>, <code>K.</code>, <code>RV</code>), conductors/ensembles, DR14 comparison, and automatic <code>work_title</code> extraction in the scanner.</li>
+              <li><strong>Roon-style Home &amp; incremental enrichment:</strong> matte-slate Home with <strong>Continue listening · Last session</strong> and 1-click Smart Playlists, plus <code>albums.deep_enriched_at</code> tracking so <em>Enrich batch</em> and <em>Deep Enrich</em> skip already enriched albums with live progress bars.</li>
+              <li><strong>16/16 Security fixes, Accessibility, Deps &amp; 100% ES/EN i18n:</strong> anti-SSRF origin checks, <code>realpathSync.native</code> path confinement, atomic SQLite settings transactions, 60 req/min rate limiting, WebSocket heartbeat, JNI bounds checking, <code>@fastify/static@11</code>, <code>music-metadata@13</code>, and automated ES/EN parity test (<code>35/35</code> tests passing).</li>
+            </ol>
+          </article>
+
           <article class="guarantee" id="v2.1.0">
             <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px;">
               <h2 style="margin: 0; font-size: 2rem;">v2.1.0: Audiophile engine, FIR convolution, R1 to R4 audits, and clean Now Playing</h2>

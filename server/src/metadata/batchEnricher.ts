@@ -77,27 +77,14 @@ export async function startBatchEnrichment(opts: BatchEnrichOptions = {}): Promi
   const deepCredits = Boolean(opts.deepCredits);
 
   const db = getDb();
-  const lang = (getSetting('ui_language', 'es') || 'es').trim().toLowerCase();
-  const artistMissingBioSql =
-    lang === 'en'
-      ? 'ar.bio_en IS NULL'
-      : lang === 'es'
-      ? 'ar.bio_es IS NULL'
-      : `COALESCE(ar.bio_i18n_json, '{}') NOT LIKE '%"${lang.replace(/[^a-z-]/g, '')}"%'`;
-  const albumMissingReviewSql =
-    lang === 'en'
-      ? 'review_en IS NULL'
-      : lang === 'es'
-      ? 'review_es IS NULL'
-      : `COALESCE(review_i18n_json, '{}') NOT LIKE '%"${lang.replace(/[^a-z-]/g, '')}"%'`;
 
-  // Prioritize top artists missing enrichment, photo, or bio in the selected language
+  // Only process genuinely new / unenriched artists (skip everything already enriched)
   const artists = db
     .prepare(
       `SELECT ar.id, ar.name, COUNT(a.id) as album_count
        FROM artists ar
        JOIN albums a ON a.artist_id = ar.id
-       WHERE (ar.enriched_at IS NULL OR ${artistMissingBioSql} OR ar.image_path IS NULL)
+       WHERE ar.enriched_at IS NULL
          AND ar.name != 'Unknown Artist'
        GROUP BY ar.id
        ORDER BY album_count DESC, ar.name ASC
@@ -105,13 +92,13 @@ export async function startBatchEnrichment(opts: BatchEnrichOptions = {}): Promi
     )
     .all(artistsLimit) as Array<{ id: number; name: string }>;
 
-  // Prioritize albums missing deep MusicBrainz credits when deepCredits=true, else missing enrichment/review in active language
+  // Only process new albums: deep_enriched_at IS NULL for deepCredits, enriched_at IS NULL for batch
   const albums = deepCredits
     ? (db
         .prepare(
           `SELECT a.id, a.title, a.album_artist
            FROM albums a
-           WHERE (SELECT COUNT(*) FROM credits c WHERE c.album_id = a.id AND c.source = 'musicbrainz') <= 2
+           WHERE a.deep_enriched_at IS NULL
            ORDER BY a.play_count DESC, a.is_hires DESC, a.track_count DESC
            LIMIT ?`
         )
@@ -120,7 +107,7 @@ export async function startBatchEnrichment(opts: BatchEnrichOptions = {}): Promi
         .prepare(
           `SELECT id, title, album_artist
            FROM albums
-           WHERE enriched_at IS NULL OR ${albumMissingReviewSql}
+           WHERE enriched_at IS NULL
            ORDER BY play_count DESC, is_hires DESC, track_count DESC
            LIMIT ?`
         )
@@ -139,6 +126,20 @@ export async function startBatchEnrichment(opts: BatchEnrichOptions = {}): Promi
 
   const total = artists.length + albums.length + tracks.length;
   cancelRequested = false;
+  if (total === 0) {
+    state = {
+      running: false,
+      stage: 'done',
+      processed: 0,
+      total: 0,
+      currentItem: '',
+      stats: { artistsEnriched: 0, albumsEnriched: 0, lyricsFetched: 0, reviewsGenerated: 0 },
+      startedAt: new Date().toISOString(),
+      finishedAt: new Date().toISOString(),
+    };
+    emit();
+    return getBatchEnrichStatus();
+  }
   state = {
     running: true,
     stage: 'artists',
@@ -177,6 +178,9 @@ export async function startBatchEnrichment(opts: BatchEnrichOptions = {}): Promi
         emit();
         try {
           const updated = await enrichAlbum(al.id, deepCredits);
+          if (deepCredits) {
+            db.prepare("UPDATE albums SET deep_enriched_at = datetime('now') WHERE id = ?").run(al.id);
+          }
           state.stats.albumsEnriched++;
           if (includeAiReviews && updated && !updated.review_es) {
             state.stage = 'reviews';

@@ -10,6 +10,7 @@ data/
 *.db-wal
 mobile-android/.gradle/
 mobile-android/app/build/
+mobile-android/app/.cxx/
 mobile-android/local.properties
 *.apk
 .env
@@ -22,3 +23,4 @@ dist-videos/
 launch_sonora.vbs
 __pycache__/
 *.pyc
+auditoria-*.md

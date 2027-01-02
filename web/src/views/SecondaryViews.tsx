@@ -26,6 +26,7 @@ export const TracksView: React.FC = () => {
   const [sort, setSort] = useState<string>('plays');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const PAGE_SIZE = 500;
 
   const buildTrackParams = (offset: number) => {
@@ -45,13 +46,16 @@ export const TracksView: React.FC = () => {
   };
 
   useEffect(() => {
+    setLoadError(null);
     apiGet(`/api/tracks?${buildTrackParams(0).toString()}`)
       .then((d) => {
         setTracks(d.items || []);
         setTotal(d.total || 0);
         if (Array.isArray(d.formats)) setFormats(d.formats);
       })
-      .catch(() => {});
+      .catch((err: any) => {
+        setLoadError(err?.message || 'No se pudieron cargar los tracks.');
+      });
   }, [search, format, hires, dsd, lossless, favorite, hasLyrics, minSampleRate, sort]);
 
   const loadMoreTracks = (batchSize = PAGE_SIZE) => {
@@ -100,6 +104,11 @@ export const TracksView: React.FC = () => {
         <div className="min-w-0">
           <h1 className="font-editorial text-3xl sm:text-4xl font-semibold leading-none">{t('tracks.title', 'Tracks')}</h1>
           <div className="text-xs text-secondary mt-1">{total} {t('common.tracks', 'tracks')}</div>
+          {loadError && (
+            <div role="alert" className="mt-2 inline-flex items-center gap-2 rounded-lg bg-lowq/10 border border-lowq/40 px-3 py-1.5 text-xs text-lowq">
+              {loadError}
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <input
@@ -923,15 +932,39 @@ export const HistoryView: React.FC = () => {
   const { t } = useI18n();
   const [items, setItems] = useState<any[]>([]);
   const [stats, setStats] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const loadHistory = () => {
+    setLoading(true);
+    setLoadError(null);
+    apiGet('/api/history')
+      .then(setItems)
+      .catch((err: any) => setLoadError(err?.message || 'No se pudo cargar el historial.'))
+      .finally(() => setLoading(false));
+    apiGet('/api/stats/listening').then(setStats).catch(() => {});
+  };
 
   useEffect(() => {
-    apiGet('/api/history').then(setItems).catch(() => {});
-    apiGet('/api/stats/listening').then(setStats).catch(() => {});
+    loadHistory();
   }, []);
 
   return (
     <div className="p-8 space-y-6 max-w-5xl mx-auto">
       <h1 className="font-editorial text-4xl font-semibold">{t('history.title', 'Historial')}</h1>
+      {loadError && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-lowq/10 border border-lowq/40 px-4 py-2.5 text-xs text-lowq">
+          <span>{loadError}</span>
+          <button onClick={loadHistory} className="px-3 py-1 rounded-full bg-lowq text-white font-semibold shrink-0">
+            {t('common.retry', 'Reintentar')}
+          </button>
+        </div>
+      )}
+      {loading && items.length === 0 && !loadError && (
+        <div role="status" aria-live="polite" aria-busy="true" className="text-xs text-secondary">
+          Cargando historial...
+        </div>
+      )}
       {stats && (
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-card border border-border/50 rounded-2xl p-4">

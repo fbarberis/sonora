@@ -87,6 +87,12 @@ public class SonoraJsBridge {
     }
 
     @JavascriptInterface
+    public void setNextUrl(String url) {
+        SonoraAudioService svc = SonoraAudioService.getInstance();
+        if (svc != null) svc.getEngine().setNextUrl(url);
+    }
+
+    @JavascriptInterface
     public void setVolume(double vol0to100) {
         SonoraAudioService svc = SonoraAudioService.getInstance();
         if (svc != null) svc.getEngine().setVolume((float) (vol0to100 / 100.0));
@@ -97,6 +103,17 @@ public class SonoraJsBridge {
         SonoraAudioService svc = ensureService();
         if (svc != null) {
             svc.getUsbDacManager().setBitPerfectEnabled(enabled);
+            svc.getEngine().requestReconfigure();
+            svc.notifyDacChanged();
+        }
+    }
+
+    @JavascriptInterface
+    public void setDirectUsbPreferred(boolean enabled) {
+        SonoraAudioService svc = ensureService();
+        if (svc != null) {
+            svc.getUsbDacManager().setDirectUsbPreferred(enabled);
+            svc.getEngine().requestReconfigure();
             svc.notifyDacChanged();
         }
     }

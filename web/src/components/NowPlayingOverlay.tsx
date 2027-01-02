@@ -302,6 +302,9 @@ export const NowPlayingOverlay: React.FC<{
       className="fixed inset-0 z-50 flex flex-col overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:pb-20 text-white"
       style={{ backgroundColor: '#141416', backgroundImage: palette.darkGradient }}
     >
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {zone.isPlaying && !zone.isPaused ? 'Reproduciendo' : 'Pausado'}: {track.title} — {track.artist_name}
+      </div>
       {track.cover_path && (
         <div
           className="absolute inset-0 bg-cover bg-center blur-3xl pointer-events-none transition-transform duration-150"

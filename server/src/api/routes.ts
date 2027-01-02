@@ -9,6 +9,8 @@ import { runLibraryScan, getScanProgress } from '../library/scanner.js';
 import { getAnalysisProgress, enqueueMissingAnalysis, enqueueTrackAnalysis } from '../library/analyzer.js';
 import { fuzzyMatchScore } from '../library/fuzzySearch.js';
 import { formatPlaylistCsv, formatPlaylistM3u8 } from '../library/exportFormat.js';
+import { getAlbumVersions } from '../library/albumVersions.js';
+import { getComposerWorks, listClassicalComposers } from '../library/classicalCatalog.js';
 import { validateListenBrainzToken } from '../integrations/scrobbler.js';
 import { BUILTIN_AUTOEQ_PRESETS, parseAutoEqTxt } from '../audio/autoeqPresets.js';
 import { buildLavfiFilterChain, buildResampleFilter, computeFrequencyResponse } from '../audio/dspEngine.js';
@@ -172,6 +174,15 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     const withArtistImg = (db.prepare('SELECT COUNT(*) as c FROM artists WHERE image_path IS NOT NULL').get() as any).c;
     const withLyrics = (db.prepare('SELECT COUNT(*) as c FROM tracks WHERE lyrics_lrc IS NOT NULL OR lyrics_plain IS NOT NULL').get() as any).c;
     const creditsCount = (db.prepare('SELECT COUNT(*) as c FROM credits').get() as any).c;
+    const pendingEnrichAlbums = (db.prepare('SELECT COUNT(*) as c FROM albums WHERE enriched_at IS NULL').get() as any).c;
+    const pendingEnrichArtists = (
+      db
+        .prepare(
+          "SELECT COUNT(DISTINCT ar.id) as c FROM artists ar JOIN albums al ON al.artist_id = ar.id WHERE ar.enriched_at IS NULL AND ar.name != 'Unknown Artist'"
+        )
+        .get() as any
+    ).c;
+    const pendingDeepAlbums = (db.prepare('SELECT COUNT(*) as c FROM albums WHERE deep_enriched_at IS NULL').get() as any).c;
     return {
       albums,
       artists,
@@ -189,6 +200,9 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
         artistsWithImage: withArtistImg,
         tracksWithLyrics: withLyrics,
         creditsCount,
+        pendingEnrichAlbums,
+        pendingEnrichArtists,
+        pendingDeepAlbums,
       },
       scan: getScanProgress(),
       analysis: getAnalysisProgress(),
@@ -415,6 +429,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     }
 
     const similar = getAlbumRecommendations(albumId, 6);
+    const versions = getAlbumVersions(db, albumId);
 
     // Non-blocking auto-enrich if not enriched yet
     if (!album.enriched_at && getSetting('auto_enrich', 'true') === 'true') {
@@ -423,7 +438,37 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
       });
     }
 
-    return { album, tracks, creditsByCategory, trackCredits, similar };
+    return { album, tracks, creditsByCategory, trackCredits, similar, versions };
+  });
+
+  app.get('/api/albums/:id/versions', async (req, reply) => {
+    const albumId = Number((req.params as any).id);
+    if (!Number.isInteger(albumId) || albumId <= 0) {
+      return reply.code(400).send({ error: 'Invalid album id' });
+    }
+    const db = getDb();
+    const exists = db.prepare('SELECT id FROM albums WHERE id = ?').get(albumId);
+    if (!exists) return reply.code(404).send({ error: 'Album not found' });
+    return { versions: getAlbumVersions(db, albumId) };
+  });
+
+  app.get('/api/classical/composers', async (req) => {
+    const db = getDb();
+    const q = String((req.query as any)?.q || '').trim();
+    return { composers: listClassicalComposers(db, q) };
+  });
+
+  app.get('/api/classical/composers/:name/works', async (req, reply) => {
+    const db = getDb();
+    const rawName = String((req.params as any)?.name || '').trim();
+    let composerName = rawName;
+    try {
+      composerName = decodeURIComponent(rawName);
+    } catch {
+      // keep raw
+    }
+    if (!composerName) return reply.code(400).send({ error: 'Composer name required' });
+    return getComposerWorks(db, composerName);
   });
 
   app.post('/api/albums/:id/credits', async (req, reply) => {
@@ -1913,21 +1958,27 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     if (isPlex || isYtMusic) {
       const fwdHeaders: Record<string, string> = {};
       if (req.headers.range) fwdHeaders.Range = String(req.headers.range);
-      const upstream = await fetch(inputSource, { headers: fwdHeaders });
-      if (!upstream.ok && upstream.status !== 206) {
-        return reply.code(upstream.status).send({ error: `Upstream audio HTTP ${upstream.status}` });
+      try {
+        const upstream = await fetch(inputSource, { headers: fwdHeaders });
+        if (!upstream.ok && upstream.status !== 206) {
+          return reply.code(upstream.status).send({ error: `Upstream audio HTTP ${upstream.status}` });
+        }
+        reply.code(upstream.status);
+        const ct = upstream.headers.get('content-type');
+        const cl = upstream.headers.get('content-length');
+        const cr = upstream.headers.get('content-range');
+        const ar = upstream.headers.get('accept-ranges');
+        if (ct) reply.header('Content-Type', ct);
+        if (cl) reply.header('Content-Length', cl);
+        if (cr) reply.header('Content-Range', cr);
+        if (ar) reply.header('Accept-Ranges', ar);
+        if (!upstream.body) return reply.send();
+        return reply.send(upstream.body);
+      } catch (err: any) {
+        const safeUrl = sanitizeUpstreamUrl(inputSource);
+        req.log.warn({ upstream: safeUrl, err: err?.message }, 'Upstream audio stream fetch failed');
+        return reply.code(502).send({ error: 'Upstream stream error' });
       }
-      reply.code(upstream.status);
-      const ct = upstream.headers.get('content-type');
-      const cl = upstream.headers.get('content-length');
-      const cr = upstream.headers.get('content-range');
-      const ar = upstream.headers.get('accept-ranges');
-      if (ct) reply.header('Content-Type', ct);
-      if (cl) reply.header('Content-Length', cl);
-      if (cr) reply.header('Content-Range', cr);
-      if (ar) reply.header('Accept-Ranges', ar);
-      if (!upstream.body) return reply.send();
-      return reply.send(upstream.body);
     }
 
     // Direct Range streaming for bit-exact original file
@@ -2076,7 +2127,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
         obj[r.key] = r.value;
       }
     }
-    return { settings: obj, networkUrls: getNetworkUrls(port), artworkDir: ARTWORK_DIR };
+    return { settings: obj, networkUrls: getNetworkUrls(port) };
   });
 
   // AI Providers & Connection Tester
@@ -2119,9 +2170,21 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     const q = req.query as Record<string, string>;
     const videoUrl = String(q.url || '').trim();
     if (!videoUrl) return reply.code(400).send({ error: 'url required' });
+    let parsedYt: URL;
+    try {
+      parsedYt = new URL(videoUrl);
+    } catch {
+      return reply.code(400).send({ error: 'URL de YouTube inválida' });
+    }
+    if (
+      (parsedYt.protocol !== 'http:' && parsedYt.protocol !== 'https:') ||
+      !/^(www\.|m\.|music\.)?(youtube\.com|youtu\.be)$/i.test(parsedYt.hostname)
+    ) {
+      return reply.code(400).send({ error: 'URL de YouTube inválida' });
+    }
     const proc = spawn(
       YTDLP_BINARY,
-      ['-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--no-warnings', '-o', '-', videoUrl],
+      ['-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--no-warnings', '-o', '-', '--', parsedYt.toString()],
       { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }
     );
     req.raw.on('close', () => {
@@ -2317,17 +2380,24 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   app.get('/api/plex/art', async (req, reply) => {
     const q = req.query as Record<string, string>;
     const artPath = String(q.path || '').trim();
-    if (!artPath) return reply.code(400).send({ error: 'path required' });
+    if (!artPath || !artPath.startsWith('/') || artPath.startsWith('//') || artPath.includes('..') || artPath.includes('\0')) {
+      return reply.code(400).send({ error: 'Ruta de arte Plex inválida' });
+    }
     try {
+      const plexBase = new URL(getPlexConfig().url);
       const url = getPlexArtUrl(artPath);
-      const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      const resolvedUrl = new URL(url);
+      if (resolvedUrl.origin !== plexBase.origin) {
+        return reply.code(403).send({ error: 'URL de Plex no autorizada' });
+      }
+      const res = await fetch(resolvedUrl.toString(), { signal: AbortSignal.timeout(10000) });
       if (!res.ok) return reply.code(res.status).send({ error: 'Plex art fetch failed' });
       const buf = Buffer.from(await res.arrayBuffer());
       reply.header('Content-Type', res.headers.get('content-type') || 'image/jpeg');
       reply.header('Cache-Control', 'public, max-age=86400');
       return reply.send(buf);
-    } catch (err: any) {
-      return reply.code(502).send({ error: err?.message || 'Plex art proxy failed' });
+    } catch {
+      return reply.code(502).send({ error: 'Plex art proxy failed' });
     }
   });
 
@@ -2448,26 +2518,45 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     return result;
   });
 
+  const PROTECTED_PARTY_KEYS = new Set(['party_mode_enabled', 'party_mode_pin_hash', 'party_mode_max_volume']);
+
+  function sanitizeUpstreamUrl(rawUrl: string): string {
+    try {
+      const u = new URL(rawUrl);
+      for (const k of ['X-Plex-Token', 'token', 'key', 'api_key', 'auth', 'sig', 'signature']) {
+        if (u.searchParams.has(k)) u.searchParams.set(k, '[REDACTED]');
+      }
+      return u.toString();
+    } catch {
+      return rawUrl.replace(/(X-Plex-Token|token|api_key|key|auth|sig)=[^&\s]+/gi, '$1=[REDACTED]');
+    }
+  }
+
   app.post('/api/settings', async (req) => {
     const body = (req.body as Record<string, any>) || {};
     const clearSecrets = Array.isArray(body.clearSecrets)
       ? new Set<string>(body.clearSecrets.map((s: any) => String(s)))
       : new Set<string>();
-    for (const keyToClear of clearSecrets) {
-      if (SECRET_SETTING_KEYS.has(keyToClear)) {
-        setSetting(keyToClear, '');
+    const db = getDb();
+    const updateTx = db.transaction(() => {
+      const upsert = db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)');
+      for (const keyToClear of clearSecrets) {
+        if (SECRET_SETTING_KEYS.has(keyToClear)) {
+          upsert.run(keyToClear, '');
+        }
       }
-    }
-    for (const [k, v] of Object.entries(body)) {
-      if (k === 'clearSecrets') continue;
-      if (k === 'party_mode_pin_hash') continue; // only modifiable via /api/party-mode
-      const strVal = String(v ?? '');
-      // R3-01: Never wipe stored secrets when an empty string is sent without explicit clearSecrets
-      if (SECRET_SETTING_KEYS.has(k) && strVal.trim() === '' && !clearSecrets.has(k)) {
-        continue;
+      for (const [k, v] of Object.entries(body)) {
+        if (k === 'clearSecrets') continue;
+        if (PROTECTED_PARTY_KEYS.has(k)) continue; // only modifiable via /api/party-mode
+        const strVal = String(v ?? '');
+        // R3-01: Never wipe stored secrets when an empty string is sent without explicit clearSecrets
+        if (SECRET_SETTING_KEYS.has(k) && strVal.trim() === '' && !clearSecrets.has(k)) {
+          continue;
+        }
+        upsert.run(k, strVal);
       }
-      setSetting(k, strVal);
-    }
+    });
+    updateTx();
     return { ok: true };
   });
 
@@ -2480,16 +2569,21 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   const GITHUB_REPO = 'https://github.com/fbarberis/sonora';
   const OFFICIAL_ROADMAP = {
     workingOn: [
-      { id: 'rm-11', title: 'Capa 3 Android USB Audio (UAC1/UAC2 directo)', detail: 'Bypass total de hardware para DACs y versiones de Android anteriores a 14.' },
-      { id: 'rm-27', title: 'Box Sets y pestaña Versiones (ediciones alternativas)', detail: 'Agrupación de remasters, vinilos y DSD con comparativa de formato + DR14 y vista colapsable por disco.' },
+      { id: 'rm-29', title: 'Qobuz y TIDAL nativos + multi-cuenta por perfil', detail: 'Streaming Hi-Res unificado en la biblioteca con cuentas independientes por perfil familiar.' },
+      { id: 'rm-33', title: 'Asistente guiado de Room Correction (REW → FIR)', detail: 'Flujo paso a paso para importar mediciones de REW y generar/aplicar filtros FIR por zona.' },
     ],
     planned: [
-      { id: 'rm-28', title: 'Navegación de Música Clásica (Compositor → Obra)', detail: 'Vista dedicada por compositor, obra, movimientos e interpretaciones.' },
-      { id: 'rm-29', title: 'Qobuz y TIDAL nativos + multi-cuenta por perfil', detail: 'Streaming Hi-Res unificado en la biblioteca con cuentas independientes por perfil familiar.' },
-      { id: 'rm-30', title: 'Sonora Mobile Offline-First (ARC Killer) + MicroSD', detail: 'Descargas Opus, búsqueda 100% offline, MicroSD en Android y switch automático LAN ↔ Tailscale.' },
-      { id: 'rm-31', title: 'Sonora Radio Multi-Seed + AI DJ local (Ollama)', detail: 'Recomendaciones basadas en toda la cola y Smart Playlists en lenguaje natural.' },
+      { id: 'rm-34', title: 'Endpoints AirPlay y Squeezelite/LMS + programa comunitario Sonora Verified', detail: 'Soporte nativo AirPlay/LMS, mejoras en sonora-bridge y catálogo abierto de DACs y streamers verificados.' },
+      { id: 'rm-30', title: 'Sonora Mobile Offline-First (ARC Killer) + MicroSD + mejoras iOS', detail: 'Descargas Opus, búsqueda 100% offline, MicroSD en Android, switch automático LAN ↔ Tailscale y mejoras iOS.' },
+      { id: 'rm-31', title: 'Sonora Radio Multi-Seed + AI DJ local (Ollama / FreeLLMAPI)', detail: 'Recomendaciones basadas en toda la cola y Smart Playlists en lenguaje natural sin suscripción.' },
+      { id: 'rm-35', title: 'Suite E2E (Playwright) y GitHub Actions CI', detail: 'Pruebas automatizadas end-to-end en las vistas críticas y verificación continua en cada PR/release.' },
     ],
     shipped: [
+      { id: 'rm-11', title: 'Capa 3 Android Direct USB Audio (UAC1/UAC2 vía C++/JNI + 16 KB)', detail: 'Bypass total de AudioFlinger sobre Linux usbdevfs para DACs USB en Android 8–15+, alineado a 16 KB ELF.' },
+      { id: 'rm-27', title: 'Box Sets colapsables y pestaña Versiones (comparativa DR14)', detail: 'Agrupación de remasters, vinilos, CD, Hi-Res y DSD con comparativa de formato + DR14 y vista colapsable por disco.' },
+      { id: 'rm-28', title: 'Navegación de Música Clásica (Compositor → Obra → Movimientos)', detail: 'Vista dedicada por compositor, obra, catálogos (Op., BWV, K.), interpretaciones y movimientos ordenados.' },
+      { id: 'rm-36', title: 'Android 14+ Bit-Perfect USB DAC (Nivel 1), Gapless y Hot-Plug', detail: 'Negociación lossless de profundidad de bits en sonora-mobile.apk, reproducción gapless real, hot-plug USB DAC y telemetría en Signal Path.' },
+      { id: 'rm-37', title: 'Home estilo Roon, Enrich incremental, Seguridad (16/16) e i18n ES/EN 100%', detail: 'Home matte-slate con Continue listening y Smart playlists, Enrich/Deep Enrich solo sobre archivos nuevos, 16/16 hallazgos corregidos y paridad ES/EN completa.' },
       { id: 'rm-24', title: 'Convolución FIR (REW .wav) + Perfiles DSP + OPRA/AutoEQ', detail: 'Filtros de corrección de sala (afir), catálogo expandido OPRA/AutoEQ con buscador y perfiles DSP guardados.' },
       { id: 'rm-25', title: 'Modo Fiesta ("Do No Harm") + Límite de volumen por zona', detail: 'Bloqueo de ediciones destructivas con PIN opcional, tope global de volumen y límite por zona.' },
       { id: 'rm-13', title: 'Modo TV (D-Pad) + Tarjeta compartible de Signal Path (.png)', detail: 'Control remoto por teclado/D-Pad en /display y descarga de tarjeta editorial Hi-Fi en PNG.' },
@@ -2511,6 +2605,14 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     return { roadmap: OFFICIAL_ROADMAP, feedback, githubRepo: GITHUB_REPO };
   });
 
+  const escapeHtml = (s: string) =>
+    s
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
   app.post('/api/feedback', async (req, reply) => {
     const body = (req.body as {
       kind?: string;
@@ -2518,21 +2620,23 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
       description?: string;
       clientInfo?: string;
     }) || {};
-    const title = String(body.title || '').trim();
-    if (!title) return reply.code(400).send({ error: 'title required' });
+    const rawTitle = String(body.title || '').trim();
+    if (!rawTitle) return reply.code(400).send({ error: 'title required' });
     const kind = body.kind === 'bug' || body.kind === 'idea' ? body.kind : 'feature';
-    const description = String(body.description || '').trim();
-    const clientInfo = String(body.clientInfo || '').trim().slice(0, 120);
+    const rawDescription = String(body.description || '').trim();
+    const title = escapeHtml(rawTitle.slice(0, 140));
+    const description = escapeHtml(rawDescription.slice(0, 2000));
+    const clientInfo = escapeHtml(String(body.clientInfo || '').trim().slice(0, 120));
 
     const db = getDb();
     const info = db
       .prepare('INSERT INTO feedback_items (kind, title, description, client_info) VALUES (?, ?, ?, ?)')
-      .run(kind, title.slice(0, 140), description.slice(0, 2000), clientInfo || null);
+      .run(kind, title, description, clientInfo || null);
     const item = db.prepare('SELECT * FROM feedback_items WHERE id = ?').get(Number(info.lastInsertRowid));
 
     const label = kind === 'bug' ? 'bug' : kind === 'idea' ? 'enhancement' : 'feature-request';
-    const issueBody = `${description || '(sin descripción adicional)'}\n\n---\nCliente: ${clientInfo || 'Sonora'}\nEnviado desde Sonora App`;
-    const githubIssueUrl = `${GITHUB_REPO}/issues/new?labels=${encodeURIComponent(label)}&title=${encodeURIComponent(title)}&body=${encodeURIComponent(issueBody)}`;
+    const issueBody = `${rawDescription || '(sin descripción adicional)'}\n\n---\nCliente: ${clientInfo || 'Sonora'}\nEnviado desde Sonora App`;
+    const githubIssueUrl = `${GITHUB_REPO}/issues/new?labels=${encodeURIComponent(label)}&title=${encodeURIComponent(rawTitle)}&body=${encodeURIComponent(issueBody)}`;
 
     return { item, githubIssueUrl };
   });
@@ -2622,12 +2726,17 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     }
   });
 
+  const SAFE_ZONE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+
   app.post('/api/ma/play', async (req, reply) => {
     const { playerId, uri, option } = (req.body as { playerId?: string; uri?: string; option?: string }) || {};
     if (!playerId || !uri) return reply.code(400).send({ error: 'playerId and uri required' });
     try {
       if (playerId.startsWith('local:')) {
         const localZoneId = playerId.slice(6);
+        if (!SAFE_ZONE_ID_RE.test(localZoneId)) {
+          return reply.code(400).send({ error: 'ID de zona inválido' });
+        }
         const zone = zoneManager.getZone(localZoneId);
         if (!zone) return reply.code(404).send({ error: 'Local zone not found' });
         await zoneManager.control(zone.id, 'stop');
@@ -2650,6 +2759,9 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     try {
       if (playerId.startsWith('local:')) {
         const localZoneId = playerId.slice(6);
+        if (!SAFE_ZONE_ID_RE.test(localZoneId)) {
+          return reply.code(400).send({ error: 'ID de zona inválido' });
+        }
         if (cmd === 'volume_set' && typeof volume === 'number') {
           await zoneManager.control(localZoneId, 'volume', { volume });
           sendspinBridge.setVolume(volume);
@@ -2665,8 +2777,40 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   });
 
   app.get('/api/ma/image', async (req, reply) => {
-    const rawUrl = String((req.query as any)?.url || '');
-    if (!rawUrl) return reply.code(400).send({ error: 'url required' });
+    const rawUrl = String((req.query as any)?.url || '').trim();
+    if (!rawUrl || rawUrl.includes('\0')) return reply.code(400).send({ error: 'url required' });
+    const maSettingUrl = getSetting('ma_url', '').trim();
+    let maBase: URL;
+    try {
+      maBase = new URL(maSettingUrl);
+      if (maBase.protocol !== 'http:' && maBase.protocol !== 'https:') {
+        return reply.code(403).send({ error: 'Music Assistant no configurado' });
+      }
+    } catch {
+      return reply.code(403).send({ error: 'Music Assistant no configurado' });
+    }
+
+    if (rawUrl.startsWith('/')) {
+      if (rawUrl.startsWith('//') || rawUrl.includes('..')) {
+        return reply.code(403).send({ error: 'URL no autorizada' });
+      }
+    } else {
+      let reqUrl: URL;
+      try {
+        reqUrl = new URL(rawUrl);
+      } catch {
+        return reply.code(400).send({ error: 'URL inválida' });
+      }
+      if (
+        (reqUrl.protocol !== 'http:' && reqUrl.protocol !== 'https:') ||
+        reqUrl.hostname.toLowerCase() !== maBase.hostname.toLowerCase() ||
+        (reqUrl.port || (reqUrl.protocol === 'https:' ? '443' : '80')) !==
+          (maBase.port || (maBase.protocol === 'https:' ? '443' : '80'))
+      ) {
+        return reply.code(403).send({ error: 'URL no autorizada' });
+      }
+    }
+
     const img = await fetchMaImage(rawUrl);
     if (!img) return reply.code(404).send({ error: 'Image not found' });
     reply.header('Content-Type', img.contentType);
@@ -2675,7 +2819,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   });
 
   // ---- Folder Browsing (real disk hierarchy over indexed SQLite tracks) ----
-  app.get('/api/folders/browse', async (req) => {
+  app.get('/api/folders/browse', async (req, reply) => {
     const db = getDb();
     const rawPath = String((req.query as any)?.path || '').trim();
     const norm = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '');
@@ -2709,9 +2853,21 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
       return { currentPath: '', breadcrumbs: [], folders: roots, tracks: [], allTrackIds: [] };
     }
 
+    if (rawPath.includes('\0') || /(^|[\\/])\.\.([\\/]|$)/.test(rawPath)) {
+      return reply.code(400).send({ error: 'Ruta inválida' });
+    }
     const currentNorm = norm(rawPath);
+    const currentLower = currentNorm.toLowerCase();
+    const isWithinWatched = watchedRows.some((w) => {
+      const rootLower = norm(w.path).toLowerCase();
+      return currentLower === rootLower || currentLower.startsWith(rootLower + '/');
+    });
+    if (!isWithinWatched) {
+      return reply.code(403).send({ error: 'Ruta fuera de las carpetas vigiladas' });
+    }
+
     const sep = rawPath.includes('\\') && !rawPath.includes('/') ? '\\' : path.sep;
-    const prefixLower = currentNorm.toLowerCase();
+    const prefixLower = currentLower;
 
     const rows = db
       .prepare(
@@ -3114,12 +3270,16 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     }
 
     const rootDir = path.resolve(album.folder_path);
+    const BOOKLET_SUBDIRS = new Set(['scans', 'booklet', 'booklets', 'artwork', 'liner notes']);
     const dirsToScan = [rootDir];
-    for (const sub of ['scans', 'booklet', 'booklets', 'artwork', 'liner notes']) {
-      const candidate = path.join(rootDir, sub);
-      if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
-        dirsToScan.push(candidate);
+    try {
+      for (const entry of fs.readdirSync(rootDir, { withFileTypes: true })) {
+        if (entry.isDirectory() && BOOKLET_SUBDIRS.has(entry.name.toLowerCase())) {
+          dirsToScan.push(path.join(rootDir, entry.name));
+        }
       }
+    } catch {
+      // ignore unreadable root
     }
 
     const booklets: Array<{ name: string; relPath: string; size: number; url: string }> = [];
@@ -3154,7 +3314,15 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
   app.get('/api/albums/:id/booklets/file', async (req, reply) => {
     const albumId = Number((req.params as any).id);
     const relName = String((req.query as any)?.name || '').trim();
-    if (!relName || !relName.toLowerCase().endsWith('.pdf')) {
+    if (
+      !relName ||
+      relName.includes('\0') ||
+      relName.includes('..') ||
+      relName.startsWith('/') ||
+      relName.startsWith('\\') ||
+      path.isAbsolute(relName) ||
+      !relName.toLowerCase().endsWith('.pdf')
+    ) {
       return reply.code(400).send({ error: 'Invalid PDF name' });
     }
     const db = getDb();
@@ -3165,14 +3333,26 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
 
     const rootDir = path.resolve(album.folder_path);
     const resolved = path.resolve(rootDir, relName);
-    const rootWithSep = rootDir.endsWith(path.sep) ? rootDir : rootDir + path.sep;
-    if (!resolved.startsWith(rootWithSep) || !fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+    if (!fs.existsSync(rootDir) || !fs.existsSync(resolved)) {
+      return reply.code(404).send({ error: 'Booklet not found' });
+    }
+    let realRoot: string;
+    let realTarget: string;
+    try {
+      realRoot = fs.realpathSync.native(rootDir);
+      realTarget = fs.realpathSync.native(resolved);
+    } catch {
+      return reply.code(404).send({ error: 'Booklet not found' });
+    }
+    const relCheck = path.relative(realRoot, realTarget);
+    const isInside = relCheck !== '' && !relCheck.startsWith('..') && !path.isAbsolute(relCheck);
+    if (!isInside || !fs.statSync(realTarget).isFile()) {
       return reply.code(404).send({ error: 'Booklet not found' });
     }
 
     reply.header('Content-Type', 'application/pdf');
-    reply.header('Content-Disposition', `inline; filename="${path.basename(resolved).replace(/"/g, '')}"`);
-    return reply.send(fs.createReadStream(resolved));
+    reply.header('Content-Disposition', `inline; filename="${path.basename(realTarget).replace(/"/g, '')}"`);
+    return reply.send(fs.createReadStream(realTarget));
   });
 
   // ---- v2.1: Playlist / Smart Playlist Export (.m3u8 / .csv) ----
@@ -3201,7 +3381,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     if (format === 'csv') {
       reply.header('Content-Type', 'text/csv; charset=utf-8');
       reply.header('Content-Disposition', `attachment; filename="${slug}.csv"`);
-      return reply.send(formatPlaylistCsv(tracks));
+      return reply.send('\uFEFF' + formatPlaylistCsv(tracks));
     }
     reply.header('Content-Type', 'audio/x-mpegurl; charset=utf-8');
     reply.header('Content-Disposition', `attachment; filename="${slug}.m3u8"`);
@@ -3227,7 +3407,7 @@ export function registerApiRoutes(app: FastifyInstance, zoneManager: ZoneManager
     if (format === 'csv') {
       reply.header('Content-Type', 'text/csv; charset=utf-8');
       reply.header('Content-Disposition', `attachment; filename="${slug}.csv"`);
-      return reply.send(formatPlaylistCsv(tracks));
+      return reply.send('\uFEFF' + formatPlaylistCsv(tracks));
     }
     reply.header('Content-Type', 'audio/x-mpegurl; charset=utf-8');
     reply.header('Content-Disposition', `attachment; filename="${slug}.m3u8"`);

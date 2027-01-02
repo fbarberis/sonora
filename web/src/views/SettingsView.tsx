@@ -30,6 +30,33 @@ export const SettingsView: React.FC = () => {
   const [langError, setLangError] = useState<string | null>(null);
   const [customLangCode, setCustomLangCode] = useState('');
   const [customLangLabel, setCustomLangLabel] = useState('');
+  const [busyMetaAction, setBusyMetaAction] = useState<string | null>(null);
+  const [busyMetaLabel, setBusyMetaLabel] = useState<string>('');
+  const [metaActionNotice, setMetaActionNotice] = useState<{ text: string; tone: 'success' | 'info' | 'error' } | null>(null);
+
+  const runMetaAction = async (
+    id: string,
+    runningLabel: string,
+    fn: () => Promise<{ text: string; tone: 'success' | 'info' | 'error' }>
+  ) => {
+    if (busyMetaAction) return;
+    setBusyMetaAction(id);
+    setBusyMetaLabel(runningLabel);
+    setMetaActionNotice(null);
+    try {
+      const res = await fn();
+      setMetaActionNotice(res);
+      showToast(res.text, res.tone);
+      load();
+    } catch (err: any) {
+      const msg = err?.message || 'Ocurrió un error al ejecutar la acción';
+      setMetaActionNotice({ text: msg, tone: 'error' });
+      showToast(msg, 'error');
+    } finally {
+      setBusyMetaAction(null);
+      setBusyMetaLabel('');
+    }
+  };
   const [donateOpen, setDonateOpen] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckInfo | null>(null);
   const [checkingUpdates, setCheckingUpdates] = useState(false);
@@ -390,10 +417,15 @@ export const SettingsView: React.FC = () => {
         </div>
 
         {/* Custom language one-time translation */}
+        <p id="custom-lang-help" className="text-[11px] text-secondary">
+          {t('settings.languageCustomHelp', 'Ingresá código ISO (ej. ca, it, pt) y nombre del idioma para traducir la interfaz una sola vez.')}
+        </p>
         <div className="pt-2 border-t border-border/40 flex flex-col sm:flex-row gap-2">
           <input
             value={customLangCode}
             onChange={(e) => setCustomLangCode(e.target.value)}
+            aria-label={t('settings.languageCustomCodePlaceholder', 'Código (ej. ca)')}
+            aria-describedby="custom-lang-help"
             placeholder={t('settings.languageCustomCodePlaceholder', 'Código (ej. ca)')}
             className="sm:w-36 bg-panel border border-border rounded-lg px-3 py-2 text-xs font-mono"
           />
@@ -486,14 +518,16 @@ export const SettingsView: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="min-w-0">
             <div className="text-sm font-semibold">{t('settings.watchedFolders', 'Carpetas de música vigiladas')}</div>
-            <div className="text-xs text-secondary">FLAC, MP3, WAV, ALAC, DSD (.dsf/.dff) y playlists .m3u</div>
+            <div className="text-xs text-secondary">
+              {t('settings.watchedFoldersFormats', 'FLAC, MP3, WAV, ALAC, DSD (.dsf/.dff) y playlists .m3u')}
+            </div>
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
             <button
               onClick={() => apiPost('/api/library/analyze', { limit: 200 })}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated"
             >
-              <Activity className="w-3.5 h-3.5 text-highq" /> Analizar Waveforms/LUFS
+              <Activity className="w-3.5 h-3.5 text-highq" /> {t('settings.analyzeWaveforms', 'Analizar Waveforms/LUFS')}
             </button>
             <button
               onClick={() => apiPost('/api/library/scan', {})}
@@ -512,8 +546,8 @@ export const SettingsView: React.FC = () => {
         )}
 
         {analysisStatus && analysisStatus.active > 0 && (
-          <div className="text-xs text-highq bg-highq/10 rounded-lg px-3 py-2 font-mono">
-            Analizando audio (LUFS + Waveform): {analysisStatus.totalAnalyzed} / {analysisStatus.totalTracks} tracks
+          <div role="status" aria-live="polite" className="text-xs text-highq bg-highq/10 rounded-lg px-3 py-2 font-mono">
+            {t('settings.analyzingAudio', 'Analizando audio (LUFS + Waveform)')}: {analysisStatus.totalAnalyzed} / {analysisStatus.totalTracks} {t('common.tracks', 'tracks')}
           </div>
         )}
 
@@ -523,7 +557,7 @@ export const SettingsView: React.FC = () => {
               <div>
                 <div className="text-xs font-mono">{f.path}</div>
                 <div className="text-[10px] text-secondary">
-                  {t('settings.lastScan', 'Último escaneo')}: {f.last_scanned_at ? formatDateTime(f.last_scanned_at) : t('settings.pending', 'Pendiente')}
+                  {t('settings.lastScan', 'Último escaneo')}: {f.last_scanned_at ? formatDateTime(f.last_scanned_at, lang) : t('settings.pending', 'Pendiente')}
                 </div>
               </div>
               <button
@@ -569,13 +603,14 @@ export const SettingsView: React.FC = () => {
 
         <div className="pt-4 border-t border-border/50 space-y-2">
           <div>
-            <div className="text-xs font-semibold">Carpeta de descargas en disco</div>
+            <div className="text-xs font-semibold">{t('settings.downloadDirTitle', 'Carpeta de descargas en disco')}</div>
             <div className="text-[11px] text-secondary">
-              Destino cuando usás &ldquo;Guardar en disco&rdquo; (se organiza como Artista / Álbum).
+              {t('settings.downloadDirDesc', 'Destino cuando usás "Guardar en disco" (se organiza como Artista / Álbum).')}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <input
+              aria-label={t('settings.downloadDirTitle', 'Carpeta de descargas en disco')}
               value={downloadDir}
               onChange={(e) => {
                 setDownloadDir(e.target.value);
@@ -594,13 +629,13 @@ export const SettingsView: React.FC = () => {
               }}
               className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold"
             >
-              {downloadDirSaved ? 'Guardado ✓' : 'Guardar'}
+              {downloadDirSaved ? t('settings.savedCheck', 'Guardado ✓') : t('common.save', 'Guardar')}
             </button>
             <button
               onClick={() => apiPost('/api/downloads/open-folder', {}).catch(() => {})}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-panel border border-border hover:border-accent text-xs font-medium"
             >
-              <FolderOpen className="w-3.5 h-3.5" /> Abrir carpeta
+              <FolderOpen className="w-3.5 h-3.5" /> {t('settings.openFolder', 'Abrir carpeta')}
             </button>
           </div>
         </div>
@@ -619,53 +654,84 @@ export const SettingsView: React.FC = () => {
           </div>
           <div className="flex flex-wrap gap-2">
             <button
-              onClick={async () => {
-                const res = await apiPost('/api/library/normalize-genres', {});
-                showToast(
-                  `${t('settings.genresNormalized', 'Géneros normalizados')}: ${res.beforeCount} → ${res.afterCount} (${res.remappedLinks} ${t('settings.linksCleaned', 'vínculos limpiados')})`,
-                  'success'
-                );
-                load();
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated"
+              disabled={Boolean(busyMetaAction)}
+              onClick={() =>
+                runMetaAction('genres', t('settings.runningGenres', 'Normalizando géneros...'), async () => {
+                  const res = await apiPost('/api/library/normalize-genres', {});
+                  return {
+                    text: `${t('settings.genresNormalized', 'Géneros normalizados')}: ${res.beforeCount} → ${res.afterCount} (${res.remappedLinks} ${t('settings.linksCleaned', 'vínculos limpiados')})`,
+                    tone: 'success',
+                  };
+                })
+              }
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated disabled:opacity-50"
             >
-              <Tag className="w-3.5 h-3.5 text-accent" /> {t('settings.normalizeGenres', 'Normalizar géneros')}
+              {busyMetaAction === 'genres' ? (
+                <Loader2 className="w-3.5 h-3.5 text-accent animate-spin" />
+              ) : (
+                <Tag className="w-3.5 h-3.5 text-accent" />
+              )}{' '}
+              {t('settings.normalizeGenres', 'Normalizar géneros')}
             </button>
             <button
-              onClick={async () => {
-                const res = await apiPost('/api/library/clean-credits', {});
-                showToast(`${t('settings.spamDeleted', 'Créditos spam eliminados')}: ${res.deleted}`, 'success');
-                load();
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated"
+              disabled={Boolean(busyMetaAction)}
+              onClick={() =>
+                runMetaAction('clean-credits', t('settings.runningCleanCredits', 'Limpiando créditos spam...'), async () => {
+                  const res = await apiPost('/api/library/clean-credits', {});
+                  return {
+                    text: `${t('settings.spamDeleted', 'Créditos spam eliminados')}: ${res.deleted ?? 0}`,
+                    tone: (res.deleted ?? 0) > 0 ? 'success' : 'info',
+                  };
+                })
+              }
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated disabled:opacity-50"
             >
-              <Trash2 className="w-3.5 h-3.5 text-lowq" /> {t('settings.cleanSpamCredits', 'Limpiar créditos spam')}
+              {busyMetaAction === 'clean-credits' ? (
+                <Loader2 className="w-3.5 h-3.5 text-lowq animate-spin" />
+              ) : (
+                <Trash2 className="w-3.5 h-3.5 text-lowq" />
+              )}{' '}
+              {t('settings.cleanSpamCredits', 'Limpiar créditos spam')}
             </button>
             <button
-              onClick={async () => {
-                const res = await apiPost('/api/enrich/missing-covers', {});
-                showToast(
-                  `${t('settings.coversResult', 'Carátulas')}: ${res.fetched} / ${res.totalMissing} (${res.stillMissing} ${t('settings.pending', 'pendientes')})`,
-                  res.fetched > 0 ? 'success' : 'info'
-                );
-                load();
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated"
+              disabled={Boolean(busyMetaAction)}
+              onClick={() =>
+                runMetaAction('covers', t('settings.runningCovers', 'Buscando carátulas faltantes (MusicBrainz / iTunes / Deezer)...'), async () => {
+                  const res = await apiPost('/api/enrich/missing-covers', {});
+                  return {
+                    text: `${t('settings.coversResult', 'Carátulas')}: ${res.fetched} / ${res.totalMissing} (${res.stillMissing} ${t('settings.pending', 'pendientes')})`,
+                    tone: res.fetched > 0 ? 'success' : 'info',
+                  };
+                })
+              }
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated disabled:opacity-50"
             >
-              <Sparkles className="w-3.5 h-3.5 text-highq" /> {t('settings.missingCovers', 'Carátulas faltantes')}
+              {busyMetaAction === 'covers' ? (
+                <Loader2 className="w-3.5 h-3.5 text-highq animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5 text-highq" />
+              )}{' '}
+              {t('settings.missingCovers', 'Carátulas faltantes')}
             </button>
             <button
-              onClick={async () => {
-                const res = await apiPost('/api/enrich/missing-artist-images', {});
-                showToast(
-                  `${t('settings.artistImages', 'Fotos de artistas')}: ${res.fetched} / ${res.totalMissing} (${res.stillMissing} ${t('settings.pending', 'pendientes')})`,
-                  res.fetched > 0 ? 'success' : 'info'
-                );
-                load();
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated"
+              disabled={Boolean(busyMetaAction)}
+              onClick={() =>
+                runMetaAction('artist-images', t('settings.runningArtistImages', 'Descargando fotos de artistas faltantes...'), async () => {
+                  const res = await apiPost('/api/enrich/missing-artist-images', {});
+                  return {
+                    text: `${t('settings.artistImages', 'Fotos de artistas')}: ${res.fetched} / ${res.totalMissing} (${res.stillMissing} ${t('settings.pending', 'pendientes')})`,
+                    tone: res.fetched > 0 ? 'success' : 'info',
+                  };
+                })
+              }
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-panel border border-border text-xs hover:bg-elevated disabled:opacity-50"
             >
-              <Sparkles className="w-3.5 h-3.5 text-lossless" /> {t('settings.artistImages', 'Fotos de artistas')}
+              {busyMetaAction === 'artist-images' ? (
+                <Loader2 className="w-3.5 h-3.5 text-lossless animate-spin" />
+              ) : (
+                <Sparkles className="w-3.5 h-3.5 text-lossless" />
+              )}{' '}
+              {t('settings.artistImages', 'Fotos de artistas')}
             </button>
             {enrichmentStatus?.running ? (
               <button
@@ -677,23 +743,82 @@ export const SettingsView: React.FC = () => {
             ) : (
               <>
                 <button
-                  onClick={() => apiPost('/api/enrich/batch', { artistsLimit: 30, albumsLimit: 30, lyricsLimit: 50 })}
-                  className="px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold"
+                  disabled={Boolean(busyMetaAction)}
+                  onClick={() =>
+                    runMetaAction('batch', t('settings.runningBatch', 'Iniciando enriquecimiento solo sobre archivos nuevos...'), async () => {
+                      const res = await apiPost('/api/enrich/batch', { artistsLimit: 30, albumsLimit: 30, lyricsLimit: 50 });
+                      if (res?.total === 0) {
+                        return { text: t('settings.batchAllUpToDate', '¡Todo al día! No hay archivos nuevos pendientes para enriquecer.'), tone: 'info' };
+                      }
+                      return {
+                        text: t('settings.batchStarted', 'Enriquecimiento iniciado ({count} nuevos, salteando los ya enriquecidos).').replace('{count}', String(res?.total ?? 0)),
+                        tone: 'success',
+                      };
+                    })
+                  }
+                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold disabled:opacity-50"
                 >
+                  {busyMetaAction === 'batch' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   {t('settings.enrichBatch', 'Enriquecer lote')}
+                  {typeof stats?.metadataCoverage?.pendingEnrichAlbums === 'number' &&
+                    ` (${stats.metadataCoverage.pendingEnrichAlbums} ${t('settings.newItemsCount', 'nuevos')})`}
                 </button>
                 <button
+                  disabled={Boolean(busyMetaAction)}
                   onClick={() =>
-                    apiPost('/api/enrich/batch', { artistsLimit: 60, albumsLimit: 400, lyricsLimit: 0, deepCredits: true })
+                    runMetaAction('deep', t('settings.runningDeep', 'Iniciando enriquecimiento profundo solo en álbumes nuevos...'), async () => {
+                      const res = await apiPost('/api/enrich/batch', {
+                        artistsLimit: 60,
+                        albumsLimit: 400,
+                        lyricsLimit: 0,
+                        deepCredits: true,
+                      });
+                      if (res?.total === 0) {
+                        return { text: t('settings.deepAllUpToDate', '¡Todo al día! No hay álbumes nuevos pendientes de Deep Enrich.'), tone: 'info' };
+                      }
+                      return {
+                        text: t('settings.deepStarted', 'Deep Enrich iniciado sobre {count} elementos nuevos.').replace('{count}', String(res?.total ?? 0)),
+                        tone: 'success',
+                      };
+                    })
                   }
-                  className="px-4 py-1.5 rounded-lg bg-lossless hover:opacity-90 text-white text-xs font-semibold"
+                  className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-lossless hover:opacity-90 text-white text-xs font-semibold disabled:opacity-50"
                 >
-                  {t('settings.deepEnrich', 'Enriquecimiento profundo')} ({stats?.albums ?? 361})
+                  {busyMetaAction === 'deep' && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {t('settings.deepEnrich', 'Enriquecimiento profundo')} (
+                  {stats?.metadataCoverage?.pendingDeepAlbums ?? stats?.albums ?? 0} {t('settings.newItemsCount', 'nuevos')})
                 </button>
               </>
             )}
           </div>
         </div>
+
+        {busyMetaAction && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2 text-xs text-accent bg-accent/10 border border-accent/30 rounded-lg px-3 py-2"
+          >
+            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+            <span>{busyMetaLabel}</span>
+          </div>
+        )}
+
+        {metaActionNotice && !busyMetaAction && (
+          <div
+            role={metaActionNotice.tone === 'error' ? 'alert' : 'status'}
+            aria-live={metaActionNotice.tone === 'error' ? 'assertive' : 'polite'}
+            className={`text-xs rounded-lg px-3 py-2 border ${
+              metaActionNotice.tone === 'error'
+                ? 'bg-lowq/10 text-lowq border-lowq/30'
+                : metaActionNotice.tone === 'success'
+                ? 'bg-highq/10 text-highq border-highq/30'
+                : 'bg-panel text-secondary border-border/60'
+            }`}
+          >
+            {metaActionNotice.text}
+          </div>
+        )}
 
         {stats?.metadataCoverage && (
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
@@ -721,8 +846,33 @@ export const SettingsView: React.FC = () => {
         )}
 
         {enrichmentStatus?.running && (
-          <div className="text-xs text-lossless bg-lossless/10 rounded-lg px-3 py-2 font-mono truncate">
-            [{enrichmentStatus.stage}] {enrichmentStatus.processed}/{enrichmentStatus.total} — {enrichmentStatus.currentItem}
+          <div
+            role="status"
+            aria-live="polite"
+            className="space-y-1.5 text-xs text-lossless bg-lossless/10 border border-lossless/30 rounded-lg px-3 py-2.5"
+          >
+            <div className="flex items-center justify-between gap-2 font-mono">
+              <span className="truncate">
+                [{enrichmentStatus.stage}] {enrichmentStatus.processed}/{enrichmentStatus.total} — {enrichmentStatus.currentItem}
+              </span>
+              <span className="shrink-0">
+                {enrichmentStatus.total > 0
+                  ? `${Math.round((enrichmentStatus.processed / enrichmentStatus.total) * 100)}%`
+                  : '0%'}
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-panel overflow-hidden">
+              <div
+                className="h-full bg-lossless transition-all duration-300"
+                style={{
+                  width: `${
+                    enrichmentStatus.total > 0
+                      ? Math.min(100, Math.round((enrichmentStatus.processed / enrichmentStatus.total) * 100))
+                      : 0
+                  }%`,
+                }}
+              />
+            </div>
           </div>
         )}
       </section>
@@ -1181,7 +1331,7 @@ export const SettingsView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="text-sm font-semibold">{t('settings.partyTitle', 'Modo Fiesta ("Do No Harm") y límite de volumen')}</div>
-            <div className="text-xs text-secondary mt-0.5">
+            <div id="party-mode-desc" className="text-xs text-secondary mt-0.5">
               {t('settings.partyDesc', 'Bloquea edición de tags, DSP, backups y eliminación de carpetas. Ideal para invitados o familia.')}
             </div>
           </div>
@@ -1236,6 +1386,7 @@ export const SettingsView: React.FC = () => {
             <input
               type="range"
               aria-label={t('settings.partyMaxVol', 'Volumen máximo en Modo Fiesta')}
+              aria-describedby="party-mode-desc"
               min={15}
               max={100}
               step={5}

@@ -53,27 +53,35 @@ export const TrackDetailModal: React.FC<{ trackId: number; onClose: () => void }
   };
 
   const saveLyrics = async () => {
-    await apiPut(`/api/tracks/${trackId}/lyrics`, {
-      synced: lyrics.synced || null,
-      plain: lyrics.plain || null,
-      source: 'manual',
-    });
-    setEditingLyrics(false);
-    setSavedNotice('Letra guardada');
-    setTimeout(() => setSavedNotice(''), 2000);
+    try {
+      await apiPut(`/api/tracks/${trackId}/lyrics`, {
+        synced: lyrics.synced || null,
+        plain: lyrics.plain || null,
+        source: 'manual',
+      });
+      setEditingLyrics(false);
+      setSavedNotice('Letra guardada');
+      setTimeout(() => setSavedNotice(''), 2000);
+    } catch (err: any) {
+      setSavedNotice(err?.message || 'No se pudo guardar la letra');
+    }
   };
 
   const saveMeta = async () => {
-    await apiPatch(`/api/tracks/${trackId}`, {
-      title: metaForm.title,
-      artist_name: metaForm.artist_name,
-      notes_es: metaForm.notes_es,
-      bpm: metaForm.bpm ? Number(metaForm.bpm) : null,
-      musical_key: metaForm.musical_key || null,
-    });
-    setSavedNotice('Metadata actualizada');
-    setTimeout(() => setSavedNotice(''), 2000);
-    load();
+    try {
+      await apiPatch(`/api/tracks/${trackId}`, {
+        title: metaForm.title,
+        artist_name: metaForm.artist_name,
+        notes_es: metaForm.notes_es,
+        bpm: metaForm.bpm ? Number(metaForm.bpm) : null,
+        musical_key: metaForm.musical_key || null,
+      });
+      setSavedNotice('Metadata actualizada');
+      setTimeout(() => setSavedNotice(''), 2000);
+      load();
+    } catch (err: any) {
+      setSavedNotice(err?.message || 'No se pudo actualizar la metadata');
+    }
   };
 
   if (!data) {
@@ -90,8 +98,8 @@ export const TrackDetailModal: React.FC<{ trackId: number; onClose: () => void }
     <Dialog
       onClose={onClose}
       ariaLabel={track.title}
-      overlayClassName="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
-      className="bg-panel border border-border rounded-2xl shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden"
+      overlayClassName="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
+      className="bg-panel border border-border rounded-2xl shadow-2xl w-full max-w-3xl min-w-0 max-h-[88dvh] flex flex-col overflow-hidden overflow-x-hidden"
     >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-border">

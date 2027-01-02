@@ -67,6 +67,7 @@ Filter 3: OFF PK Fc 3000 Hz Gain 2.0 dB Q 1.00
       peqBands: [{ id: '1', enabled: true, type: 'peaking' as const, freq: 1000, gain: 3.5, q: 1.4 }],
       crossfeed: 'jmeier' as const,
       resampling: 'power_of_2' as const,
+      resamplerQuality: 'soxr_high' as const,
       targetSampleRate: 192000,
     };
     const chain = buildLavfiFilterChain(dsp, { sample_rate: 44100, bit_depth: 16 });

@@ -239,7 +239,7 @@ jobs:
               '- **Windows:** `.exe` instalador o `.zip` portable *(0-deps: incluye `mpv.exe` y `ffmpeg.exe`)*' \
               '- **macOS:** `.dmg` (`arm64` Apple Silicon & `x64` Intel)' \
               '- **Linux:** `.AppImage` y `.deb`' \
-              '- **Android 14+:** `sonora-mobile-android.apk` (USB DAC Bit-Perfect)' \
+              '- **Android 8–15+:** `sonora-mobile-android.apk` (Direct USB Audio UAC1/UAC2 Bit-Perfect + 16 KB aligned)' \
               "- **Docker / Raspberry Pi:** \`ghcr.io/${{ github.repository }}:latest\` (\`linux/amd64\` + \`linux/arm64\`)" \
               '- **Verificación:** incluimos `SHA256SUMS.txt`' \
               '' \

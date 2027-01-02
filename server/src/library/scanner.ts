@@ -195,6 +195,7 @@ export async function scanSingleFile(filePath: string, force = false): Promise<'
   let trackNumber = 0;
   let genres: string[] = [];
   let label: string | null = null;
+  let workTitle: string | null = null;
   let durationSec = 0;
   let codec = ext.replace('.', '').toUpperCase();
   let sampleRate = 0;
@@ -210,31 +211,52 @@ export async function scanSingleFile(filePath: string, force = false): Promise<'
     const f = mm.format;
     if (c.title) title = c.title.trim();
     if (c.artist) artistName = c.artist.trim();
-    if (c.albumartist) albumArtist = c.albumartist.trim();
+    if (c.albumArtist) albumArtist = c.albumArtist.trim();
     else albumArtist = artistName;
     if (c.album) albumTitle = c.album.trim();
     if (c.year) year = c.year;
-    if (c.disk?.no) discNumber = c.disk.no;
-    if (c.track?.no) trackNumber = c.track.no;
-    if (c.genre && c.genre.length > 0) genres = c.genre.map((g) => g.trim()).filter(Boolean);
-    if (c.label && c.label.length > 0) label = c.label[0].trim();
+    if (c.discNumber) discNumber = c.discNumber;
+    if (c.trackNumber) trackNumber = c.trackNumber;
+    if (c.genres && c.genres.length > 0) genres = c.genres.map((g) => g.trim()).filter(Boolean);
+    if (c.labels && c.labels.length > 0) label = c.labels[0].trim();
+    const anyCommonWork = c as any;
+    if (typeof anyCommonWork.work === 'string' && anyCommonWork.work.trim()) {
+      workTitle = anyCommonWork.work.trim();
+    } else if (typeof c.grouping === 'string' && c.grouping.trim()) {
+      workTitle = c.grouping.trim();
+    } else if (mm.native) {
+      for (const tagList of Object.values(mm.native)) {
+        if (!Array.isArray(tagList)) continue;
+        for (const tag of tagList) {
+          const tid = String(tag?.id || '').toUpperCase();
+          if (tid === 'WORK' || tid === 'TIT1' || tid === 'CONTENTGROUP' || tid === '©WRK') {
+            const val = typeof tag?.value === 'string' ? tag.value.trim() : '';
+            if (val) {
+              workTitle = val;
+              break;
+            }
+          }
+        }
+        if (workTitle) break;
+      }
+    }
     if (c.picture && c.picture.length > 0) {
       embeddedPic = { data: c.picture[0].data, format: c.picture[0].format || 'image/jpeg' };
     }
 
     // Extract credits from embedded tags
-    if (c.composer) {
-      for (const name of c.composer) {
+    if (c.composers) {
+      for (const name of c.composers) {
         if (name?.trim()) extractedCredits.push({ name: name.trim(), role: 'Composer', category: 'Composer' });
       }
     }
-    if (c.lyricist) {
-      for (const name of c.lyricist) {
+    if (c.lyricists) {
+      for (const name of c.lyricists) {
         if (name?.trim()) extractedCredits.push({ name: name.trim(), role: 'Lyricist', category: 'Composer' });
       }
     }
-    if (c.conductor) {
-      for (const name of c.conductor) {
+    if (c.conductors) {
+      for (const name of c.conductors) {
         if (name?.trim()) extractedCredits.push({ name: name.trim(), role: 'Conductor', category: 'Conductor' });
       }
     }
@@ -250,13 +272,13 @@ export async function scanSingleFile(filePath: string, force = false): Promise<'
         }
       }
     }
-    if (c.engineer) {
-      for (const name of c.engineer) {
+    if (c.engineers) {
+      for (const name of c.engineers) {
         if (name?.trim()) extractedCredits.push({ name: name.trim(), role: 'Engineer', category: 'Production' });
       }
     }
-    if (c.mixer) {
-      for (const name of c.mixer) {
+    if (c.mixers) {
+      for (const name of c.mixers) {
         if (name?.trim()) extractedCredits.push({ name: name.trim(), role: 'Mixing Engineer', category: 'Production' });
       }
     }
@@ -403,7 +425,8 @@ export async function scanSingleFile(filePath: string, force = false): Promise<'
       `UPDATE tracks SET
         album_id = ?, artist_id = ?, title = ?, artist_name = ?, disc_number = ?, track_number = ?,
         duration_sec = ?, file_size = ?, mtime_ms = ?, codec = ?, sample_rate = ?, bit_depth = ?,
-        channels = ?, bitrate = ?, is_lossless = ?, is_hires = ?, is_dsd = ?
+        channels = ?, bitrate = ?, is_lossless = ?, is_hires = ?, is_dsd = ?,
+        work_title = COALESCE(?, work_title)
        WHERE id = ?`
     ).run(
       albumRow.id,
@@ -423,14 +446,15 @@ export async function scanSingleFile(filePath: string, force = false): Promise<'
       isLossless ? 1 : 0,
       isHires ? 1 : 0,
       isDsd ? 1 : 0,
+      workTitle,
       existingTrack.id
     );
     trackId = existingTrack.id;
   } else {
     const info = db
       .prepare(
-        `INSERT INTO tracks (album_id, artist_id, title, artist_name, disc_number, track_number, duration_sec, file_path, file_size, mtime_ms, codec, sample_rate, bit_depth, channels, bitrate, is_lossless, is_hires, is_dsd)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO tracks (album_id, artist_id, title, artist_name, disc_number, track_number, duration_sec, file_path, file_size, mtime_ms, codec, sample_rate, bit_depth, channels, bitrate, is_lossless, is_hires, is_dsd, work_title)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         albumRow.id,
@@ -450,7 +474,8 @@ export async function scanSingleFile(filePath: string, force = false): Promise<'
         bitrate,
         isLossless ? 1 : 0,
         isHires ? 1 : 0,
-        isDsd ? 1 : 0
+        isDsd ? 1 : 0,
+        workTitle
       );
     trackId = Number(info.lastInsertRowid);
   }

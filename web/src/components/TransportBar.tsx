@@ -84,6 +84,9 @@ export const TransportBar: React.FC = () => {
             durationSec: Number(evt.durationSec) || track?.duration_sec || 0,
           });
         }
+      } else if (evt.type === 'gapless_advance') {
+        nativeTrackUrlRef.current = typeof evt.url === 'string' ? evt.url : '';
+        if (zone?.type === 'web') zoneControl('web_ended');
       } else if (evt.type === 'ended') {
         if (zone?.type === 'web') zoneControl('web_ended');
       } else if (evt.type === 'next') {
@@ -126,6 +129,17 @@ export const TransportBar: React.FC = () => {
       } else {
         if (zone.isPlaying) nativeBridge.resume?.();
         else nativeBridge.pause?.();
+      }
+      // Pre-queue next track for true gapless AudioTrack reuse when sample rate & encoding match
+      const nextTrack =
+        Array.isArray(zone.queue) && zone.queueIndex >= 0 && zone.queueIndex + 1 < zone.queue.length
+          ? zone.queue[zone.queueIndex + 1]
+          : null;
+      if (nextTrack && typeof nativeBridge.setNextUrl === 'function') {
+        const nextUrl = `${window.location.origin}/api/stream/${nextTrack.id}?zone=${encodeURIComponent(zone.id)}&dsp=${zone.dsp.enabled ? 1 : 0}`;
+        nativeBridge.setNextUrl(nextUrl);
+      } else if (typeof nativeBridge.setNextUrl === 'function') {
+        nativeBridge.setNextUrl('');
       }
       return;
     }
@@ -228,6 +242,75 @@ export const TransportBar: React.FC = () => {
     }
   }, [track?.id, zone?.isPlaying, zone?.id]);
 
+  const effectiveSignalPath = React.useMemo(() => {
+    const base = zone?.signalPath || null;
+    if (!base || !hasNativeAudio || zone?.type !== 'web' || !dacStatus) return base;
+
+    const isBp = Boolean(dacStatus.bitPerfectActive);
+    const bpMode = String(dacStatus.bitPerfectMode || '');
+    const isDirectUac2 = bpMode === 'usb_direct_uac2';
+    const isDirectUac1 = bpMode === 'usb_direct_uac1';
+    const isDirectUsb = isDirectUac2 || isDirectUac1 || Boolean(dacStatus.directUsbActive);
+    const volBypassed = isDirectUsb || (dacStatus.softwareVolumeBypassed !== false && (zone.volume ?? 100) >= 99);
+    const rateStr = dacStatus.negotiatedRate ? `${(dacStatus.negotiatedRate / 1000).toFixed(1)} kHz` : '';
+    const bitsStr = dacStatus.negotiatedBitDepth ? `${dacStatus.negotiatedBitDepth}-bit` : dacStatus.negotiatedEncoding || '';
+    const fmtStr = [rateStr, bitsStr].filter(Boolean).join(' / ');
+    const devLabel = dacStatus.dacName || dacStatus.usbProduct || 'Android USB DAC';
+
+    let outQuality: 'lossless' | 'enhanced' | 'high_quality' | 'low_quality' = 'high_quality';
+    let outSubtitle = dacStatus.bitPerfectReason || 'Audio del sistema Android';
+    if (isBp && isDirectUsb) {
+      outQuality = 'lossless';
+      const uacTag = isDirectUac2 ? 'UAC2' : 'UAC1';
+      outSubtitle = `Direct USB ${uacTag}${fmtStr ? ` · ${fmtStr}` : ''} · AudioFlinger bypassed`;
+    } else if (isBp && volBypassed) {
+      outQuality = 'lossless';
+      outSubtitle = `Bit-Perfect${fmtStr ? ` · ${fmtStr}` : ''} · Volumen 100%`;
+    } else if (isBp && !volBypassed) {
+      outQuality = 'high_quality';
+      outSubtitle = `Mixer bypassed (${fmtStr || 'PCM'}), pero volumen digital ${zone.volume}%`;
+    }
+
+    const stages = base.stages.map((st, idx) =>
+      idx === base.stages.length - 1 || st.kind === 'output'
+        ? { ...st, title: devLabel, subtitle: outSubtitle, quality: outQuality }
+        : st
+    );
+
+    const overallQuality: 'lossless' | 'enhanced' | 'high_quality' | 'low_quality' =
+      stages.some((s) => s.quality === 'low_quality')
+        ? 'low_quality'
+        : stages.some((s) => s.quality === 'high_quality')
+        ? 'high_quality'
+        : stages.some((s) => s.quality === 'enhanced')
+        ? 'enhanced'
+        : 'lossless';
+    const directLabel = isDirectUac2
+      ? 'Bit-Perfect Direct USB (UAC2)'
+      : isDirectUac1
+      ? 'Bit-Perfect Direct USB (UAC1)'
+      : 'Bit-Perfect (USB DAC)';
+    const labelMap = {
+      lossless: directLabel,
+      enhanced: 'Enhanced',
+      high_quality: 'High Quality',
+      low_quality: 'Low Quality',
+    };
+    const colorMap = {
+      lossless: '#9797F6',
+      enhanced: '#5D9CE0',
+      high_quality: '#57C6B9',
+      low_quality: '#C9544B',
+    };
+    return {
+      ...base,
+      quality: overallQuality,
+      label: overallQuality === 'lossless' ? labelMap.lossless : base.label,
+      color: colorMap[overallQuality],
+      stages,
+    };
+  }, [zone?.signalPath, zone?.type, zone?.volume, hasNativeAudio, dacStatus]);
+
   if (!zone) return null;
 
   return (
@@ -282,7 +365,7 @@ export const TransportBar: React.FC = () => {
         )}
         {signalOpen && (
           <SignalPathPopover
-            report={zone.signalPath}
+            report={effectiveSignalPath}
             onClose={() => setSignalOpen(false)}
             onOpenDsp={() => setDspOpen(true)}
           />
@@ -352,17 +435,17 @@ export const TransportBar: React.FC = () => {
             )}
           </div>
 
-          {zone.signalPath && (
+          {effectiveSignalPath && (
             <button
               onClick={() => {
                 setZonesOpen(false);
                 setSignalOpen(!signalOpen);
               }}
-              aria-label={`Signal Path: ${zone.signalPath.label}`}
-              title={`Signal Path: ${zone.signalPath.label}`}
+              aria-label={`Signal Path: ${effectiveSignalPath.label}`}
+              title={`Signal Path: ${effectiveSignalPath.label}`}
               className="p-2 rounded-full hover:bg-card transition shrink-0"
             >
-              <Sparkles className="w-4 h-4" style={{ color: zone.signalPath.color }} />
+              <Sparkles className="w-4 h-4" style={{ color: effectiveSignalPath.color }} />
             </button>
           )}
           {hasNativeAudio && (
@@ -384,7 +467,15 @@ export const TransportBar: React.FC = () => {
               }`}
             >
               {dacStatus?.bitPerfectActive
-                ? `USB DAC · Bit-Perfect${dacStatus.negotiatedRate ? ` ${(dacStatus.negotiatedRate / 1000).toFixed(1)}k` : ''}`
+                ? `${
+                    dacStatus.bitPerfectMode === 'usb_direct_uac2'
+                      ? 'Direct USB UAC2'
+                      : dacStatus.bitPerfectMode === 'usb_direct_uac1'
+                      ? 'Direct USB UAC1'
+                      : 'USB DAC · Bit-Perfect'
+                  }${dacStatus.negotiatedRate ? ` ${(dacStatus.negotiatedRate / 1000).toFixed(1)}k` : ''}`
+                : dacStatus?.isUsbConnected && !dacStatus?.hasUsbPermission && (dacStatus?.apiLevel ?? 34) < 34
+                ? 'USB DAC · Otorgar permiso USB'
                 : dacStatus?.isUsbConnected
                 ? 'USB DAC'
                 : 'Android Native'}

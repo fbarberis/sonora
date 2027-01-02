@@ -13,6 +13,7 @@ export const AlbumsView: React.FC = () => {
   const [albums, setAlbums] = useState<Album[]>([]);
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const PAGE_SIZE = 180;
   const [facets, setFacets] = useState<{ genres: any[]; decades: any[]; formats: any[]; labels: any[]; moods: any[] }>({
     genres: [],
@@ -48,13 +49,20 @@ export const AlbumsView: React.FC = () => {
     return p;
   };
 
-  useEffect(() => {
+  const loadAlbums = () => {
+    setLoadError(null);
     apiGet(`/api/albums?${buildParams(0).toString()}`)
       .then((d) => {
         setAlbums(d.items || []);
         setTotal(d.total || 0);
       })
-      .catch(() => {});
+      .catch((err: any) => {
+        setLoadError(err?.message || 'No se pudieron cargar los álbumes.');
+      });
+  };
+
+  useEffect(() => {
+    loadAlbums();
   }, [focus, sourceFilter]);
 
   const loadMore = () => {
@@ -117,6 +125,12 @@ export const AlbumsView: React.FC = () => {
           <div className="text-xs text-secondary mt-1">
             {albums.length < total ? `${albums.length} / ${total}` : total} {total === 1 ? t('common.albumSingular', 'álbum') : t('common.albums', 'álbumes')}
           </div>
+          {loadError && (
+            <div role="alert" className="mt-2 inline-flex items-center gap-2 rounded-lg bg-lowq/10 border border-lowq/40 px-3 py-1.5 text-xs text-lowq">
+              <span>{loadError}</span>
+              <button onClick={loadAlbums} className="underline font-semibold">{t('common.retry', 'Reintentar')}</button>
+            </div>
+          )}
         </div>
         {viewMode !== 'simple' && (
         <div className="flex flex-wrap items-center gap-2">

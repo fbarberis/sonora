@@ -49,6 +49,42 @@ async function main() {
   });
   await app.register(websocket);
 
+  // Lightweight sliding-window rate limiter on sensitive write/auth endpoints
+  const RATE_LIMITED_PATHS = new Set([
+    '/api/party-mode',
+    '/api/settings',
+    '/api/backup/import',
+    '/api/feedback',
+    '/api/dsp/convolution/upload',
+  ]);
+  const rateBuckets = new Map<string, number[]>();
+  const RATE_WINDOW_MS = 60_000;
+  const RATE_MAX_REQ = 60;
+  const rateCleanup = setInterval(() => {
+    const cutoff = Date.now() - RATE_WINDOW_MS;
+    for (const [k, stamps] of rateBuckets.entries()) {
+      const fresh = stamps.filter((t) => t > cutoff);
+      if (fresh.length === 0) rateBuckets.delete(k);
+      else rateBuckets.set(k, fresh);
+    }
+  }, 60_000);
+  rateCleanup.unref?.();
+
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return;
+    const cleanUrl = (req.url || '').split('?')[0];
+    if (!RATE_LIMITED_PATHS.has(cleanUrl)) return;
+    const key = `${req.ip || 'local'}:${cleanUrl}`;
+    const now = Date.now();
+    const cutoff = now - RATE_WINDOW_MS;
+    const list = (rateBuckets.get(key) || []).filter((t) => t > cutoff);
+    if (list.length >= RATE_MAX_REQ) {
+      return reply.code(429).send({ error: 'Demasiadas solicitudes. Intentá nuevamente en unos segundos.' });
+    }
+    list.push(now);
+    rateBuckets.set(key, list);
+  });
+
   // Serve cached album/artist artwork with revalidation so clients always see fresh enriched images
   fs.mkdirSync(ARTWORK_DIR, { recursive: true });
   await app.register(fastifyStatic, {
@@ -58,13 +94,34 @@ async function main() {
     cacheControl: true,
     maxAge: 0,
     etag: true,
-    setHeaders: (res) => {
-      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    setHeaders: (reply) => {
+      reply.header('Cache-Control', 'no-cache, must-revalidate');
     },
   });
 
-  // WebSocket hub
+  // WebSocket hub with ping/pong heartbeat to purge zombie sockets
   const wsClients = new Set<any>();
+  const wsHeartbeat = setInterval(() => {
+    for (const sock of wsClients) {
+      if (sock.isAlive === false || sock.readyState > 1) {
+        wsClients.delete(sock);
+        try {
+          sock.terminate?.();
+        } catch {
+          // ignore
+        }
+        continue;
+      }
+      sock.isAlive = false;
+      try {
+        sock.ping?.();
+      } catch {
+        wsClients.delete(sock);
+      }
+    }
+  }, 30_000);
+  wsHeartbeat.unref?.();
+
   const broadcast = (type: string, data: any) => {
     const msg = JSON.stringify({ type, data });
     for (const sock of wsClients) {
@@ -88,8 +145,13 @@ async function main() {
 
   app.register(async (wsApp) => {
     wsApp.get('/ws', { websocket: true }, (socket) => {
+      (socket as any).isAlive = true;
       wsClients.add(socket);
       socket.send(JSON.stringify({ type: 'zones', data: zoneManager.listZones() }));
+      socket.on('pong', () => {
+        (socket as any).isAlive = true;
+      });
+      socket.on('error', () => wsClients.delete(socket));
       socket.on('close', () => wsClients.delete(socket));
     });
 

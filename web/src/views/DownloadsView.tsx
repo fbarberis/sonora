@@ -13,6 +13,7 @@ import { formatTime } from '../types';
 import { Artwork, FormatBadge } from '../components/Artwork';
 import { useI18n } from '../i18n/useI18n';
 import { requestConfirm } from '../components/PromptModal';
+import { showToast } from '../components/ToastHost';
 
 function fmtSize(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
@@ -80,11 +81,14 @@ export const DownloadsView: React.FC = () => {
     }
 
     const url = await getOfflineAudioObjectUrl(rec.id);
-    if (!url) return;
+    if (!url) {
+      showToast('No se pudo cargar el archivo offline guardado.', 'error');
+      return;
+    }
     if (objUrlRef.current) URL.revokeObjectURL(objUrlRef.current);
     objUrlRef.current = url;
     audio.src = url;
-    audio.play().catch(() => {});
+    audio.play().catch(() => showToast('El navegador bloqueó la reproducción automática.', 'info'));
     setPlayingId(rec.id);
     setIsPaused(false);
 
@@ -140,7 +144,7 @@ export const DownloadsView: React.FC = () => {
         <div>
           <div className="text-xs uppercase tracking-[0.2em] text-accent font-semibold">Sonora Offline / ARC</div>
           <h1 className="font-editorial text-4xl font-semibold mt-0.5">{t('downloads.title', 'Descargas locales')}</h1>
-          <div className="text-xs text-secondary mt-1 flex items-center gap-2">
+          <div role="status" aria-live="polite" className="text-xs text-secondary mt-1 flex items-center gap-2">
             <HardDrive className="w-3.5 h-3.5" />
             {items.length} {t('common.tracks', 'tracks')} · {fmtSize(totalBytes)} {t('downloads.storedOnDevice', 'guardados en este dispositivo')}
           </div>

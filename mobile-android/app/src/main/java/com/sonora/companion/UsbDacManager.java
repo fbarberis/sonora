@@ -32,8 +32,13 @@ public class UsbDacManager {
 
     private boolean bitPerfectEnabled = true;
     private boolean bitPerfectActive = false;
+    private boolean directUsbPreferred = Build.VERSION.SDK_INT < 34;
+    private boolean directUsbActive = false;
+    private String bitPerfectMode = "system";
     private int negotiatedRate = 0;
     private int negotiatedEncoding = AudioFormat.ENCODING_INVALID;
+    private int negotiatedBitDepthOverride = 0;
+    private String bitPerfectReason = "Sin DAC USB conectado";
 
     public UsbDacManager(Context context) {
         this.context = context.getApplicationContext();
@@ -84,10 +89,63 @@ public class UsbDacManager {
         usbManager.requestPermission(dev, pi);
     }
 
+    public UsbManager getUsbManager() {
+        return usbManager;
+    }
+
+    public boolean isDirectUsbPreferred() {
+        return directUsbPreferred;
+    }
+
+    public void setDirectUsbPreferred(boolean preferred) {
+        this.directUsbPreferred = preferred;
+    }
+
+    public boolean isDirectUsbActive() {
+        return directUsbActive;
+    }
+
+    public boolean isDirectUsbAvailable() {
+        return DirectUsbAudioNative.isLoaded() && getUsbAudioDevice() != null;
+    }
+
+    public String getBitPerfectMode() {
+        return bitPerfectMode;
+    }
+
+    public void setDirectUsbActive(int sampleRate, int encoding, int bitDepth, boolean isUac2) {
+        this.directUsbActive = true;
+        this.bitPerfectActive = true;
+        this.negotiatedRate = sampleRate;
+        this.negotiatedEncoding = encoding;
+        this.negotiatedBitDepthOverride = bitDepth;
+        this.bitPerfectMode = isUac2 ? "usb_direct_uac2" : "usb_direct_uac1";
+        this.bitPerfectReason = "Direct USB " + (isUac2 ? "UAC2" : "UAC1")
+                + " (" + (sampleRate / 1000.0) + " kHz / " + bitDepth + "-bit · AudioFlinger bypassed)";
+    }
+
+    public void setDirectUsbFailureReason(String reason) {
+        if (!bitPerfectActive && reason != null && !reason.isEmpty()) {
+            this.bitPerfectReason = reason;
+        }
+    }
+
+    public void clearDirectUsbState() {
+        if (this.directUsbActive) {
+            this.directUsbActive = false;
+            this.bitPerfectActive = false;
+            this.negotiatedBitDepthOverride = 0;
+            this.bitPerfectMode = "system";
+        }
+    }
+
     public void setBitPerfectEnabled(boolean enabled) {
         this.bitPerfectEnabled = enabled;
         if (!enabled) {
+            clearDirectUsbState();
             clearPreferredMixer();
+            this.bitPerfectMode = "system";
+            this.bitPerfectReason = "Bit-Perfect desactivado por el usuario";
         }
     }
 
@@ -103,6 +161,31 @@ public class UsbDacManager {
         return negotiatedRate;
     }
 
+    public int getNegotiatedEncoding() {
+        return negotiatedEncoding;
+    }
+
+    public int getNegotiatedBitDepth() {
+        if (negotiatedBitDepthOverride > 0) {
+            return negotiatedBitDepthOverride;
+        }
+        switch (negotiatedEncoding) {
+            case AudioFormat.ENCODING_PCM_16BIT:
+                return 16;
+            case AudioFormat.ENCODING_PCM_24BIT_PACKED:
+                return 24;
+            case AudioFormat.ENCODING_PCM_32BIT:
+            case AudioFormat.ENCODING_PCM_FLOAT:
+                return 32;
+            default:
+                return 0;
+        }
+    }
+
+    public String getBitPerfectReason() {
+        return bitPerfectReason;
+    }
+
     public String getNegotiatedEncodingLabel() {
         return encodingToString(negotiatedEncoding);
     }
@@ -110,15 +193,24 @@ public class UsbDacManager {
     public boolean configureBitPerfect(int sampleRate, int pcmEncoding, int channelCount, boolean enabled) {
         this.bitPerfectEnabled = enabled;
         this.bitPerfectActive = false;
+        this.directUsbActive = false;
+        this.negotiatedBitDepthOverride = 0;
+        this.bitPerfectMode = "system";
         this.negotiatedRate = sampleRate;
         this.negotiatedEncoding = pcmEncoding;
 
         AudioDeviceInfo usbOut = getUsbOutputDevice();
         if (usbOut == null || audioManager == null) {
+            this.bitPerfectReason = getUsbAudioDevice() != null && !hasUsbPermission()
+                    ? "Otorgá permiso USB para activar Direct USB Audio"
+                    : "Sin DAC USB conectado";
             return false;
         }
 
         if (Build.VERSION.SDK_INT < 34) {
+            this.bitPerfectReason = hasUsbPermission()
+                    ? "Android " + Build.VERSION.SDK_INT + " (< 14): usando Capa 3 USB directo"
+                    : "Android " + Build.VERSION.SDK_INT + " (< 14): otorgá permiso USB para Capa 3 directa";
             return false;
         }
 
@@ -129,51 +221,68 @@ public class UsbDacManager {
 
         if (!enabled) {
             clearPreferredMixer();
+            this.bitPerfectReason = "Bit-Perfect desactivado por el usuario";
             return false;
         }
 
         try {
             List<AudioMixerAttributes> supported = audioManager.getSupportedMixerAttributes(usbOut);
-            if (supported == null || supported.isEmpty()) return false;
+            if (supported == null || supported.isEmpty()) {
+                this.bitPerfectReason = "El DAC/OEM no expone mixer bit-perfect";
+                return false;
+            }
 
             AudioMixerAttributes exactMatch = null;
-            AudioMixerAttributes rateMatch = null;
-            int bestRank = -1;
+            AudioMixerAttributes widerLosslessMatch = null;
+            int minSrcRank = encodingRank(pcmEncoding);
+            int bestWiderRank = -1;
 
             for (AudioMixerAttributes mixer : supported) {
                 if (mixer.getMixerBehavior() != AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT) continue;
                 AudioFormat fmt = mixer.getFormat();
                 if (fmt == null) continue;
                 if (fmt.getSampleRate() != sampleRate) continue;
-                if (fmt.getEncoding() == pcmEncoding) {
+                int enc = fmt.getEncoding();
+                if (enc == pcmEncoding) {
                     exactMatch = mixer;
                     break;
                 }
-                int rank = encodingRank(fmt.getEncoding());
-                if (rank > bestRank) {
-                    bestRank = rank;
-                    rateMatch = mixer;
+                int rank = encodingRank(enc);
+                // Pick the widest lossless container that does not truncate source bits
+                if (rank >= minSrcRank && rank > bestWiderRank) {
+                    bestWiderRank = rank;
+                    widerLosslessMatch = mixer;
                 }
             }
 
-            AudioMixerAttributes chosen = exactMatch != null ? exactMatch : rateMatch;
+            AudioMixerAttributes chosen = exactMatch != null ? exactMatch : widerLosslessMatch;
             if (chosen != null) {
                 boolean ok = audioManager.setPreferredMixerAttributes(attrs, usbOut, chosen);
                 if (ok) {
                     this.bitPerfectActive = true;
+                    this.bitPerfectMode = "android14_mixer";
                     this.negotiatedRate = chosen.getFormat().getSampleRate();
                     this.negotiatedEncoding = chosen.getFormat().getEncoding();
+                    this.bitPerfectReason = exactMatch != null
+                            ? "Bit-Perfect exacto (" + (negotiatedRate / 1000.0) + " kHz / " + getNegotiatedBitDepth() + "-bit)"
+                            : "Bit-Perfect contenedor " + encodingToString(negotiatedEncoding) + " sin pérdida";
                     return true;
                 }
+                this.bitPerfectReason = "Android rechazó setPreferredMixerAttributes";
+            } else {
+                this.bitPerfectReason = "El DAC no soporta bit-perfect a " + (sampleRate / 1000.0) + " kHz";
             }
         } catch (Throwable ignored) {
-            // Device/OEM rejected bit-perfect mixer attributes
+            this.bitPerfectReason = "El dispositivo/OEM bloqueó mixer bit-perfect";
         }
         return false;
     }
 
     public void clearPreferredMixer() {
-        this.bitPerfectActive = false;
+        if (!directUsbActive) {
+            this.bitPerfectActive = false;
+            this.bitPerfectMode = "system";
+        }
         if (Build.VERSION.SDK_INT < 34 || audioManager == null) return;
         AudioDeviceInfo usbOut = getUsbOutputDevice();
         if (usbOut == null) return;
@@ -249,11 +358,19 @@ public class UsbDacManager {
             obj.put("dacName", usbOut != null ? String.valueOf(usbOut.getProductName()) : "");
             obj.put("usbProduct", usbRaw != null ? String.valueOf(usbRaw.getProductName()) : "");
             obj.put("hasUsbPermission", hasUsbPermission());
-            obj.put("bitPerfectSupported", bpSupported);
+            obj.put("bitPerfectSupported", bpSupported || isDirectUsbAvailable());
             obj.put("bitPerfectEnabled", bitPerfectEnabled);
             obj.put("bitPerfectActive", bitPerfectActive);
+            obj.put("bitPerfectMode", bitPerfectMode);
+            obj.put("directUsbSupported", isDirectUsbAvailable());
+            obj.put("directUsbActive", directUsbActive);
+            obj.put("directUsbPreferred", directUsbPreferred);
+            obj.put("nativeUsbLoaded", DirectUsbAudioNative.isLoaded());
             obj.put("negotiatedRate", negotiatedRate);
             obj.put("negotiatedEncoding", encodingToString(negotiatedEncoding));
+            obj.put("negotiatedBitDepth", getNegotiatedBitDepth());
+            obj.put("encodingId", negotiatedEncoding);
+            obj.put("bitPerfectReason", bitPerfectReason);
             obj.put("supportedRates", ratesArr);
             obj.put("apiLevel", Build.VERSION.SDK_INT);
         } catch (Exception ignored) {

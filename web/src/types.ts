@@ -9,6 +9,7 @@ export type ViewRoute =
   | { view: 'album'; id: number }
   | { view: 'artists' }
   | { view: 'artist'; id: number }
+  | { view: 'classical'; composer?: string }
   | { view: 'credit'; name: string }
   | { view: 'explore' }
   | { view: 'label'; name: string }

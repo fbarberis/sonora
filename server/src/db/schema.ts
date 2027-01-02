@@ -132,6 +132,7 @@ CREATE TABLE IF NOT EXISTS credits (
 CREATE INDEX IF NOT EXISTS idx_credits_album ON credits(album_id);
 CREATE INDEX IF NOT EXISTS idx_credits_person ON credits(person_name);
 CREATE INDEX IF NOT EXISTS idx_credits_category ON credits(role_category);
+CREATE INDEX IF NOT EXISTS idx_credits_role_person ON credits(role_category, person_name);
 CREATE INDEX IF NOT EXISTS idx_credits_role ON credits(role_name);
 CREATE INDEX IF NOT EXISTS idx_credits_track ON credits(track_id);
 CREATE INDEX IF NOT EXISTS idx_albums_label ON albums(label);
@@ -330,4 +331,6 @@ export const COLUMN_MIGRATIONS: Array<{ table: string; column: string; ddl: stri
   { table: 'tracks', column: 'dynamic_range', ddl: 'REAL' },
   // v2.2 zone volume limit (party mode / do no harm)
   { table: 'zones_config', column: 'max_volume', ddl: 'INTEGER NOT NULL DEFAULT 100' },
+  // deep enrich tracking (skip already deep-enriched albums)
+  { table: 'albums', column: 'deep_enriched_at', ddl: 'TEXT' },
 ];

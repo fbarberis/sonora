@@ -37,7 +37,11 @@ export const ToastHost: React.FC = () => {
   if (items.length === 0) return null;
 
   return (
-    <div className="fixed bottom-24 right-4 sm:right-6 z-[70] flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none">
+    <div
+      aria-live="polite"
+      aria-relevant="additions text"
+      className="fixed bottom-24 right-4 sm:right-6 z-[70] flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"
+    >
       {items.map((toast) => {
         const borderCls =
           toast.kind === 'error'
@@ -48,7 +52,8 @@ export const ToastHost: React.FC = () => {
         return (
           <div
             key={toast.id}
-            role="status"
+            role={toast.kind === 'error' ? 'alert' : 'status'}
+            aria-live={toast.kind === 'error' ? 'assertive' : 'polite'}
             className={`pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-2xl bg-panel/95 backdrop-blur-md border ${borderCls} shadow-2xl text-primary text-xs leading-relaxed`}
           >
             {toast.kind === 'error' ? (

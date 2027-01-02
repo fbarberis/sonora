@@ -73,10 +73,17 @@ public class SonoraAudioService extends Service {
                 emitJson("state", obj -> {
                     obj.put("playing", playing);
                     obj.put("paused", paused);
-                    obj.put("dac", new JSONObject(usbDacManager.getStatusJson()));
+                    JSONObject dac = new JSONObject(usbDacManager.getStatusJson());
+                    dac.put("softwareVolumeBypassed", engine.isSoftwareVolumeBypassed());
+                    obj.put("dac", dac);
                 });
                 if (playing) acquireWakeLock();
                 else releaseWakeLock();
+            }
+
+            @Override
+            public void onGaplessAdvance(String url) {
+                emitJson("gapless_advance", obj -> obj.put("url", url));
             }
 
             @Override
@@ -154,8 +161,21 @@ public class SonoraAudioService extends Service {
         engine.play(url, startSec);
     }
 
+    public void onUsbDeviceChanged(boolean attached) {
+        if (engine != null) {
+            engine.onUsbDeviceChanged(attached);
+        }
+        notifyDacChanged();
+    }
+
     public void notifyDacChanged() {
-        emitJson("dac", obj -> obj.put("dac", new JSONObject(usbDacManager.getStatusJson())));
+        emitJson("dac", obj -> {
+            JSONObject dac = new JSONObject(usbDacManager.getStatusJson());
+            if (engine != null) {
+                dac.put("softwareVolumeBypassed", engine.isSoftwareVolumeBypassed());
+            }
+            obj.put("dac", dac);
+        });
         updateNotification(engine.isPlaying());
     }
 

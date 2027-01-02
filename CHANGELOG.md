@@ -10,6 +10,23 @@ The **GitHub Actions** workflow automatically extracts the section for each tag 
 
 ---
 
+## [v2.2.0] — 2027-01-02
+
+### Added
+- **Android Direct USB Audio (Layer 3 UAC1/UAC2 via C++/JNI + 16 KB ELF Alignment):** custom userspace isochronous driver (`libsonora_usb_audio.so`) built over Linux `usbdevfs` with raw USB descriptor parsing (`UacDescriptorParser`), lossless 16/24/32-bit packing (`DirectUsbAudioSink`), fractional Bresenham packet scheduling (44.1 / 88.2 / 176.4 / 352.8 kHz), automatic fallback between Android 14+ Layer 1 (`MIXER_BEHAVIOR_BIT_PERFECT`) and Layer 3 Direct USB, and full Android 15/16 **16 KB ELF page-size alignment** (`0x4000`) across `arm64-v8a`, `armeabi-v7a`, and `x86_64`.
+- **Android Bit-Perfect Level 1, Gapless & Hot-Plug:** strict lossless bit-depth negotiation (`32-bit > 24-bit packed > Float > 16-bit`), true gapless playback (`setNextUrl` + `gapless_advance`), instant USB DAC hot-plug pause/reconfigure, live Signal Path telemetry (`Direct USB UAC2/UAC1 · AudioFlinger bypassed`), native loading screen with 6 s timeout, and Android 15+ `BackgroundServiceStartNotAllowedException` safeguard.
+- **Collapsible Box Sets & "Versions" Tab (DR14 Comparison):** multi-disc albums now group into collapsible discs with per-disc Play/Enqueue, Expand/Collapse All, and quick disc jump bar (3+ discs). New **Versions** tab (`GET /api/albums/:id/versions`) automatically groups alternate editions (Remaster, Deluxe, Vinyl Rip, SACD/DSD, MFSL, Japanese) with **DR14** comparison, **Best DR14** and **Highest Resolution** badges, and 1-click Play/Open.
+- **First-Class Classical Music Browser (*Composer → Work → Movements & Performances*):** dedicated **Classical / Works** view (`GET /api/classical/composers`, `GET /api/classical/composers/:name/works`) extracting catalog numbers (`Op.`, `BWV`, `K.`, `KV`, `RV`, `D.`, `Hob.`), grouping multiple recordings/performances of the same work with conductors/ensembles/DR14 and ordered playable movements, plus automatic `work_title` tag extraction in the scanner.
+- **Roon-Style Home & Incremental Enrichment:** matte-slate editorial Home with **"Continue listening · Last session"** card (Advanced & Simple modes), 1-click **Smart Playlists** strip, hover Play controls in Recent Activity, `albums.deep_enriched_at` tracking so `Enrich batch` and `Deep Enrich` only process new un-enriched albums, and live spinners + progress feedback across all Settings metadata actions.
+
+### Security & Hardening
+- **16/16 Security Audit Fixes + USB Driver Hardening:** `fs.realpathSync.native` + `path.relative` booklet & Electron updater path confinement, atomic SQLite `db.transaction` + blocked `party_mode_*` keys on `POST /api/settings`, anti-SSRF origin/host validation on `/api/ma/image`, `/api/plex/art`, and `/api/streaming/yt/audio` (`--` flag guard), watched-folder confinement on `/api/folders/browse`, `SAFE_ZONE_ID_RE` validation on Music Assistant playback routes, upstream credential redaction in stream error logs, 30 s WebSocket ping/pong heartbeat, 60 req/min sliding-window rate limiter on sensitive write/auth endpoints, UTF-8 BOM on CSV exports, HTML escaping on `/api/feedback`, JNI array bounds checks + acquire/release atomics in `usb_uac_driver.cpp`, and `idx_credits_role_person` SQLite index.
+
+### Improved & Fixed
+- **UI/UX, Accessibility, Dependencies & 100% ES/EN i18n Parity:** added `aria-live`, `role="status"`, `role="alert"`, and `aria-describedby` across key views/modals, replaced silent `.catch(() => {})` calls with visible error banners + Retry, fixed narrow `< 375px` modal layouts, upgraded `@fastify/static@11` and `music-metadata@13`, added `CLAUDE.md`, and enforced 100% ES/EN translation parity via automated test `server/tests/i18nParity.test.ts` (`35/35` passing tests across 5 suites).
+
+---
+
 ## [v2.1.0] — 2026-12-30
 
 ### Added

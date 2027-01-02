@@ -65,16 +65,20 @@ export const FoldersView: React.FC = () => {
     allTrackIds: [],
   });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = (targetPath: string) => {
     setLoading(true);
+    setLoadError(null);
     const qs = targetPath ? `?path=${encodeURIComponent(targetPath)}` : '';
     apiGet<BrowseResult>(`/api/folders/browse${qs}`)
       .then((res) => {
         setData(res);
         setCurrentPath(targetPath);
       })
-      .catch(() => {})
+      .catch((err: any) => {
+        setLoadError(err?.message || 'No se pudieron cargar las carpetas.');
+      })
       .finally(() => setLoading(false));
   };
 
@@ -108,6 +112,14 @@ export const FoldersView: React.FC = () => {
       </div>
 
       {/* Breadcrumbs */}
+      {loadError && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-xl bg-lowq/10 border border-lowq/40 px-4 py-2.5 text-xs text-lowq">
+          <span>{loadError}</span>
+          <button onClick={() => load(currentPath)} className="px-3 py-1 rounded-full bg-lowq text-white font-semibold shrink-0">
+            {t('common.retry', 'Reintentar')}
+          </button>
+        </div>
+      )}
       <nav className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm" aria-label="Ruta de carpeta">
         <button
           onClick={() => load('')}

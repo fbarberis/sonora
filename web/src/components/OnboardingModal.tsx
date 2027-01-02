@@ -16,6 +16,7 @@ import {
 import { apiGet, apiPost } from '../api';
 import { useSonoraStore } from '../store';
 import { useI18n } from '../i18n/useI18n';
+import { showToast } from './ToastHost';
 
 export const OnboardingModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { zones, activeZoneId, setActiveZoneId, navigate, theme, setTheme, scanStatus } = useSonoraStore();
@@ -51,10 +52,14 @@ export const OnboardingModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const addAndScan = async () => {
     const clean = folder.trim();
     if (!clean) return;
-    await apiPost('/api/library/folders', { path: clean }).catch(() => {});
-    await apiPost('/api/settings', { auto_enrich: autoEnrich ? 'true' : 'false' }).catch(() => {});
-    await apiPost('/api/library/scan', {}).catch(() => {});
-    setScanStarted(true);
+    try {
+      await apiPost('/api/library/folders', { path: clean });
+      await apiPost('/api/settings', { auto_enrich: autoEnrich ? 'true' : 'false' });
+      await apiPost('/api/library/scan', {});
+      setScanStarted(true);
+    } catch (err: any) {
+      showToast(err?.message || 'No se pudo agregar la carpeta ni iniciar el escaneo.', 'error');
+    }
   };
 
   const playTestTone = async () => {
@@ -72,8 +77,8 @@ export const OnboardingModal: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const lanUrl = urls.find((u) => u.label.startsWith('LAN'))?.url || urls[0]?.url || window.location.origin;
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-panel border border-border rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden flex flex-col max-h-[90dvh]">
+    <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
+      <div className="bg-panel border border-border rounded-2xl shadow-2xl w-full max-w-2xl min-w-0 overflow-hidden overflow-x-hidden flex flex-col max-h-[90dvh]">
         {/* Header + progress */}
         <div className="px-5 sm:px-6 pt-5 pb-4 border-b border-border/60 shrink-0 space-y-3">
           <div className="flex items-start justify-between gap-3">

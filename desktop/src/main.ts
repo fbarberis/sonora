@@ -255,16 +255,22 @@ app.whenReady().then(async () => {
     if (typeof filePath !== 'string' || !filePath.trim()) {
       return { ok: false, error: 'Invalid installer path' };
     }
-    const allowedRoot = path.resolve(os.tmpdir(), 'sonora-updates') + path.sep;
+    const updatesRoot = path.resolve(os.tmpdir(), 'sonora-updates');
     const resolvedPath = path.resolve(filePath);
-    if (!resolvedPath.toLowerCase().startsWith(allowedRoot.toLowerCase()) && process.platform === 'win32') {
-      return { ok: false, error: 'Installer path outside updates directory' };
-    }
-    if (process.platform !== 'win32' && !resolvedPath.startsWith(allowedRoot)) {
-      return { ok: false, error: 'Installer path outside updates directory' };
-    }
-    if (!fs.existsSync(resolvedPath)) {
+    if (!fs.existsSync(updatesRoot) || !fs.existsSync(resolvedPath)) {
       return { ok: false, error: 'Installer file not found' };
+    }
+    let realRoot: string;
+    let realTarget: string;
+    try {
+      realRoot = fs.realpathSync.native(updatesRoot);
+      realTarget = fs.realpathSync.native(resolvedPath);
+    } catch {
+      return { ok: false, error: 'Installer path outside updates directory' };
+    }
+    const relCheck = path.relative(realRoot, realTarget);
+    if (!relCheck || relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
+      return { ok: false, error: 'Installer path outside updates directory' };
     }
 
     if (process.platform === 'win32') {
